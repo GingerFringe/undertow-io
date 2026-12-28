@@ -84,10 +84,12 @@ The game lives at https://undertowio.com. That name is listed at `routes` in `wr
 
 ## Copies on game sites
 
-| Site       | What to upload                                                                                             |
-| ---------- | ---------------------------------------------------------------------------------------------------------- |
-| itch.io    | The folder `portals/frame` as a zip. It only shows the real page, so it never needs an update.             |
-| CrazyGames | `npm run build -- --portal crazygames`, then the contents of `dist-crazygames` as a zip. It has their ads. |
+The files are ready in `portals/uploads`, together with the covers and pictures these sites ask for.
+
+| Site       | What to upload                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| itch.io    | `undertow-itch.zip`, made from `portals/frame`. It only shows the real page, so it never needs an update.           |
+| CrazyGames | `undertow-crazygames.zip`, with their ads. It is `npm run build -- --portal crazygames`, zipped without `_headers`. |
 
 Such a copy talks to the server at the `homepage` in `package.json`. The sites that may do that are listed at `PORTALS`
 in `server/web.js`. The game's own page has no ads: `client/ads.js` only wakes up in a copy made for a site with ads.
