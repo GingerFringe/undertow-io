@@ -140,4 +140,7 @@ export const HEADERS = {
   ].join('; '),
   'referrer-policy': 'no-referrer',
   'x-content-type-options': 'nosniff',
+  // Some game sites isolate the games they show, and then only show pages that say these two things.
+  'cross-origin-embedder-policy': 'require-corp',
+  'cross-origin-resource-policy': 'cross-origin',
 };
