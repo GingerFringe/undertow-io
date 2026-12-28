@@ -7,6 +7,7 @@ import { Sim } from '../shared/sim/index.js';
 import { shipModel } from './models/ship.js';
 import { Ads } from './ads.js';
 import { Input } from './input.js';
+import { moveIn, moveOut } from './moving.js';
 import { Profile } from './profile.js';
 import { Reporter } from './reporter.js';
 import { OnlineSea } from './sea/online.js';
@@ -591,11 +592,15 @@ function fail(big, small) {
   text($('loadSmall'), small);
 }
 
-try {
-  await document.fonts.load('400 20px "Lilita One"').catch(() => {});
+async function start() {
+  await Promise.all([document.fonts.load('400 20px "Lilita One"').catch(() => {}), moveIn()]);
   const app = new App();
   app.start();
   if (new URLSearchParams(location.search).has('debug')) window.undertow = app;
+}
+
+try {
+  if (!moveOut()) await start();
 } catch (err) {
   console.error(err);
   fail('The game could not start', `${err.message} Try another browser, or update this one.`);

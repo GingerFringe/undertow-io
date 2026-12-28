@@ -77,6 +77,11 @@ match hours a month, and every match hour after that costs less than one cent. C
 When a change alters what the browser and the server say to each other, raise `VERSION` in `shared/protocol.js`. Open
 pages then ask people to reload.
 
+## The address
+
+The game lives at https://undertowio.com. That name is listed at `routes` in `wrangler.jsonc`, and as `homepage` in
+`package.json`. Visitors of the first address and of www are sent there with their captain: see `client/moving.js`.
+
 ## Copies on game sites
 
 | Site       | What to upload                                                                                             |

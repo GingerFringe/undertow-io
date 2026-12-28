@@ -4,7 +4,8 @@ import { parseArgs } from 'node:util';
 import { build } from 'esbuild';
 import { HEADERS } from '../server/web.js';
 
-// Shared links only show the cover picture when the page gives its full address: "homepage" in package.json.
+// "homepage" in package.json is the game's real address. Shared links only show the cover picture with the full address,
+// copies on game sites play on the server there, and visitors of older addresses are sent there.
 const { homepage } = JSON.parse(readFileSync('package.json', 'utf8')),
   home = homepage ? homepage.replace(/\/*$/, '/') : '';
 
@@ -17,7 +18,7 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
     bundle: true,
     minify,
     splitting: true,
-    define: { PORTAL: JSON.stringify(portal), HOME: JSON.stringify(portal && home) },
+    define: { PORTAL: JSON.stringify(portal), HOME: JSON.stringify(home) },
     format: 'esm',
     target: ['es2022', 'safari16.4'],
     outdir: `${out}/assets`,
@@ -34,7 +35,8 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
     page = readFileSync('client/index.html', 'utf8')
       .replace('styles/main.css', named('client/styles/main.css', '.css'))
       .replace('main.js', named('client/main.js', '.js'))
-      .replace('content="cover.jpg"', `content="${home}cover.jpg"`);
+      .replace('content="cover.jpg"', `content="${home}cover.jpg"`)
+      .replace('</title>', home && !portal ? `</title>\n    <link rel="canonical" href="${home}" />` : '</title>');
   writeFileSync(`${out}/index.html`, page);
   cpSync('client/public', out, { recursive: true });
   const lines = Object.entries(HEADERS).map(([k, v]) => `  ${k}: ${v}`);
