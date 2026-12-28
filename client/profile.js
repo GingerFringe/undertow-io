@@ -61,13 +61,19 @@ export class Profile {
     return this.me.goals ? goalsFor(this.me.goals.day).map((g, i) => ({ ...g, got: this.me.goals.got[i] })) : [];
   }
 
-  /** Ask the server. Throws when it cannot be reached. */
+  /** Ask the server. A dropped connection gets a second try. Throws when it cannot be reached. */
   async ask(path, body) {
-    const res = await fetch(new URL('api/' + path, SERVER), {
-      method: body ? 'POST' : 'GET',
-      body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(9000),
-    });
+    const send = () =>
+        fetch(new URL('api/' + path, SERVER), {
+          method: body ? 'POST' : 'GET',
+          body: body && JSON.stringify(body),
+          signal: AbortSignal.timeout(9000),
+        }),
+      res = await send().catch(async err => {
+        if (err.name === 'TimeoutError') throw err;
+        await new Promise(done => setTimeout(done, 900));
+        return send();
+      });
     if (!res.headers.get('content-type')?.includes('json')) throw new Error('No game server here');
     return res.json();
   }

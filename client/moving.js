@@ -12,12 +12,11 @@ export function moveOut() {
   const home = HOME && new URL(HOME).host;
   if (PORTAL || !home || home === location.host || ![FIRST, 'www.' + home].includes(location.host)) return false;
   const things = load('token', '') ? Object.fromEntries(KEEP.map(k => [k, load(k, null)])) : null,
-    sea = /^#([A-Za-z]{5})$/.exec(location.hash)?.[1] || '';
+    sea = /^#([A-Za-z]{5})$/.exec(location.hash)?.[1] || '',
+    note = sea + (things ? '/' + encodeURIComponent(JSON.stringify(things)) : '');
   // Our pages normally do not say where you come from. Here the new address has to know.
   document.head.append(Object.assign(document.createElement('meta'), { name: 'referrer', content: 'origin' }));
-  location.replace(
-    HOME + location.search + '#' + sea + (things ? '/' + encodeURIComponent(JSON.stringify(things)) : ''),
-  );
+  location.replace(HOME + location.search + (note && '#' + note));
   return true;
 }
 
