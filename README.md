@@ -16,14 +16,14 @@ The game is made for [Cloudflare](https://www.cloudflare.com)'s free plan.
 1. Put this folder in a GitHub repository. It can be private.
 2. Make a free Cloudflare account and open **Workers & Pages** in its dashboard.
 3. Choose **Create application**, then **GitHub**, and pick the repository.
-4. Leave the settings alone. The name has to stay `undertow-io`, the same as in `wrangler.jsonc`.
+4. Leave the settings alone. The name has to be `undertow-kraken`, the same as in `wrangler.jsonc`.
 5. Choose **Save and Deploy**.
 
-After a minute or two the game is at `https://undertow-io.<your name>.workers.dev`. From then on, every change pushed to
+After a minute or two the game is at `https://undertow-kraken.<your name>.workers.dev`. From then on, every change pushed to
 the repository goes online by itself.
 
 To show the cover picture when someone shares the link, add the address to `package.json`, like
-`"homepage": "https://undertow-io.<your name>.workers.dev",`.
+`"homepage": "https://undertow-kraken.<your name>.workers.dev",`.
 
 **What the free plan holds, each day:** about 28 hours of running matches, added up over all seas, and about 90 hours of
 play, added up over all players. That is 20 people playing for four and a half hours, for example. A sea with nobody in
