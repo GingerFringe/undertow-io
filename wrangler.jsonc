@@ -4,6 +4,11 @@
   "name": "undertow-io",
   "main": "server/cloudflare.js",
   "compatibility_date": "2026-09-01",
+  "routes": [
+    { "pattern": "undertowio.com", "custom_domain": true },
+    { "pattern": "www.undertowio.com", "custom_domain": true }
+  ],
+  "workers_dev": true, // the first address: it sends people on to the new one, with their captain
   "build": { "command": "npm run build", "watch_dir": "client" },
   "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/api/*", "/play/*"] },
   "durable_objects": {
