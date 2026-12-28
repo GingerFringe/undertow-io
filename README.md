@@ -2,10 +2,13 @@
 
 A pirate ship .io game. Everyone sails one round sea that is really a giant whirlpool, with a kraken at the bottom of it.
 
-- **Free for all**: earn gold, level up to 45, choose from 43 ships.
+- **Free for all**: earn gold, level up without end, choose from 52 ships.
 - **Teams**: red against blue, all day long. Every 10 minutes the tide turns and the richer team gets paid.
 - **Battle royale**: one life, a closing storm, last ship floating wins.
 - **Practice**: any mode against bots, without the internet.
+
+Along the way there is weather (rain, thunderstorms, dangerous waters), a rare pearl worth three relics that everyone can
+see and chase, and a second life for whoever can pay the sea's price.
 
 People play together on public seas, or on a private one with a 5-letter code. Bots fill the empty places.
 
@@ -60,17 +63,29 @@ match hours a month, and every match hour after that costs less than one cent. C
 
 ## Change it
 
-| To change                    | Look in                |
-| ---------------------------- | ---------------------- |
-| A ship, or add one           | `shared/ships.js`      |
-| A skin, or add one           | `shared/skins.js`      |
-| Coins, daily goals, medals   | `shared/rewards.js`    |
-| Match length, people per sea | `shared/modes.js`      |
-| The kraken                   | `shared/sim/kraken.js` |
-| Levels and upgrades          | `shared/rules.js`      |
+| To change                    | Look in                 |
+| ---------------------------- | ----------------------- |
+| A ship, or add one           | `shared/ships.js`       |
+| A skin, or add one           | `shared/skins.js`       |
+| Coins, goals, ranks, medals  | `shared/rewards.js`     |
+| Match length, people per sea | `shared/modes.js`       |
+| The kraken                   | `shared/sim/kraken.js`  |
+| The pearl                    | `shared/sim/pearl.js`   |
+| The weather                  | `shared/sim/weather.js` |
+| Levels and upgrades          | `shared/rules.js`       |
 
 When a change alters what the browser and the server say to each other, raise `VERSION` in `shared/protocol.js`. Open
 pages then ask people to reload.
+
+## Copies on game sites
+
+| Site                | What to upload                                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- |
+| itch.io, Newgrounds | The folder `portals/frame` as a zip. It only shows the real page, so it never needs an update.             |
+| CrazyGames          | `npm run build -- --portal crazygames`, then the contents of `dist-crazygames` as a zip. It has their ads. |
+
+Such a copy talks to the server at the `homepage` in `package.json`. The sites that may do that are listed at `PORTALS`
+in `server/web.js`. The game's own page has no ads: `client/ads.js` only wakes up in a copy made for a site with ads.
 
 ## How online play works
 

@@ -4,11 +4,11 @@
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { SHIPS } from '../shared/ships.js';
+import { SHIPS, TIERS } from '../shared/ships.js';
 import { Sim } from '../shared/sim/index.js';
 
 const STEP = 0.05,
-  LEVEL = [1, 13, 24, 36], // what each tier fights at
+  LEVEL = [1, 10, 23, 42, 70], // what each tier fights at
   MINUTES = { ships: 5, ffa: 15, teams: 15, royale: 9 };
 
 /** Play matches and count what happened to every kind of ship. */
@@ -45,7 +45,7 @@ function play({ mode, tier, matches }) {
           if (mode === 'royale' && royale.first.length <= m) royale.first.push(sim.t);
           if (mode === 'royale' && sim.afloat() === 10) royale.half.push(sim.t);
         }
-        if (e.t === 'level' && e.s.bot && e.s.began <= 2 && [8, 18, 30].includes(e.s.level))
+        if (e.t === 'level' && e.s.bot && e.s.began <= 2 && [...TIERS, 45, 75].includes(e.s.level))
           (levels[e.s.level] ??= []).push((sim.t - e.s.born) / 60);
         if (e.t === 'tide') tides[e.win || 0]++;
         if (e.t === 'win' && e.s) {

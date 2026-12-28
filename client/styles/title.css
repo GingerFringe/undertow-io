@@ -162,6 +162,30 @@ button.purse:hover,
   transform: scale(0.84);
 }
 
+/* Your captain's rank, with the way to the next one as a line. */
+#rankLine {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 10px;
+  font-size: 14px;
+}
+#rankLine b {
+  font-size: 17px;
+}
+#rankLine .dim {
+  font-size: 14px;
+  color: #41686c;
+}
+#rankLine i {
+  flex: 0 0 100%;
+  height: 7px;
+  border-radius: 4px;
+  background: linear-gradient(#0f8b98, #0f8b98) 0 / var(--v) 100% no-repeat #bcd8d4;
+}
+
 #modes {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -282,6 +306,40 @@ button.purse:hover,
 }
 #topList li:nth-child(3) .num {
   color: #f0a56a;
+}
+#topWhich {
+  margin-bottom: 6px;
+}
+#topWhich button {
+  flex: 1;
+  min-height: 34px;
+  font-size: 14px;
+}
+/* The seven-day card */
+#stamps {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin-top: 10px;
+  text-align: center;
+}
+#stamps span {
+  padding: 5px 0;
+  border-radius: 8px;
+  background: #ffffff1a;
+  font: 400 15px var(--display);
+}
+#stamps .on {
+  background: var(--sea);
+  color: var(--deep);
+}
+#stamps .next {
+  box-shadow: 0 0 0 2px var(--gold);
+  color: var(--gold);
+}
+#stamps p {
+  grid-column: 1 / -1;
+  font-size: 14px;
 }
 #topMine:not(:empty) {
   margin-top: 7px;

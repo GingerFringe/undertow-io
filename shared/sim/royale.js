@@ -70,7 +70,6 @@ export const royale = {
       if (S.t <= 0 && S.stage < STORM.length - 1) {
         S.stage++;
         Object.assign(S, { closing: false, t: STORM[S.stage].wait, from: S.to, to: STORM[S.stage].r });
-        this.ev('stormset', {});
       }
     } else if (S.t <= 0) {
       Object.assign(S, { closing: true, t: now.close, from: S.r });

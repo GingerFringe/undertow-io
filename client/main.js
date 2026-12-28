@@ -5,6 +5,7 @@ import { STATS } from '../shared/rules.js';
 import { SHIPS } from '../shared/ships.js';
 import { Sim } from '../shared/sim/index.js';
 import { shipModel } from './models/ship.js';
+import { Ads } from './ads.js';
 import { Input } from './input.js';
 import { Profile } from './profile.js';
 import { Reporter } from './reporter.js';
@@ -15,6 +16,7 @@ import { Sound } from './sound.js';
 import { load, save } from './store.js';
 import { Choose } from './ui/choose.js';
 import { Crew } from './ui/crew.js';
+import { Deal } from './ui/deal.js';
 import { $, button, num, openDialog, show, text } from './ui/dom.js';
 import { Guide } from './ui/guide.js';
 import { Hud } from './ui/hud.js';
@@ -25,15 +27,23 @@ import { Speech } from './ui/speech.js';
 import { Title } from './ui/title.js';
 import { Yard } from './ui/yard.js';
 import { View } from './view/index.js';
+import { SERVER } from './where.js';
 
-const DEFAULTS = {
+const THUMBS = matchMedia('(pointer: coarse)').matches,
+  DEFAULTS = {
     volume: 70,
     music: 45,
     quality: 'auto',
     shake: !matchMedia('(prefers-reduced-motion: reduce)').matches,
     tips: true,
-    auto: false,
     meter: false,
+    autofire: THUMBS,
+    spend: false, // upgrade points spend themselves
+    steering: 50, // how far the ship turns for a small push of the stick or mouse
+    looking: 40,
+    stick: 'follow', // or 'fixed'
+    left: false, // buttons for the left thumb
+    buttons: 'medium',
   },
   TIER = { low: 0, medium: 1, high: 2 },
   LEAST_FRAME = 10.5, // milliseconds. Screens faster than 90 Hz draw every second frame: as smooth, half the power
@@ -70,6 +80,8 @@ class App {
     this.hud = new Hud(this);
     this.choose = new Choose(this);
     this.results = new Results(this);
+    this.deal = new Deal(this);
+    this.ads = new Ads(this);
     this.guide = new Guide(this);
     this.settings = new Settings(this);
     this.crew = new Crew(this);
@@ -84,7 +96,7 @@ class App {
     return this.sea?.sim || this.demo;
   }
   get tier() {
-    return TIER[this.options.quality] ?? (matchMedia('(pointer: coarse)').matches ? 1 : 2);
+    return TIER[this.options.quality] ?? (THUMBS ? 1 : 2);
   }
   get look() {
     return { color: this.profile.color, skin: this.profile.me.skin };
@@ -106,6 +118,10 @@ class App {
     $('resume').onclick = () => $('pause').close();
     $('quit').onclick = () => this.quit();
     $('pauseSettings').onclick = () => this.settings.open();
+    $('pauseSpeak').onclick = () => {
+      $('pause').close();
+      this.speech.toggle(true);
+    };
     $('pauseGuide').onclick = () => this.guide.open(this.sim.player?.kind || 'rowboat');
     $('invite').onclick = async () => text($('invite'), (await this.crew.invite(this.sea.code)) || 'Invite friends');
     addEventListener('resize', () => {
@@ -137,7 +153,11 @@ class App {
       this.view.quality(this.tier);
       this.sharp.reset();
     }
-    if (key === 'auto') this.input.setAuto(o.auto);
+    if (key === 'autofire') this.input.setAuto(o.autofire);
+    if (!key || key === 'left' || key === 'buttons') {
+      document.body.classList.toggle('lefty', o.left);
+      document.body.dataset.buttons = o.buttons;
+    }
     this.view.rig.calm = !o.shake;
     show('meter', o.meter);
   }
@@ -169,9 +189,8 @@ class App {
     this.phase = 'join';
     this.sound.start();
     this.notice('Going aboard', MODES[mode].name, [['Cancel', () => this.quit()]]);
-    const url = new URL(`play/${code}`, location.href);
+    const url = new URL(`play/${code}`, SERVER);
     url.protocol = url.protocol.replace('http', 'ws');
-    url.hash = '';
     const { token, captain, color } = this.profile;
     this.sea = new OnlineSea(
       url.href,
@@ -206,7 +225,17 @@ class App {
   hooks(more) {
     return {
       sea: (sim, fresh) => this.sea && this.enter(sim, fresh),
-      over: over => (this.over = over),
+      over: over => {
+        this.over = over;
+        this.offer = null;
+        this.deal.close();
+        this.grudge = over.by?.i;
+      },
+      deal: d => {
+        if (!d.price && !(d.ad && this.ads.ready)) return this.sea.raise(false); // too poor, and no ads here
+        this.offer = { ...d, until: performance.now() + (d.seconds || 0) * 1000 };
+        this.sunk(d.how); // already told, unless the connection was gone at the time
+      },
       watch: m => this.watchShip(this.sim.ships.find(s => s.id === m.id)),
       ...more,
     };
@@ -221,7 +250,9 @@ class App {
     else this.results.close();
     if (fresh) this.view.show(sim);
     this.phase = 'play';
-    this.over = this.watching = null;
+    this.ads.playing(true);
+    this.over = this.offer = this.watching = null;
+    this.deal.close();
     this.view.stage.on = false;
     this.view.focus = sim.player;
     this.view.rig.reset();
@@ -267,6 +298,7 @@ class App {
     this.endVoyage();
   }
   endVoyage() {
+    this.ads.playing(false);
     this.choose.close();
     this.speech.toggle(false);
     this.input.release();
@@ -278,15 +310,36 @@ class App {
   /** Watch the ship go down for a moment, then show what the voyage was worth. */
   wait(sec) {
     if (this.phase !== 'dead' && this.phase !== 'won') return;
+    if (this.deal.isOpen) return this.deal.frame((this.offer.until - performance.now()) / 1000);
     if (this.results.isOpen || (this.left -= sec) > 0) return;
     if (this.over) this.results.open(this.over);
+    else if (this.offer) this.deal.open(this.offer);
     else if (this.left < -5) this.quit(); // the server never answered
   }
 
-  again() {
+  /** You paid the sea, and your ship is back. */
+  raised() {
+    const { price, by } = this.offer || {};
+    this.offer = null;
+    this.deal.close();
+    this.phase = 'play';
+    this.grudge = by?.i;
+    this.ads.playing(true);
+    this.view.focus = this.sim.player;
+    this.view.rig.reset();
+    this.input.reset();
+    this.hud.controls();
+    $('sea').focus({ preventScroll: true });
+    this.sound.play('win', 0.7);
+    this.hud.news('Back from the deep!', price ? `The sea keeps ${num(price)} gold.` : '', 4);
+  }
+
+  async again() {
     const { sim, sea } = this;
     if (!sea) return;
     this.results.close();
+    await this.ads.between();
+    if (sea !== this.sea) return; // left meanwhile
     if (sim.storm && sea.online && this.phase !== 'play') {
       // In a private sea, or right after a match, the next one starts by itself.
       if (sea.secret || sim.storm.state === 'over') return this.watch();
@@ -317,6 +370,7 @@ class App {
 
   /** Close the sea without touching the page. */
   leave() {
+    this.ads.playing(false);
     this.sea?.close();
     this.sea = null;
     this.ticket = null;
@@ -368,6 +422,7 @@ class App {
     text($('pauseHead'), online ? 'Menu' : 'Paused');
     text($('pauseNote'), online ? 'The sea does not wait: your ship sails straight on.' : '');
     show('invite', !!secret);
+    show('pauseSpeak', this.input.touch && this.steering && online);
     if (secret) text($('invite'), `Invite friends to ${code}`);
     openDialog('pause', () => $('sea').focus({ preventScroll: true }));
   }
@@ -517,7 +572,9 @@ class App {
             danger: clamp(1 - (Math.hypot(p.x, p.z) - 60) / 420, 0, 1) ** 1.8,
             speed: (p.fwd || 0) / 30,
             storm: clamp(1 + sim.stormDepth(p.x, p.z) / 120, 0, 1),
-            fight: sim.kraken.state === 'awake' ? 1 : clamp(1.4 - (p.sinceHit ?? 99) / 8, 0, 1),
+            rain: this.view.storm.wet,
+            fight: clamp(1.4 - (p.sinceHit ?? 99) / 8, 0, 1),
+            dread: sim.kraken.state === 'sleep' ? '' : sim.kraken.state,
           }
         : { danger: 0.1, title: true },
     );

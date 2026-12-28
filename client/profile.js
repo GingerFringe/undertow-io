@@ -4,10 +4,21 @@ import { pick } from '../shared/math.js';
 import { goalsFor } from '../shared/rewards.js';
 import { COLORS } from '../shared/rules.js';
 import { load, save } from './store.js';
+import { SERVER } from './where.js';
 
 const LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', // no I, L, O or U: too easy to misread
   LENGTH = 20;
-const blank = { coins: 0, best: 0, skin: '', skins: [], stats: {}, goals: null, streak: 0 };
+const blank = {
+  coins: 0,
+  best: 0,
+  fame: 0,
+  skin: '',
+  skins: [],
+  stats: {},
+  goals: null,
+  stamps: { n: 0, day: 0 },
+  sailed: [],
+};
 
 const newToken = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(LENGTH)), b => LETTERS[b % LETTERS.length]).join('');
@@ -29,7 +40,7 @@ export class Profile {
     this.color = load('color', '') || pick(COLORS.slice(0, 6));
     if (!COLORS.includes(this.color)) this.color = COLORS[0];
     this.me = { ...blank };
-    this.top = null; // { top, online } once the server answered
+    this.top = null; // { top, week, online } once the server answered
     this.reachable = null; // null until we know
   }
 
@@ -52,10 +63,9 @@ export class Profile {
 
   /** Ask the server. Throws when it cannot be reached. */
   async ask(path, body) {
-    const res = await fetch('api/' + path, {
+    const res = await fetch(new URL('api/' + path, SERVER), {
       method: body ? 'POST' : 'GET',
       body: body && JSON.stringify(body),
-      headers: body && { 'content-type': 'application/json' },
       signal: AbortSignal.timeout(9000),
     });
     if (!res.headers.get('content-type')?.includes('json')) throw new Error('No game server here');
@@ -79,6 +89,15 @@ export class Profile {
     const me = await this.ask('skin', { token: this.token, skin, buy });
     if (me.error) return me.error;
     this.me = me;
+  }
+
+  /** Erase this captain on the server and on this device, and start over with a new code. */
+  async forget() {
+    const { gone } = await this.ask('forget', { token: this.token });
+    if (!gone) return false;
+    save('token', '');
+    save('name', '');
+    return true;
   }
 
   /** Become the captain another device's code belongs to. Returns whether there is one. */

@@ -2,7 +2,7 @@
 import { pick } from '../shared/math.js';
 import { MODES } from '../shared/modes.js';
 import { C, EMOTES, SEND_EVERY, STEER_STEPS, TICK, VERSION } from '../shared/protocol.js';
-import { COLORS, STATS, headStart } from '../shared/rules.js';
+import { COLORS, STATS, headStart, ransom } from '../shared/rules.js';
 import { KINDS, next } from '../shared/ships.js';
 import { newBrain } from '../shared/sim/bots.js';
 import { Sim } from '../shared/sim/index.js';
@@ -13,6 +13,8 @@ const AWAY = 20e3, // a lost connection has this long to come back to its ship
   LOBBY = 15, // seconds before a battle royale starts
   ENCORE = 11, // seconds to enjoy the end of one
   REPORT = 20e3,
+  AD = 90e3, // an ad may take this long
+  DEAL = 16e3, // how long the sea waits for an answer about a sunk ship
   PER_SECOND = 45; // messages one person may send
 
 export class Room {
@@ -51,7 +53,7 @@ export class Room {
   /* ---------- Coming and going ---------- */
 
   /** hello: { v, token, name, color, key }. Returns the seat, or null after saying why not. */
-  async join(socket, hello) {
+  async join(socket, hello, ads = false) {
     const no = why => {
       socket.send(JSON.stringify({ t: 'no', why }));
       socket.close();
@@ -77,6 +79,7 @@ export class Room {
       lost: 0,
       budget: PER_SECOND,
       startGold: 0,
+      ads,
     };
     this.seats.push(seat);
     const S = this.sim.storm;
@@ -97,6 +100,7 @@ export class Room {
     seat.active = this.now();
     if (seat.ship) seat.ship.bot = null;
     this.welcome(seat);
+    if (seat.deal) this.say(seat, seat.deal.words);
     this.report();
     return seat;
   }
@@ -104,10 +108,13 @@ export class Room {
   /** Put someone's ship on the sea. */
   launch(seat, xp = 0) {
     const { sim } = this,
+      last = seat.ship,
       team = sim.team ? sim.teamForPerson() : 0;
     seat.ship = sim.addCaptain(seat.name, { color: seat.color, skin: seat.skin }, xp, { team });
+    if (last?.killer) seat.ship.grudge = last.killer;
     seat.sheet = '';
     seat.over = false;
+    seat.deal = null;
     if (!this.rules.oneLife) sim.balanceBots();
   }
 
@@ -151,6 +158,8 @@ export class Room {
       wrecks: sim.wrecks,
       kraken: { state: K.state, t: K.t, greed: K.greed, cut: K.cut },
       team: sim.team || undefined,
+      sky: { ...sim.sky, eddies: sim.eddies },
+      pearl: { ...sim.pearl, own: sim.pearl.own?.id },
       storm: S ? { ...S, winner: S.winner?.id, countdown: this.countdown, field: sim.field || 0 } : undefined,
     };
   }
@@ -171,6 +180,7 @@ export class Room {
     if (i < 0) return;
     this.seats.splice(i, 1);
     const s = seat.ship;
+    if (s && !s.alive) this.finish(seat);
     if (s && s.alive) {
       if (this.sim.storm) s.place = this.sim.afloat();
       this.finish(seat);
@@ -237,6 +247,10 @@ export class Room {
     }
     seat.active = this.now();
     if (m?.t === 'leave') this.remove(seat);
+    if (m?.t === 'raise' && seat.deal?.price) this.raise(seat, seat.deal.price);
+    if (m?.t === 'ad' && seat.deal?.ad) seat.deal.until = this.now() + AD;
+    if (m?.t === 'ad raise' && seat.deal?.ad) this.raise(seat, 0);
+    if ((m?.t === 'let go' || m?.t === 'again') && seat.deal) this.finish(seat);
     if (m?.t === 'again' && !this.rules.oneLife && (!seat.ship || !seat.ship.alive)) {
       this.launch(seat, seat.ship ? headStart(seat.ship.level) : 0);
       this.radio.roster();
@@ -300,6 +314,7 @@ export class Room {
     const now = this.now();
     for (const seat of [...this.seats]) {
       seat.budget = Math.min(PER_SECOND, seat.budget + PER_SECOND);
+      if (seat.deal && now > seat.deal.until) this.finish(seat);
       if (!seat.socket && now - seat.lost > AWAY) this.remove(seat);
       else if (seat.socket && now - seat.active > IDLE) this.remove(seat, 'idle');
     }
@@ -315,8 +330,8 @@ export class Room {
         const seat = this.seats.find(q => q.ship === e.s);
         if (!seat) continue;
         seat.watch = e.by && e.by.alive ? e.by : null;
-        this.finish(seat);
         if (!seat.socket) this.remove(seat);
+        else if (!this.offer(seat)) this.finish(seat);
       }
       if (e.t === 'win' && e.s) {
         const seat = this.seats.find(q => q.ship === e.s);
@@ -326,10 +341,39 @@ export class Room {
     }
   }
 
+  /** A rich captain may buy the ship back from the sea. False when there is nothing to offer. */
+  offer(seat) {
+    if (this.sim.storm) return false;
+    const s = seat.ship,
+      price = ransom(s.xp, s.raised),
+      ad = seat.ads && !s.raised && s.level >= 5; // once per voyage, on sites that show ads
+    if (!price && !ad) return false;
+    const words = {
+      t: 'deal',
+      price,
+      ad,
+      gold: Math.round(s.xp),
+      seconds: DEAL / 1000 - 2, // a little less, so a last-second answer still arrives in time
+      how: s.how,
+      by: s.killer ? describe(s.killer) : null,
+    };
+    seat.deal = { price, ad, until: this.now() + DEAL, words };
+    this.say(seat, words);
+    return true;
+  }
+
+  raise(seat, price) {
+    this.sim.raise(seat.ship, price);
+    seat.deal = null;
+    seat.watch = null;
+    seat.sheet = '';
+  }
+
   /** The voyage is over: have it counted, and tell the captain what it paid. */
   async finish(seat) {
     if (seat.over || !seat.ship) return;
     seat.over = true;
+    seat.deal = null;
     const s = seat.ship,
       { sim } = this;
     if (sim.storm && sim.storm.state === 'lobby') return;
@@ -337,10 +381,11 @@ export class Room {
       ...s.log,
       mode: this.mode,
       name: seat.name,
-      total: Math.round(s.xp),
+      total: Math.round(s.peak),
       gold: Math.round(s.log.gold),
       level: s.level,
       kind: s.kind,
+      sailed: s.sailed,
       seconds: Math.round(sim.t - s.born),
       place: s.place || 0,
       field: sim.field || 0,

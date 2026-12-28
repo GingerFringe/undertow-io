@@ -5,13 +5,14 @@ import { ARM_STATES, C, E, HOW, Reader, S, STEER_STEPS, VERSION } from '../../sh
 import { STATS } from '../../shared/rules.js';
 import { KINDS } from '../../shared/ships.js';
 import { Sim } from '../../shared/sim/index.js';
+import { BOLT } from '../../shared/sim/weather.js';
 
 const MESSAGE_MS = 100, // how often the server sends
   SILENT = 1700, // a ship we have not heard about for this long has sailed out of range
   RETRY = [200, 700, 1500, 2500, 3500, 4500, 5000]; // waits between tries after losing the connection
 
 export class OnlineSea {
-  /** on: { sea, over, coins, no, lost, back, watch } are called when those things happen. */
+  /** on: { sea, deal, over, coins, no, lost, back, watch } are called when those things happen. */
   constructor(url, hello, on) {
     Object.assign(this, { url, hello, on });
     this.sim = null;
@@ -53,7 +54,7 @@ export class OnlineSea {
   close() {
     this.closed = true;
     clearTimeout(this.retry);
-    if (this.ws.readyState === 1) this.ws.send('{"t":"leave"}');
+    this.say('leave');
     this.ws.close();
   }
 
@@ -115,7 +116,14 @@ export class OnlineSea {
     this.send(C.WATCH);
   }
   again() {
-    if (this.ws.readyState === 1) this.ws.send('{"t":"again"}');
+    this.say('again');
+  }
+  /** Pay to have your sunk ship back, or let it go. */
+  raise(yes) {
+    this.say(yes ? 'raise' : 'let go');
+  }
+  say(t) {
+    if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ t }));
   }
 
   /* ---------- Time ---------- */
@@ -167,9 +175,11 @@ export class OnlineSea {
       case 'news':
         this.setWeather(m.now);
         if (m.e === 'rename') this.ships.get(m.id).name = m.name;
+        if (m.e === 'raise') this.raised(m.id);
         this.sim.ev(m.e, { ...m, t: m.e, s: this.ships.get(m.id) });
         break;
       case 'over':
+      case 'deal':
       case 'coins':
       case 'watch':
         this.on[m.t](m);
@@ -214,6 +224,15 @@ export class OnlineSea {
     this.ships.set(d.i, s);
   }
 
+  /** Someone's sunk ship is back on the water. */
+  raised(id) {
+    const s = this.ships.get(id);
+    if (!s) return;
+    Object.assign(s, { alive: true, shield: 0, tow: null, port: null });
+    if (s === this.sim.player) this.beCaptain(id);
+    else this.sendAway(s);
+  }
+
   forget(id) {
     const s = this.ships.get(id);
     if (!s) return;
@@ -234,6 +253,9 @@ export class OnlineSea {
     Object.assign(sim, { phase: w.phase, surgeT: w.surgeT, surge: w.surge });
     sim.wrecks = w.wrecks.map(q => sim.wrecks.find(o => o.id === q.id) || q);
     Object.assign(sim.kraken, w.kraken);
+    Object.assign(sim, { sky: w.sky, eddies: w.sky.eddies });
+    sim.pearl = { ...w.pearl, own: this.ships.get(w.pearl.own) || null };
+    for (const s of sim.ships) s.pearl = s === sim.pearl.own;
     if (w.team) sim.team = w.team;
     if (w.storm) {
       sim.storm = { ...w.storm, rate: w.storm.closing && w.storm.t > 0 ? (w.storm.r - w.storm.to) / w.storm.t : 0 };
@@ -361,7 +383,7 @@ export class OnlineSea {
 
   sheet(r) {
     const kind = KINDS[r.u8()],
-      level = r.u8(),
+      level = r.u16(),
       points = r.u8(),
       xp = r.u32(),
       stats = [];
@@ -371,6 +393,7 @@ export class OnlineSea {
     }
     const p = this.sim.player;
     if (!p) return;
+    p.peak = Math.max(p.peak, xp);
     p.points = points;
     p.xp = xp;
     this.counted = this.turn; // this total already has the gold from the same message in it
@@ -522,7 +545,7 @@ export class OnlineSea {
       else if (t === E.SINK) this.sunk(ship(), ship(), HOW[r.u8()], r.pos(), r.pos());
       else if (t === E.GREW) {
         const s = ship(),
-          level = r.u8(),
+          level = r.u16(),
           kind = KINDS[r.u8()];
         if (s && s !== p) this.grow(s, level, kind);
       } else if (t === E.GOLD) {
@@ -546,12 +569,20 @@ export class OnlineSea {
       else if (t === E.MEND) ev('mend', { s: p });
       else if (t === E.DELIVER) {
         const n = r.u8();
-        if (p) p.log.relics += n;
-        ev('deliver', { s: p, n, gold: r.u16() });
-      } else if (t === E.KILL) ev('kill', { s: p, e: ship(), n: r.u16(), bounty: r.u8() });
+        if (p) p.log.relics += n & 15; // so the tip about relics knows
+        ev('deliver', { s: p, n: n & 15, pearl: n > 15, gold: r.u16() });
+      } else if (t === E.KILL) this.killed(ship(), r.u16(), r.u8());
       else if (t === E.EMOTE) ev('emote', { s: ship(), n: r.u8() });
-      else throw new Error('Unknown event ' + t);
+      else if (t === E.BOLT) {
+        const b = { x: r.pos(), z: r.pos() };
+        sim.bolts.push({ ...b, t: BOLT.warn });
+        ev('bolt', b);
+      } else throw new Error('Unknown event ' + t);
     }
+  }
+
+  killed(e, n, why) {
+    this.sim.ev('kill', { s: this.sim.player, e, n, bounty: why & 1, revenge: why & 2 });
   }
 
   shot(s, gun, a, life) {

@@ -5,7 +5,12 @@ import { STATS } from '../shared/rules.js';
 const NEAR = 210, // ships this close are in every message
   FAR = 420, // ships this close are in every third one
   SHOTS = 300;
-const NEWS = new Set('lobby warn surge calm growl stir wake rest beaten tide go storm stormset win rename'.split(' '));
+const NEWS = new Set(
+  (
+    'lobby warn surge calm sky growl stir wake rest beaten tide go storm win rename raise ' +
+    'pearl pearlgot pearldrop pearlhome pearlgone'
+  ).split(' '),
+);
 
 const near = (a, b, d) => Math.abs(a.x - b.x) < d && Math.abs(a.z - b.z) < d;
 /** What a browser needs to know once about a ship. */
@@ -156,7 +161,7 @@ export class Broadcast {
     seat.sheet = sheet;
     w.u8(S.SHEET);
     w.u8(kindNumber[s.kind]);
-    w.u8(s.level);
+    w.u16(s.level);
     w.u8(s.points);
     w.u32(s.xp);
     for (let i = 0; i < 8; i += 2) w.u8(s.stats[STATS[i].id] | (s.stats[STATS[i + 1].id] << 4));
@@ -171,7 +176,7 @@ export class Broadcast {
     let count = 0;
     for (const s of sim.ships) {
       if (!s.alive || (s === me && me.alive)) continue;
-      const always = s === sim.leader || (me && me.team && s.team === me.team && s.isPlayer);
+      const always = s === sim.leader || s.pearl || (me && me.team && s.team === me.team && s.isPlayer);
       if (!(
         near(s, eye, NEAR) ||
         (near(s, eye, FAR) && (turn + s.id) % 3 === 0) ||
@@ -263,7 +268,7 @@ export class Broadcast {
         case 'become':
           w.u8(E.GREW);
           w.u16(e.s.id);
-          w.u8(e.s.level);
+          w.u16(e.s.level);
           w.u8(kindNumber[e.s.kind]);
           break;
         case 'gold':
@@ -305,7 +310,7 @@ export class Broadcast {
         case 'deliver':
           if (e.s !== me) break;
           w.u8(E.DELIVER);
-          w.u8(e.n);
+          w.u8(e.n | (e.pearl ? 16 : 0));
           w.u16(e.gold);
           break;
         case 'kill':
@@ -313,7 +318,12 @@ export class Broadcast {
           w.u8(E.KILL);
           w.u16(e.e.id);
           w.u16(e.n);
-          w.u8(e.bounty ? 1 : 0);
+          w.u8((e.bounty ? 1 : 0) | (e.revenge ? 2 : 0));
+          break;
+        case 'bolt':
+          if (!near(e, eye, FAR)) break;
+          w.u8(E.BOLT);
+          w.pos(e);
           break;
         case 'emote':
           if (!near(e.s, eye, FAR)) break;

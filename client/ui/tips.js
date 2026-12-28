@@ -8,19 +8,22 @@ const spent = p => STATS.reduce((n, s) => n + p.stats[s.id], 0);
 const TIPS = [
   {
     id: 'steer',
-    say: t =>
-      `${t ? 'Drag your left thumb' : 'Move the mouse left or right'} to steer. Sail over barrels to grab them.`,
+    say: t => `${t ? 'Drag your thumb' : 'Move the mouse left or right'} to steer. Sail over barrels to grab them.`,
     known: p => p.log.gold > 40,
   },
   {
     id: 'fire',
-    say: t => `${t ? 'Hold Fire' : 'Hold click'} beside a crate raft. The arc turns red when you can hit something.`,
+    say: t =>
+      t
+        ? 'Your cannons fire by themselves. Pull up beside a crate raft.'
+        : 'Hold click beside a crate raft. The arc turns red when you can hit something.',
     known: p => p.log.gold > 200,
   },
   {
     id: 'spend',
     when: p => p.points > 0,
-    say: t => (t ? 'Tap an upgrade to spend your points.' : 'Spend your points on the left, or press 1 to 8.'),
+    say: t =>
+      t ? 'Tap Upgrade at the top to make your ship stronger.' : 'Spend your points on the left, or press 1 to 8.',
     known: p => spent(p) > 0,
   },
   {
@@ -37,6 +40,21 @@ const TIPS = [
     id: 'ring',
     when: p => Math.hypot(p.x, p.z) < 260,
     say: () => 'Never cross the white ring in the middle. The pull there is stronger than any ship.',
+  },
+  {
+    id: 'pearl',
+    when: (p, sim) => sim.pearl.state !== 'none' && p.level > 7,
+    say: () => "The Kraken's Pearl is worth three relics, but everyone can see who carries it.",
+  },
+  {
+    id: 'bolt',
+    when: (p, sim) => sim.sky.kind === 'thunder',
+    say: () => 'Lightning strikes where the water glows. Steer off the ring in time.',
+  },
+  {
+    id: 'eddy',
+    when: (p, sim) => sim.sky.kind === 'rough',
+    say: () => 'Small whirlpools have opened. There is good loot around them, but the middle breaks ships.',
   },
   {
     id: 'kraken',

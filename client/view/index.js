@@ -226,11 +226,13 @@ export class View {
     this.fleet.update(stage.on ? [...sim.ships, stage.ship] : sim.ships, dt);
     this.aimCamera(star, dt);
     this.marksFor(stage.on ? null : this.focus);
+    this.marks.weather(sim);
     this.kraken.update(dt);
     this.storm.update(dt);
     this.cargo.update(dt);
     this.land.update(dt);
     this.mist(dt);
+    this.stirFoam(dt);
     this.particles.update(dt, sim, this.fresh);
     this.water.stepFoam(sim, dt, this.fresh);
     this.weather(dt);
@@ -293,13 +295,25 @@ export class View {
     });
   }
 
+  /** Foam that small whirlpools drag along. */
+  stirFoam(dt) {
+    for (const e of this.sim.eddies) {
+      if (Math.random() > dt * 22 || !this.near(e.x, e.z, 210)) continue;
+      const a = Math.random() * TAU,
+        r = rnd(18, 66);
+      this.water.dab(e.x + Math.cos(a) * r, e.z + Math.sin(a) * r, rnd(4, 9), 0.5, 2.6, 1);
+    }
+  }
+
   weather(dt) {
     const { sim, sun, sky, storm } = this,
-      wild = Math.max(sim.surge, storm.murk, sim.kraken.state === 'sleep' ? 0 : 0.7, this.stage.on ? 0.4 : 0);
+      thunder = sim.sky.kind === 'thunder' ? 0.6 : 0,
+      wild = Math.max(sim.surge, storm.deep, thunder, sim.kraken.state === 'sleep' ? 0 : 0.7, this.stage.on ? 0.4 : 0);
     if (sky.update(dt, this.t, this.camera, wild, (x, z) => sim.height(x, z), this.rig.calm))
       this.sound('thunder', 0, 0);
-    sun.intensity = this.water.uniforms.uSunK.value = 3 * (1 - sim.surge * 0.35) * (1 - storm.murk * 0.75);
-    this.air.intensity = 1.35 * (1 - storm.murk * 0.35) + shared.uBolt.value * 1.6;
+    sun.intensity = this.water.uniforms.uSunK.value =
+      3 * (1 - sim.surge * 0.35) * (1 - Math.max(storm.deep * 0.75, storm.gloom * 0.7));
+    this.air.intensity = 1.35 * (1 - storm.deep * 0.35) + shared.uBolt.value * 1.6;
     this.flashes.forEach((l, i) => {
       l.intensity = l.intensity < 0.02 ? 0 : l.intensity * Math.exp(-dt * 13);
       this.water.uniforms.uFl.value[i].set(l.position.x, l.position.y, l.position.z, l.intensity);

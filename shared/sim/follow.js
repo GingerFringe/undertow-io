@@ -6,6 +6,8 @@ export const follow = {
   follow(dt) {
     this.t += dt;
     this.surgeT -= dt;
+    this.sky.t -= dt;
+    this.pearl.t -= dt;
     this.easeSurge(dt);
     this.findLeader();
     for (const s of this.ships) {
@@ -30,6 +32,8 @@ export const follow = {
     if (this.kraken.t > 0) this.kraken.t -= dt;
     if (this.team) this.team.t = Math.max(0, this.team.t - dt);
     if (this.storm) this.stormGuess(dt);
+    this.stepBolts(dt);
+    this.stepEddies(dt);
     this.fade(dt);
   },
 

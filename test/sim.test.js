@@ -1,10 +1,11 @@
 // The rules of the game, played by bots.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COLORS, need } from '../shared/rules.js';
-import { SHIPS, next } from '../shared/ships.js';
+import { COLORS, PEARL_WORTH, gives, need, ransom, relicGold, statCap } from '../shared/rules.js';
+import { SHIPS, TIERS, next } from '../shared/ships.js';
 import { KRAKEN } from '../shared/sim/kraken.js';
 import { Sim } from '../shared/sim/index.js';
+import { BOLT, EDDY } from '../shared/sim/weather.js';
 
 const STEP = 0.05;
 const look = { color: COLORS[0], skin: '' };
@@ -115,17 +116,129 @@ test('the hole in the middle takes any ship', () => {
 test('levels, ship choices and upgrades', () => {
   const sim = new Sim({ mode: 'ffa' }),
     me = sim.addCaptain('Climber', look);
-  for (const level of [8, 18, 30]) {
+  for (const level of TIERS.slice(1)) {
     sim.gain(me, need(level) - me.xp + 1);
     assert.ok(sim.canChoose(me), `a choice at level ${level}`);
     sim.become(me, next(me.kind)[0]);
   }
-  assert.equal(SHIPS[me.kind].tier, 3);
+  assert.equal(SHIPS[me.kind].tier, 4);
   assert.equal(sim.canChoose(me), false);
   const before = me.points;
   sim.upgrade(me, 'hull');
   assert.equal(me.points, before - 1);
   assert.equal(me.stats.hull, 1);
+});
+
+test('levels never end, but points come slower and slower', () => {
+  const points = (from, to) => {
+    let n = 0;
+    for (let l = from + 1; l <= to; l++) n += gives(l);
+    return n;
+  };
+  assert.ok(points(1, 28) === 27 && points(28, 45) < 17);
+  assert.equal(points(60, 90), 10);
+  assert.equal(points(90, 140), 10);
+  for (let l = 1; l < 400; l++) assert.ok(need(l + 1) > need(l));
+  const sim = new Sim({ mode: 'ffa' }),
+    me = sim.addCaptain('Climber', look);
+  sim.gain(me, need(150) + 5);
+  assert.equal(me.level, 150);
+  assert.equal(me.points, points(1, 150));
+  for (let i = 0; i < 40; i++) sim.upgrade(me, 'power');
+  assert.equal(me.stats.power, statCap(150));
+  assert.ok(sane(sim));
+});
+
+test('a rich captain can buy the ship back, and each time it costs more', () => {
+  const sim = new Sim({ mode: 'ffa' }),
+    me = sim.addCaptain('Croesus', look);
+  sim.gain(me, 9000);
+  sim.become(me, next(me.kind)[0]);
+  const { kind, level } = me,
+    gold = me.xp,
+    price = ransom(gold, me.raised);
+  assert.ok(price > gold / 2 && price < gold, 'it hurts');
+  me.shield = 0;
+  sim.sink(me, 'kraken');
+  sim.raise(me, price);
+  assert.ok(me.alive && me.kind === kind && me.level === level && me.shield > 0);
+  assert.equal(Math.round(me.xp), Math.round(gold - price));
+  assert.ok(ransom(gold, 1) > price);
+  assert.equal(ransom(100, 0), 0, 'beginners are not asked');
+  assert.ok(sane(sim));
+});
+
+test('sinking the captain who sank you pays extra', () => {
+  const sim = new Sim({ mode: 'ffa' }),
+    [a, b, c] = ['A', 'B', 'C'].map(n => sim.addCaptain(n, look)),
+    pay = grudge => {
+      for (const s of [b, c]) Object.assign(s, { shield: 0, xp: 5000 });
+      a.grudge = grudge;
+      const e = grudge || c;
+      sim.events.length = 0;
+      sim.hurt(e, 1e6, a);
+      return sim.events.find(q => q.t === 'kill');
+    };
+  assert.ok(!pay(null).revenge);
+  assert.ok(pay(b).revenge);
+  assert.equal(a.grudge, null);
+});
+
+test('the pearl: floats up, can be taken, stolen and brought home', () => {
+  const sim = new Sim({ mode: 'ffa' }),
+    me = sim.addCaptain('Diver', look),
+    far = sim.ports[0];
+  sim.ships = [me];
+  sim.pearl.t = 0;
+  assert.ok(run(sim, 0.1).some(e => e.t === 'pearl'));
+  const fetch = () => {
+    Object.assign(me, { x: sim.pearl.x, z: sim.pearl.z, shield: 9 });
+    return run(sim, 1, () => me.pearl);
+  };
+  assert.ok(fetch().some(e => e.t === 'pearlgot'));
+  assert.equal(sim.pearl.own, me);
+  Object.assign(me, { x: 300, z: 0 });
+  sim.losePearl(me);
+  assert.equal(sim.pearl.state, 'afloat');
+  fetch();
+  const before = me.xp,
+    { level } = me;
+  Object.assign(me, { x: far.x, z: far.z, vx: 0, vz: 0 });
+  const seen = run(sim, 4, () => !me.pearl);
+  assert.ok(seen.some(e => e.t === 'pearlhome'));
+  assert.ok(me.xp - before >= PEARL_WORTH * relicGold(level));
+  assert.equal(sim.pearl.state, 'none');
+});
+
+test('weather: lightning warns before it strikes, small whirlpools pull, and the sky clears again', () => {
+  const sim = new Sim({ mode: 'ffa' }),
+    me = sim.addCaptain('Sailor', look),
+    hold = (x, z) => Object.assign(me, { x, z, vx: 0, vz: 0, shield: 0, hp: me.maxHp });
+  sim.ships = [me];
+  sim.turnSky('thunder');
+  hold(400, 0);
+  sim.bolts = [{ x: 400, z: 0, t: BOLT.warn }];
+  sim.sky.next = 99;
+  assert.ok(!run(sim, BOLT.warn - 0.2).some(e => e.t === 'strike'));
+  hold(400, 0);
+  assert.ok(run(sim, 0.3).some(e => e.t === 'strike'));
+  assert.ok(me.hp < me.maxHp && me.alive);
+  sim.turnSky('rough');
+  assert.ok(sim.eddies.length > 1);
+  run(sim, 6);
+  const [e] = sim.eddies,
+    toward = () => -sim.current(e.x + EDDY.r / 2, e.z, {}).tx;
+  const pull = toward();
+  sim.eddies = [];
+  assert.ok(pull > toward() + 5, 'it pulls');
+  sim.eddies = [e];
+  hold(e.x, e.z);
+  run(sim, 0.4);
+  assert.ok(me.hp < me.maxHp, 'the middle breaks ships');
+  sim.sky.t = 0;
+  run(sim, 0.1);
+  assert.equal(sim.sky.kind, 'clear');
+  assert.equal(new Sim({ mode: 'royale' }).sky.kind, 'clear');
 });
 
 test('every ship can be reached and has sound numbers', () => {

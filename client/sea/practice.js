@@ -1,5 +1,5 @@
 // A sea on your own computer with bots only. Same buttons as an online sea, so the rest of the game cannot tell.
-import { COLORS, STATS, headStart } from '../../shared/rules.js';
+import { COLORS, STATS, headStart, ransom } from '../../shared/rules.js';
 import { Sim } from '../../shared/sim/index.js';
 
 export class PracticeSea {
@@ -47,10 +47,19 @@ export class PracticeSea {
     const { sim } = this,
       { name, color, skin } = this.me;
     if (sim.storm) return this.start();
-    const team = sim.player.team;
+    const { team, killer } = sim.player;
     this.over = false;
-    sim.addPlayer(name, { color, skin }, headStart(sim.player.level), { team });
+    sim.addPlayer(name, { color, skin }, headStart(sim.player.level), { team, grudge: killer });
     this.on.sea(sim, false);
+  }
+
+  /** Pay to have your sunk ship back, or let it go. */
+  raise(yes) {
+    const { sim, deal } = this;
+    this.deal = null;
+    if (!yes) return this.end();
+    this.over = false;
+    sim.raise(sim.player, deal);
   }
 
   step(dt) {
@@ -60,11 +69,25 @@ export class PracticeSea {
     const p = sim.player;
     if (this.over || (p.alive && sim.storm?.state !== 'over')) return;
     this.over = true;
+    this.watching = p.killer;
+    this.deal = sim.storm ? 0 : ransom(p.xp, p.raised);
+    if (this.deal) this.on.deal({ price: this.deal, gold: Math.round(p.xp), how: p.how, by: this.killer() });
+    else this.end();
+  }
+
+  killer() {
+    const { killer: k } = this.sim.player;
+    return k && { n: k.name, k: k.kind, l: k.level, i: k.id };
+  }
+
+  end() {
+    const { sim } = this,
+      p = sim.player;
     const voyage = {
       ...p.log,
       mode: this.mode,
       name: p.name,
-      total: Math.round(p.xp),
+      total: Math.round(p.peak),
       gold: Math.round(p.log.gold),
       level: p.level,
       kind: p.kind,
@@ -73,8 +96,6 @@ export class PracticeSea {
       field: sim.field || 0,
       rivals: 0,
     };
-    const by = p.killer && { n: p.killer.name, k: p.killer.kind, l: p.killer.level, i: p.killer.id };
-    this.watching = p.killer;
-    this.on.over({ voyage, how: p.how, by, pay: null, practice: true });
+    this.on.over({ voyage, how: p.how, by: this.killer(), pay: null, practice: true });
   }
 }

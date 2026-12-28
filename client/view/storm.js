@@ -1,10 +1,10 @@
-// Battle royale's closing storm, and rain.
+// Rain, gloom, and battle royale's closing storm.
 import * as T from 'three';
 import { clamp, lerp, rnd } from '../../shared/math.js';
 import { FOG, OUTPUT, shared } from './shaders.js';
 
 const TALL = 190,
-  DROPS = 420,
+  DROPS = 900,
   BOX = 70;
 
 const WALL_VERTEX = `varying vec3 vP; varying float vD;
@@ -26,17 +26,22 @@ void main() {
   vec3 v = uWind * (.8 + .4 * fract(p.x * 7.));
   p = mod(p + v * uTime - cameraPosition, ${BOX}.) - ${BOX / 2}. + cameraPosition;
   vA = tail * smoothstep(${BOX / 2}., ${BOX / 5}., distance(p, cameraPosition));
-  gl_Position = projectionMatrix * viewMatrix * vec4(p - v * .022 * (1. - tail), 1.);
+  gl_Position = projectionMatrix * viewMatrix * vec4(p - v * .03 * (1. - tail), 1.);
 }`;
 const RAIN_FRAGMENT =
-  'uniform float uK; varying float vA; void main() { gl_FragColor = vec4(.62, .68, .8, vA * uK * .42); }';
+  'uniform float uK; varying float vA; void main() { gl_FragColor = vec4(.7, .77, .88, vA * uK * .6); }';
 
-const murkFog = new T.Color(0.075, 0.062, 0.115);
+// How wet and how dark each kind of weather is.
+const WET = { clear: 0, rain: 0.8, thunder: 1, rough: 0.3 },
+  DARK = { clear: 0, rain: 0.55, thunder: 0.85, rough: 0.35 };
+const murkFog = new T.Color(0.075, 0.062, 0.115),
+  greyFog = new T.Color(0.12, 0.155, 0.2);
 
 export class StormView {
   constructor(view) {
     this.view = view;
-    this.murk = 0; // 1: deep inside the storm
+    this.deep = 0; // 1: deep inside the closing storm
+    this.gloom = this.damp = 0; // the weather, easing in and out
     this.wall = new T.Mesh(
       new T.CylinderGeometry(1, 1, TALL, 90, 1, true),
       new T.ShaderMaterial({
@@ -87,14 +92,21 @@ export class StormView {
       this.wall.scale.set(S.r, 1, S.r);
       this.wall.material.uniforms.uHurt.value = S.closing ? 0.65 : 0.1;
     }
-    this.murk += (clamp((depth + 6) / 24, 0, 1) - this.murk) * Math.min(1, dt * 4);
-    const k = this.murk;
-    water.uniforms.uMurk.value = sky.murk.value = k;
-    const fog = water.uniforms.uFog.value.copy(FOG).lerp(murkFog, k);
-    scene.fog.color.copy(fog);
+    this.deep += (clamp((depth + 6) / 24, 0, 1) - this.deep) * Math.min(1, dt * 4);
+    const slow = Math.min(1, dt * 0.5);
+    this.gloom += (DARK[sim.sky.kind] - this.gloom) * slow;
+    this.damp += (WET[sim.sky.kind] - this.damp) * slow;
+    shared.uGloom.value = this.gloom;
+    // The closing storm hides everything. Bad weather still lets you see who is coming.
+    const k = Math.max(this.deep, this.gloom * 0.4),
+      fog = scene.fog.color.copy(FOG).lerp(murkFog, k);
+    water.uniforms.uFog.value.copy(fog);
+    water.uniforms.uMurk.value = k;
+    sky.murk.value = this.deep;
+    fog.lerp(greyFog, this.gloom);
     scene.fog.near = lerp(330, 30, k);
     scene.fog.far = lerp(1500, 290, k);
-    const wet = Math.max(k, sim.surge * 0.55);
+    const wet = (this.wet = Math.max(this.deep, this.damp, sim.surge * 0.55));
     this.rain.visible = wet > 0.02;
     this.rain.material.uniforms.uK.value = wet;
   }

@@ -1,16 +1,18 @@
 // Everything small that floats or flies. Each kind is drawn in one go, however many there are.
 import * as T from 'three';
 import { clamp, rnd, smooth } from '../../shared/math.js';
-import { CRATES, HULK, RELIC, WRECK } from '../../shared/rules.js';
+import { CRATES, HULK, PEARL, RELIC, WRECK } from '../../shared/rules.js';
 import { C } from '../models/build.js';
 import { shipModel } from '../models/ship.js';
 import { solidMat } from '../models/materials.js';
 import { cargoModels, crownModel, mineModel, skiffModel } from '../models/things.js';
 import { SMOKE } from './particles.js';
+import { shared } from './shaders.js';
 
-const MOST = [130, 120, 70, 16, 40], // of each kind of cargo
-  SIGHT = [250, 300, 420, 480, 480], // how far away each kind is still drawn
-  DEPTH = [0.45, 0.35, 0.1, 0.2, 0.3],
+const MOST = [130, 120, 70, 16, 40, 2], // of each kind of cargo
+  SIGHT = [250, 300, 420, 480, 480, 700], // how far away each kind is still drawn
+  DEPTH = [0.45, 0.35, 0.1, 0.2, 0.3, 0.2],
+  BEAM = 130, // how high the light over the pearl reaches
   SHOTS = 420,
   BOATS = 120,
   MINES = 130;
@@ -34,6 +36,33 @@ function hotIron() {
     );
   };
   return m;
+}
+
+/** A pillar of light, so the pearl can be seen from anywhere. */
+function lightBeam() {
+  const g = new T.CylinderGeometry(2.6, 1.6, BEAM, 20, 1, true).translate(0, BEAM / 2, 0);
+  return new T.Mesh(
+    g,
+    new T.ShaderMaterial({
+      uniforms: { uTime: shared.uTime },
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      blending: T.AdditiveBlending,
+      vertexShader: `varying vec3 vP; varying float vF;
+        void main() {
+          vec4 w = modelMatrix * vec4(position, 1.);
+          vP = position;
+          vF = abs(dot(normalize((modelMatrix * vec4(normal, 0.)).xyz), normalize(cameraPosition - w.xyz)));
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: `uniform float uTime; varying vec3 vP; varying float vF;
+        void main() {
+          float up = vP.y / ${BEAM}.;
+          gl_FragColor = vec4(vec3(1., .52, .9) * vF * vF * (1. - up) * (.42 + .08 * sin(uTime * 3. + vP.y * .2)), 1.);
+        }`,
+    }),
+  );
 }
 
 export class Cargo {
@@ -74,7 +103,9 @@ export class Cargo {
       scene.add(l);
       return l;
     });
-    scene.add(this.crown);
+    this.beam = lightBeam();
+    this.beam.renderOrder = 6;
+    scene.add(this.crown, this.beam);
   }
 
   update(dt) {
@@ -84,13 +115,14 @@ export class Cargo {
     this.drawMines();
     this.drawWrecks(dt);
     this.drawCrown();
+    this.drawBeam();
     this.drawRopes();
   }
 
   drawCargo(dt) {
     const { view } = this,
       { sim, t } = view,
-      count = [0, 0, 0, 0, 0],
+      count = MOST.map(() => 0),
       put = (k, ...where) => {
         if (count[k] < MOST[k]) this.kinds[k].setMatrixAt(count[k]++, place(...where));
       };
@@ -126,6 +158,8 @@ export class Cargo {
       if (big && Math.random() < dt * 2.5 && view.near(l.x, l.z, 170))
         view.water.dab(l.x + rnd(-1, 1) * l.wid, l.z + rnd(-1, 1) * l.wid, 4 + l.wid * 0.6, 0.4, 2.2, 2);
     }
+    const { own } = sim.pearl;
+    if (own?.alive && !own.away) put(PEARL, own.x, view.fleet.y(own) + 4 + own.wid, own.z, 0.62, 0, own.h, 0);
     for (const s of sim.ships) {
       if (!s.alive || !s.relics || !view.inView(s.x, s.z, 20, 300)) continue;
       for (let i = 0; i < s.relics; i++) {
@@ -221,6 +255,14 @@ export class Cargo {
     if (!this.crown.visible) return;
     this.crown.position.set(s.x, view.fleet.y(s) + 8 + s.len * 1.75, s.z);
     this.crown.rotation.y = view.t;
+  }
+
+  drawBeam() {
+    const { view } = this,
+      P = view.sim.pearl,
+      at = P.own || P;
+    this.beam.visible = P.state !== 'none' && !view.stage.on;
+    if (this.beam.visible) this.beam.position.set(at.x, view.sim.height(at.x, at.z), at.z);
   }
 
   drawRopes() {

@@ -9,10 +9,11 @@ const near = (a, b, d) => Math.abs(a.x - b.x) < d && Math.abs(a.z - b.z) < d;
 export const gadgets = {
   dropMine(s, m) {
     m.t = m.m.reload * s.reloadK;
-    if (this.replica) return;
     let n = 0;
     for (const q of this.mines) if (q.own === s) n++;
     if (n >= m.m.max) return;
+    this.ev('minelaid', { s });
+    if (this.replica) return;
     const a = s.h + Math.PI + gauss() * 0.5;
     this.mines.push({
       id: this.newId(this.mines),
@@ -58,12 +59,13 @@ export const gadgets = {
   },
 
   launch(s, x, z) {
-    if (this.replica) return;
     const g = s.mounts.find(m => m.m.kind === 'skiff');
     if (!g) return;
     let n = 0;
     for (const k of this.skiffs) if (k.own === s) n++;
     if (n >= g.m.max) return;
+    this.ev('launch', { s });
+    if (this.replica) return;
     this.skiffs.push({
       id: this.newId(this.skiffs),
       own: s,

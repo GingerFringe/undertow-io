@@ -1,5 +1,6 @@
 // The title page: who you are, how to play, the top 10 and today's goals.
 import { MODES } from '../../shared/modes.js';
+import { STAMPS, dayOf, rankOf } from '../../shared/rewards.js';
 import { COLORS, COLOR_NAMES } from '../../shared/rules.js';
 import { load, save } from '../store.js';
 import { $, button, el, num, show, text } from './dom.js';
@@ -19,6 +20,7 @@ export class Title {
     this.app = app;
     this.mode = load('mode', 'ffa');
     if (!MODES[this.mode]) this.mode = 'ffa';
+    this.list = 'week';
     this.shown = (Math.random() * PARADE.length) | 0;
     this.build();
   }
@@ -51,6 +53,11 @@ export class Title {
       e.preventDefault();
       app.sail(this.mode);
     };
+    for (const b of $('topWhich').children)
+      b.onclick = () => {
+        this.list = b.dataset.v;
+        this.topList();
+      };
     $('practice').onclick = () => app.practice(this.mode);
     $('toYard').onclick = () => app.yard.open();
     $('toGuide').onclick = () => app.guide.open(app.view.stage.ship.kind);
@@ -82,6 +89,8 @@ export class Title {
   async refresh() {
     this.news();
     await this.app.profile.refresh();
+    const { top } = this.app.profile;
+    if (top && !top.week.length) this.list = 'top';
     this.news();
   }
 
@@ -89,10 +98,26 @@ export class Title {
   news() {
     const { profile } = this.app,
       { me, top } = profile,
-      offline = profile.reachable === false;
+      offline = profile.reachable === false,
+      r = rankOf(me.fame),
+      n = top?.online || 0;
     text($('coins'), num(me.coins));
+    text($('rankName'), `Rank ${r.n} ${r.title}`);
+    text($('rankNext'), `${num(r.to - me.fame)} fame to go`);
+    $('rankLine').lastElementChild.style.setProperty('--v', ((me.fame - r.from) / (r.to - r.from)) * 100 + '%');
+    this.topList();
+    show('goals', profile.goals.length > 0);
+    $('goalList').replaceChildren(...profile.goals.map(goalRow));
+    this.stamps(me.stamps);
+    text($('play'), offline ? 'Try to connect' : 'Set sail');
+    $('play').dataset.note = n > 1 ? `${num(n)} captains at sea` : '';
+  }
+
+  topList() {
+    const { me, top, reachable } = this.app.profile,
+      rows = top?.[this.list] || [];
+    for (const b of $('topWhich').children) b.ariaPressed = b.dataset.v === this.list;
     text($('topMine'), me.best ? `Your best: ${num(me.best)}` : '');
-    const rows = top?.top || [];
     $('topList').replaceChildren(
       ...rows.map((r, i) =>
         el('li', '', el('span', 'num', i + 1), el('b', '', r.name), el('span', 'num', num(r.gold))),
@@ -103,18 +128,25 @@ export class Title {
         el(
           'p',
           'dim',
-          offline
+          reachable === false
             ? 'The harbor cannot be reached right now. You can still practice with bots.'
             : top
               ? 'Nobody yet. The first name here could be yours.'
               : 'Reading the log…',
         ),
       );
-    show('goals', profile.goals.length > 0);
-    $('goalList').replaceChildren(...profile.goals.map(goalRow));
-    text($('play'), offline ? 'Try to connect' : 'Set sail');
-    const n = top?.online || 0;
-    $('play').dataset.note = n > 1 ? `${num(n)} captains at sea` : '';
+  }
+
+  /** The seven-day card. Today's stamp comes with the first voyage of a minute or more. */
+  stamps({ n, day }) {
+    const done = day === dayOf(Date.now()),
+      have = done ? n : n % STAMPS.length; // a full card starts over the day after
+    $('stamps').replaceChildren(
+      ...STAMPS.map((coins, i) =>
+        el('span', i < have ? 'on' : i === have && !done ? 'next' : '', i < have ? '✓' : String(coins)),
+      ),
+      el('p', 'dim', done ? 'Stamped today. Come back tomorrow for more.' : `Sail today for ${STAMPS[have]} coins.`),
+    );
   }
 
   cast() {

@@ -2,22 +2,90 @@
 import { clamp } from '../shared/math.js';
 import { Music } from './music.js';
 
-const GAP = { fire: 0.035, tap: 0.055, flame: 0.12, hit: 0.05, tick: 0.06, splash: 0.07, pick: 0.04, rifle: 0.05 };
+// The shortest time between two of the same, in seconds.
+const GAP = {
+  cannon: 0.035,
+  volley: 0.05,
+  pop: 0.055,
+  rattle: 0.05,
+  flame: 0.12,
+  hit: 0.05,
+  tick: 0.06,
+  splash: 0.07,
+  pick: 0.04,
+};
+const off = (f, by = 0.07) => f * (1 + (Math.random() * 2 - 1) * by); // never exactly the same twice
 
 // name: (sound, loudness, size) => what it is made of. b: a burst of noise. t: a tone.
 const RECIPES = {
-  fire(s, v, size) {
+  // Guns. A plain broadside cannon.
+  cannon(s, v, size) {
     const d = Math.sqrt(size);
-    s.burst(0.7 * v, 0.5 * d, 1900 / d, 70 / d);
-    s.tone(0.65 * v, 0.3 * d, 130 / d, 34 / d);
+    s.burst(0.7 * v, 0.5 * d, off(1900) / d, 70 / d);
+    s.tone(0.65 * v, 0.3 * d, off(130) / d, 34 / d);
   },
-  tap(s, v) {
-    s.burst(0.4 * v, 0.1, 3200, 420);
-    s.tone(0.28 * v, 0.07, 260 + Math.random() * 50, 90, 'triangle');
+  // A long row of cannons going off one after the other.
+  volley(s, v) {
+    for (let i = 0; i < 4; i++) {
+      const at = i * 0.055;
+      s.burst(0.55 * v, 0.45, off(1800, 0.2), 70, 'lowpass', 0.7, at);
+      s.tone(0.45 * v, 0.3, off(120, 0.12), 34, 'sine', at);
+    }
+    s.burst(0.3 * v, 1.3, 420, 50, 'lowpass', 0.7, 0.15);
   },
+  // One enormous gun.
+  giant(s, v) {
+    s.burst(0.7 * v, 0.09, 6000, 900);
+    s.burst(1.1 * v, 1.7, 1100, 34);
+    s.tone(1 * v, 1.1, off(78), 20);
+  },
+  // Small deck guns.
+  pop(s, v) {
+    s.burst(0.4 * v, 0.1, off(3200), 420);
+    s.tone(0.28 * v, 0.07, off(285, 0.1), 90, 'triangle');
+  },
+  // Rapid fire: dry and short.
+  rattle(s, v) {
+    s.burst(0.42 * v, 0.045, off(5200), 1300, 'bandpass', 0.9);
+    s.tone(0.2 * v, 0.05, off(420, 0.06), 170, 'square', 0, 1500);
+  },
+  // Long guns: a crack.
   rifle(s, v) {
-    s.burst(0.7 * v, 0.7, 5200, 160);
-    s.tone(0.4 * v, 0.18, 320, 60, 'triangle');
+    s.burst(0.7 * v, 0.6, off(5200), 160);
+    s.tone(0.4 * v, 0.18, off(320), 60, 'triangle');
+  },
+  // The longest guns: a whip crack, then its echo over the sea.
+  snipe(s, v) {
+    s.burst(1.3 * v, 0.07, 9500, 2600, 'highpass', 0.7);
+    s.tone(0.75 * v, 0.15, off(980, 0.05), 90, 'triangle');
+    s.burst(0.65 * v, 1.1, 2200, 130, 'lowpass', 0.7, 0.03);
+    s.burst(0.2 * v, 0.9, 1300, 160, 'bandpass', 0.6, 0.38);
+    s.burst(0.1 * v, 0.9, 900, 150, 'bandpass', 0.6, 0.72);
+  },
+  // A handful of scrap at once.
+  scatter(s, v) {
+    for (let i = 0; i < 6; i++) s.burst(0.34 * v, 0.13, off(3400, 0.3), 260, 'bandpass', 0.8, Math.random() * 0.07);
+    s.burst(0.6 * v, 0.35, 900, 80);
+    s.tone(0.5 * v, 0.2, off(155), 48);
+  },
+  // Shells thrown high: a hollow thump and a falling whistle.
+  mortar(s, v) {
+    s.tone(0.8 * v, 0.3, off(165), 46);
+    s.burst(0.35 * v, 0.22, 520, 120, 'bandpass', 1.4);
+    s.tone(0.045 * v, 1.1, off(1750), 520, 'sine', 0.3);
+  },
+  mine(s, v) {
+    s.tone(0.35 * v, 0.16, off(330), 80);
+    s.burst(0.3 * v, 0.35, 1500, 400, 'bandpass', 0.7, 0.05);
+  },
+  launch(s, v) {
+    s.tone(0.1 * v, 0.22, off(190), 270, 'sawtooth', 0, 700);
+    s.burst(0.35 * v, 0.5, 700, 2100, 'bandpass', 0.8, 0.16);
+  },
+  harpoon(s, v) {
+    s.burst(0.6 * v, 0.28, 900, 5200, 'bandpass', 1.2);
+    for (let i = 0; i < 5; i++) s.burst(0.22 * v, 0.03, off(4200, 0.2), 2600, 'bandpass', 3, 0.05 + i * 0.045);
+    s.tone(0.4 * v, 0.2, 140, 55, 'square', 0.26, 900);
   },
   flame: (s, v) => s.burst(0.5 * v, 0.34, 900, 300, 'bandpass', 0.5),
   tick: (s, v) => s.burst(0.5 * v, 0.07, 2200, 700, 'bandpass', 1),
@@ -56,6 +124,27 @@ const RECIPES = {
       s.tone(0.5 * v, 2.2, f, f * 0.62, 'sawtooth', at, 240);
     s.burst(0.35 * v, 2.6, 180, 60, 'lowpass', 3);
   },
+  // The kraken wakes: a ship's bell, and something rising from very far down.
+  rising(s, v) {
+    for (const at of [0, 0.85, 1.7]) {
+      s.tone(0.17 * v, 1.6, 830, 826, 'sine', at);
+      s.tone(0.09 * v, 1.1, 1990, 1980, 'sine', at);
+    }
+    s.tone(0.42 * v, 4.6, 27, 74, 'sawtooth', 0.4, 210);
+    s.burst(0.5 * v, 4.4, 70, 520, 'lowpass', 2, 0.4);
+  },
+  // And comes up: the big roar.
+  roar(s, v) {
+    for (const [f, at, dark] of [
+      [52, 0, 260],
+      [78, 0.05, 420],
+      [205, 0.12, 1300],
+      [221, 0.12, 1300],
+    ])
+      s.tone(0.45 * v, 2.6, f * 1.35, f * 0.55, 'sawtooth', at, dark);
+    s.burst(0.8 * v, 2.4, 700, 90, 'bandpass', 0.8);
+    s.burst(0.9 * v, 1.4, 260, 40, 'lowpass', 0.7, 0.1);
+  },
   slam(s, v) {
     s.burst(1.1 * v, 1.1, 900, 60);
     s.tone(0.8 * v, 0.5, 70, 26);
@@ -72,6 +161,15 @@ const RECIPES = {
   relic: (s, v) => [988, 1319, 1976].forEach((f, i) => s.tone(0.12 * v, 0.4, f, f, 'sine', i * 0.08)),
   bank: (s, v) => [784, 988, 1175, 1568].forEach((f, i) => s.tone(0.13 * v, 0.5, f, f, 'triangle', i * 0.07)),
   level: (s, v) => [392, 523, 659, 784].forEach((f, i) => s.tone(0.15 * v, 0.42, f, f, 'sawtooth', i * 0.09, 2600)),
+  // Lightning right here, and the buzz before it.
+  strike(s, v) {
+    s.burst(1 * v, 0.1, 9000, 2200, 'highpass', 0.7);
+    s.burst(0.9 * v, 0.4, 5200, 200);
+    s.burst(0.8 * v, 2.4, 300, 45, 'lowpass', 0.7, 0.1);
+  },
+  buzz: (s, v) => s.tone(0.1 * v, 1.3, 190, 760, 'sawtooth', 0, 1700),
+  pearl: (s, v) =>
+    [1319, 1661, 1976, 2637, 3322].forEach((f, i) => s.tone(0.09 * v, 0.9 - i * 0.08, f, f, 'sine', i * 0.11)),
   win(s, v) {
     [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) =>
       s.tone(0.17 * v, i > 5 ? 1.4 : 0.34, f, f, 'sawtooth', i * 0.15, 2400),
@@ -121,6 +219,7 @@ export class Sound {
     this.roar = this.loop(110, 0.9, 'lowpass');
     this.wash = this.loop(1500, 0.5, 'bandpass');
     this.gale = this.loop(620, 1.6, 'bandpass');
+    this.rain = this.loop(3600, 0.4, 'bandpass');
     this.band = new Music(A, this.tune, this.noise);
     this.setVolume(this.volume, this.music);
   }
@@ -149,8 +248,11 @@ export class Sound {
     return { f, g };
   }
 
-  /** The sound that is always there. danger: how near the hole. speed, storm, fight: 0 to 1. */
-  bed({ danger = 0, speed = 0, storm = 0, fight = 0, title = false }) {
+  /**
+   * The sound that is always there. danger: how near the hole. speed, storm, rain, fight: 0 to 1.
+   * dread: the kraken, '' while it sleeps, else 'stir' or 'awake'.
+   */
+  bed({ danger = 0, speed = 0, storm = 0, rain = 0, fight = 0, dread = '', title = false }) {
     if (!this.ctx) return;
     const now = this.ctx.currentTime,
       ease = (p, v) => p.setTargetAtTime(v, now, 0.3);
@@ -160,7 +262,8 @@ export class Sound {
     ease(this.wash.g.gain, 0.022 * speed);
     ease(this.gale.g.gain, storm * 0.3);
     ease(this.gale.f.frequency, 620 + 260 * Math.sin(now * 0.9));
-    if (this.music > 0) this.band.play(title ? 1 : 0.55, clamp(fight, 0, 1));
+    ease(this.rain.g.gain, rain * 0.11);
+    if (this.music > 0) this.band.play(title ? 1 : 0.55, clamp(fight, 0, 1), dread);
   }
 
   burst(vol, dur, f0, f1, type = 'lowpass', q = 0.7, at = 0) {

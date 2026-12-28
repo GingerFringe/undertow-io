@@ -247,6 +247,11 @@ input[type='range'] {
 .shipcard.related {
   border-color: var(--sea);
 }
+/* A ship you have sailed before. */
+.shipcard.sailed::after {
+  content: ' ✓';
+  color: var(--sea);
+}
 .shipcard[aria-pressed='true'] {
   border-color: var(--gold);
   background: #177084;
@@ -277,6 +282,35 @@ input[type='range'] {
 .fact b {
   color: var(--foam);
   font-size: 17px;
+}
+
+/* Buying your ship back */
+#deal {
+  width: 460px;
+}
+#dealPay,
+#dealAd {
+  width: 100%;
+}
+#dealPay {
+  min-height: 78px;
+  line-height: 1.1;
+}
+#dealPay small {
+  display: block;
+  font:
+    500 15px/1.4 Rubik,
+    sans-serif;
+}
+#dealPay b {
+  font-size: 32px;
+}
+#dealLeft {
+  width: 100%;
+  height: 8px;
+}
+#dealLeft i {
+  background: var(--gold);
 }
 
 /* Results */
@@ -350,6 +384,28 @@ input[type='range'] {
   height: 7px;
   border-radius: 4px;
   background: linear-gradient(var(--gold), var(--gold)) 0 / var(--v) 100% no-repeat #ffffff24;
+}
+.rankup {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  font-size: 15px;
+}
+.rankup b {
+  font-size: 18px;
+}
+.rankup span {
+  text-align: right;
+  color: var(--dim);
+}
+.rankup i {
+  grid-column: 1 / -1;
+  height: 7px;
+  border-radius: 4px;
+  background: linear-gradient(var(--sea), var(--sea)) 0 / var(--v) 100% no-repeat #ffffff24;
 }
 .parts {
   display: grid;

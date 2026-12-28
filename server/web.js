@@ -1,7 +1,7 @@
 // Pieces both hosts share: talking to a browser over a WebSocket, answering requests, and saying no to floods.
 
-/** Connect one WebSocket to a room. "room" is a function, because the room may still be opening. */
-export function connect(ws, room) {
+/** Connect one WebSocket to a room. room is a function, because it may still be opening. ads: this page can show ads. */
+export function connect(ws, room, ads) {
   ws.binaryType = 'arraybuffer';
   const socket = {
     send(data) {
@@ -43,7 +43,7 @@ export function connect(ws, room) {
     }
     if (hello?.t !== 'join') return socket.close();
     try {
-      const got = await room().join(socket, hello);
+      const got = await room().join(socket, hello, ads);
       if (gone && got) room().lose(got);
       else seat = got;
     } catch (err) {
@@ -64,10 +64,15 @@ export function connect(ws, room) {
 
 /** Answer /api/... requests. harbor.api returns null for anything it does not know. */
 export async function answer(request, harbor, ip) {
-  const json = (data, status = 200) =>
+  const origin = request.headers.get('origin'),
+    json = (data, status = 200) =>
       new Response(JSON.stringify(data), {
         status,
-        headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+        headers: {
+          'content-type': 'application/json',
+          'cache-control': 'no-store',
+          ...(onPortal(origin) && { 'access-control-allow-origin': origin, vary: 'origin' }),
+        },
       }),
     path = new URL(request.url).pathname.slice(5);
   if (!allow(ip, 60, 60)) return json({ error: 'slow' }, 429);
@@ -100,9 +105,21 @@ export function allow(ip, max, seconds) {
   return ++q.n <= max;
 }
 
-/** Only pages from this very site may open a game connection. */
+// Game sites that may show the game, and where their copies of it run.
+const PORTALS = ['crazygames.com', 'itch.io', 'itch.zone', 'newgrounds.com', 'ungrounded.net', 'iogames.space'],
+  WITH_ADS = ['crazygames.com'];
+
+/** True for a page on one of these sites. */
+export function onPortal(origin, sites = PORTALS) {
+  if (!origin?.startsWith('https://')) return false;
+  const { hostname } = new URL(origin);
+  return sites.some(s => hostname.endsWith('.' + s));
+}
+export const showsAds = origin => onPortal(origin, WITH_ADS);
+
+/** Only pages from this very site or a game site above may open a game connection. */
 export function sameSite(origin, host) {
-  if (!origin) return true;
+  if (!origin || onPortal(origin)) return true;
   try {
     return new URL(origin).host === host;
   } catch {
@@ -114,8 +131,13 @@ export const roomCode = path => /^\/play\/([A-Z]{5})$/.exec(path)?.[1];
 
 /** Sent with every page. The game needs nothing from other sites, so nothing else is allowed. */
 export const HEADERS = {
-  'content-security-policy':
-    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; frame-ancestors 'self' https://*.itch.io https://*.itch.zone",
+  'content-security-policy': [
+    "default-src 'self'",
+    "img-src 'self' data: blob:",
+    "style-src 'self' 'unsafe-inline'",
+    "connect-src 'self' ws: wss:",
+    `frame-ancestors 'self' ${PORTALS.flatMap(s => [`https://${s}`, `https://*.${s}`]).join(' ')}`,
+  ].join('; '),
   'referrer-policy': 'no-referrer',
   'x-content-type-options': 'nosniff',
 };

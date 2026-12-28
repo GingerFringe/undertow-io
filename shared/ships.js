@@ -1,4 +1,4 @@
-// Every ship. Levels 8, 18 and 30 each open a new choice; "from" says which ships lead to it.
+// Every ship. Levels 5, 16, 30 and 60 each open a new choice; "from" says which ships lead to it.
 // Damage tuning per ship, set by running thousands of bot fights (tools/balance.js).
 const BAL = {
   rammer: 0.88,
@@ -43,12 +43,22 @@ const BAL = {
   ironturtle: 2.31,
   fortress: 1.88,
   octopus: 1.92,
+  sovereign: 1.31,
+  hurricane: 1.19,
+  ragnarok: 1.29,
+  oblivion: 2.13,
+  cataclysm: 1.06,
+  behemoth: 1.93,
+  dragonking: 1.3,
+  krakenbane: 1.43,
+  phantomfleet: 0.62,
 };
 const SIZE = [
   { len: 4.6, wid: 2, mass: 1, hp: 170 },
   { len: 7.4, wid: 2.7, mass: 1.7, hp: 235 },
   { len: 9.8, wid: 3.2, mass: 2.4, hp: 305 },
   { len: 12, wid: 3.9, mass: 3.4, hp: 375 },
+  { len: 13.4, wid: 4.4, mass: 4.6, hp: 470 },
 ];
 export const SHIPS = {};
 // A mount: where it sits, how many guns, seconds between shots, and damage per second for the whole mount.
@@ -97,7 +107,7 @@ ship('rowboat', 'Rowboat', 0, '', 'broad', [side(1, 1.3, 13)], 'One little canno
   turn: 1.6,
 });
 
-// Level 8
+// Level 5
 ship('cutter', 'Cutter', 1, 'rowboat', 'broad', [side(2, 0.32, 20, rapid)], 'Fires fast. Each shot is light.', {
   speed: 29.5,
   turn: 1.55,
@@ -139,7 +149,7 @@ ship(
   { speed: 30, turn: 1.5, ability: 'smoke', cd: 14, look: { rig: 'lateen', hull: '#34443f' } },
 );
 
-// Level 18
+// Level 16
 ship(
   'hornet',
   'Hornet',
@@ -558,6 +568,137 @@ ship(
   { hp: 0.95, speed: 28.5, turn: 1.3, raise: 1, look: { rig: 'square', hull: '#5f7f7a', cabin: 1, ghost: 1 } },
 );
 
+// Level 60: one legend for every way to fight
+ship(
+  'sovereign',
+  'Royal Sovereign',
+  4,
+  'manowar flagship dreadnought longnine octopus',
+  'broad',
+  [side(10, 2.4, 66), bow(2, 1.7, 14, { range: 118 }), stern(2, 1.7, 14, { range: 118 })],
+  'Ten cannons a side. Whole fleets turn around when they see it.',
+  {
+    hp: 1.25,
+    speed: 26,
+    turn: 0.95,
+    big: 1.12,
+    ability: 'broadside',
+    cd: 11,
+    look: { rig: 'square', hull: '#8b1f2b', cabin: 3, gallery: 2 },
+  },
+);
+ship(
+  'hurricane',
+  'Hurricane',
+  4,
+  'tempest wasp fortress',
+  'turret',
+  [top(3, 0.075, 58, { ...rapid, spread: 0.11, range: 92 })],
+  'A deck gun that fires faster than you can count.',
+  { hp: 1.05, speed: 31, turn: 1.45, look: { rig: 'gaff', hull: '#c2791a', cabin: 1, iron: 1 } },
+);
+ship(
+  'ragnarok',
+  'Ragnarok',
+  4,
+  'thunderer blunderbuss tempest predator',
+  'bow',
+  [
+    bow(6, 0.075, 60, { ...rapid, range: 104, arc: 0.4, spread: 0.09 }),
+    bow(7, 2.4, 26, { range: 74, spd: 100, size: 0.75, spread: 0.2, arc: 0.4, burst: 1 }),
+  ],
+  'Spinning guns, and a blast for whoever gets past them.',
+  { hp: 1.1, speed: 29, turn: 1.35, look: { rig: 'square1', hull: '#343b47', cabin: 2, iron: 1 } },
+);
+ship(
+  'oblivion',
+  'Oblivion',
+  4,
+  'widowmaker ghost predator longnine',
+  'bow',
+  [bow(2, 2.9, 56, { range: 315, spd: 265, size: 1.45, spread: 0.005, arc: 0.17, pierce: 3 })],
+  'Two giant guns. You sink them before they know your name.',
+  { hp: 0.8, speed: 29, turn: 1.4, look: { rig: 'lateen', hull: '#141c26', slim: 1, cabin: 1 } },
+);
+ship(
+  'cataclysm',
+  'Cataclysm',
+  4,
+  'earthshaker dreadnought minefield',
+  'mortar',
+  [
+    top(5, 3.2, 58, { kind: 'shell', range: 180, spd: 62, size: 1.8, splash: 17, spread: 0.13, burst: 1 }),
+    side(2, 1.7, 12),
+  ],
+  'Five shells at a time. Nothing is left where they land.',
+  { hp: 1.05, speed: 27, turn: 1.15, look: { rig: 'gaff', hull: '#5a3b2c', cabin: 2, iron: 1 } },
+);
+ship(
+  'behemoth',
+  'Behemoth',
+  4,
+  'juggernaut ironturtle leviathan fortress',
+  'ram',
+  [side(2, 1.5, 18)],
+  'A mountain with a beak. Get out of its way.',
+  {
+    hp: 1.75,
+    speed: 33,
+    turn: 1.3,
+    ram: 4,
+    heavy: 2,
+    beam: 1.1,
+    ability: 'charge',
+    cd: 4,
+    look: { rig: 'square', hull: '#2a2e35', beak: 1.8, iron: 1, spikes: 1 },
+  },
+);
+ship(
+  'dragonking',
+  'Dragon King',
+  4,
+  'leviathan hellship blunderbuss',
+  'flame',
+  [bow(1, 0.09, 62, { ...fire, arc: 0.45, range: 48 }), side(2, 0.09, 34, { ...fire, arc: 0.6 })],
+  'Fire from the jaws and from both sides, and it charges too.',
+  {
+    hp: 1.3,
+    speed: 32.5,
+    turn: 1.4,
+    ram: 2.4,
+    ability: 'charge',
+    cd: 7,
+    look: { rig: 'square', hull: '#6b1410', dragon: 1.45, cabin: 1 },
+  },
+);
+ship(
+  'krakenbane',
+  'Krakenbane',
+  4,
+  'whaler octopus',
+  'broad',
+  [side(5, 1.7, 48), bow(2, 1.6, 16, { range: 118 })],
+  'Hooks anything that swims and does not let go.',
+  {
+    hp: 1.2,
+    speed: 30.5,
+    turn: 1.35,
+    ability: 'harpoon',
+    cd: 3.5,
+    look: { rig: 'gaff', hull: '#1f5a63', cabin: 2 },
+  },
+);
+ship(
+  'phantomfleet',
+  'Phantom Fleet',
+  4,
+  'admiral ghostcaptain minefield ghost',
+  'skiff',
+  [skiffs(12, 1.3, 28), side(2, 1.5, 16)],
+  'Twelve boats, and whatever it breaks joins them.',
+  { hp: 1.05, speed: 28.5, turn: 1.25, raise: 1, look: { rig: 'square', hull: '#486f6f', cabin: 2, ghost: 1 } },
+);
+
 ship('trader', 'Trader', 1, '', 'trader', [], 'An unarmed merchant. Easy gold.', {
   hp: 0.6,
   speed: 17,
@@ -566,7 +707,7 @@ ship('trader', 'Trader', 1, '', 'trader', [], 'An unarmed merchant. Easy gold.',
   look: { rig: 'square1', hull: '#a87a48', cabin: 1, crates: 1 },
 });
 
-export const TIERS = [1, 8, 18, 30];
+export const TIERS = [1, 5, 16, 30, 60]; // the level that opens each tier
 export const KINDS = Object.keys(SHIPS);
 /** The ships a captain can choose from next. */
 const NEXT = Object.fromEntries(KINDS.map(id => [id, KINDS.filter(k => SHIPS[k].from.includes(id))]));

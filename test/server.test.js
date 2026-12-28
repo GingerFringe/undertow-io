@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { C, VERSION } from '../shared/protocol.js';
-import { goalsFor } from '../shared/rewards.js';
+import { need } from '../shared/rules.js';
+import { STAMPS, TIDE_COINS, goalsFor } from '../shared/rewards.js';
 import { SKINS } from '../shared/skins.js';
 import { Harbor } from '../server/harbor.js';
 import { cleanName } from '../server/names.js';
 import { Room } from '../server/room.js';
-import { allow, sameSite } from '../server/web.js';
+import { HEADERS, allow, answer, onPortal, sameSite, showsAds } from '../server/web.js';
 
 const token = n => String(n).padStart(20, 'A').toUpperCase();
 const later = () => new Promise(done => setTimeout(done, 5));
@@ -32,10 +33,10 @@ function seaport(mode = 'ffa', secret = false) {
       room.tick();
     }
   };
-  const join = async (n, more = {}) => {
+  const join = async (n, more = {}, ads = false) => {
     const mail = [],
       socket = { send: m => typeof m === 'string' && mail.push(JSON.parse(m)), close: () => (socket.closed = true) },
-      seat = await room.join(socket, { v: VERSION, token: token(n), name: `Cap ${n}`, ...more });
+      seat = await room.join(socket, { v: VERSION, token: token(n), name: `Cap ${n}`, ...more }, ads);
     return { seat, mail, socket, got: t => mail.filter(m => m.t === t) };
   };
   return { clock, harbor, room, pass, join };
@@ -51,6 +52,8 @@ const voyage = more => ({
   bots: 0,
   arms: 0,
   relics: 0,
+  pearls: 0,
+  sailed: [],
   breaks: 0,
   place: 0,
   field: 0,
@@ -145,6 +148,9 @@ test('sinking pays coins once, and sailing again starts with a head start', asyn
   a.seat.ship.shield = 0;
   room.sim.sink(a.seat.ship, 'kraken');
   pass(0.2);
+  assert.equal(a.got('over').length, 0, 'first the sea names a price');
+  room.receive(a.seat, '{"t":"let go"}');
+  room.receive(a.seat, '{"t":"let go"}');
   await later();
   const [over] = a.got('over');
   assert.equal(a.got('over').length, 1);
@@ -155,6 +161,74 @@ test('sinking pays coins once, and sailing again starts with a head start', asyn
   assert.ok(a.seat.ship.alive && a.seat.ship.level > 5);
 });
 
+test('a sunk ship can be bought back, but not for long', async () => {
+  const { room, join, pass } = seaport(),
+    a = await join(1),
+    s = a.seat.ship,
+    sink = () => {
+      s.shield = 0;
+      room.sim.sink(s, 'kraken');
+      pass(0.2);
+    };
+  room.sim.gain(s, 9000);
+  room.receive(a.seat, '{"t":"raise"}');
+  assert.equal(Math.round(s.xp), 9000, 'nothing to pay while afloat');
+  sink();
+  const [deal] = a.got('deal');
+  assert.ok(deal.price > 4000 && deal.seconds > 5 && deal.how === 'kraken');
+  room.receive(a.seat, '{"t":"raise"}');
+  assert.ok(s.alive);
+  assert.equal(Math.round(s.xp), 9000 - deal.price);
+  assert.equal(a.got('over').length, 0);
+  room.sim.gain(s, 9000);
+  sink();
+  assert.ok(a.got('deal')[1].price > deal.price);
+  pass(20);
+  await later();
+  assert.equal(a.got('over').length, 1, 'too slow: the voyage is over');
+  room.receive(a.seat, '{"t":"raise"}');
+  assert.ok(!s.alive);
+});
+
+test('watching an ad brings a ship back once, and only where there are ads', async () => {
+  const { room, join, pass } = seaport(),
+    a = await join(1, {}, true),
+    b = await join(2),
+    sink = q => {
+      q.seat.ship.shield = 0;
+      room.sim.sink(q.seat.ship, 'kraken');
+      pass(0.2);
+    };
+  for (const q of [a, b]) room.sim.gain(q.seat.ship, need(5)); // less than the sea asks for
+  sink(b);
+  assert.equal(b.got('deal').length, 0, 'too poor, and no ads on this page');
+  sink(a);
+  assert.ok(a.got('deal')[0].ad && a.got('deal')[0].price === 0);
+  room.receive(a.seat, '{"t":"raise"}');
+  assert.ok(!a.seat.ship.alive, 'free only with an ad');
+  room.receive(a.seat, '{"t":"ad"}');
+  pass(40);
+  room.receive(a.seat, '{"t":"ad raise"}');
+  assert.ok(a.seat.ship.alive);
+  assert.equal(a.seat.ship.level, 5);
+  sink(a);
+  assert.equal(a.got('deal').length, 1, 'once per voyage');
+});
+
+test('game sites may show the game, strangers may not', async () => {
+  assert.ok(onPortal('https://undertow.game-files.crazygames.com') && onPortal('https://html-classic.itch.zone'));
+  for (const bad of [null, 'null', 'https://crazygames.com.evil.net', 'https://evilitch.io', 'http://x.itch.io'])
+    assert.ok(!onPortal(bad), String(bad));
+  assert.ok(showsAds('https://www.crazygames.com') && !showsAds('https://x.itch.zone'));
+  assert.ok(HEADERS['content-security-policy'].includes('https://*.itch.zone'));
+  const ask = origin => answer(new Request('http://x/api/top', { headers: { origin } }), harborAt(), origin);
+  assert.equal(
+    (await ask('https://a.crazygames.com')).headers.get('access-control-allow-origin'),
+    'https://a.crazygames.com',
+  );
+  assert.equal((await ask('https://evil.net')).headers.get('access-control-allow-origin'), null);
+});
+
 test('private seas pay nothing and stay off the list', async () => {
   const { harbor, room, join, pass } = seaport('ffa', true),
     a = await join(1);
@@ -162,6 +236,7 @@ test('private seas pay nothing and stay off the list', async () => {
   room.sim.gain(a.seat.ship, 6000);
   room.sim.sink(a.seat.ship, 'kraken');
   pass(0.2);
+  room.receive(a.seat, '{"t":"let go"}');
   await later();
   assert.equal(a.got('over')[0].pay, null);
   assert.equal((await harbor.me(token(1))).coins, 0);
@@ -198,7 +273,7 @@ test('the winning team is paid at the turn of the tide', async () => {
   room.sim.team.t = 0.01;
   pass(0.2);
   await later();
-  assert.equal(a.got('coins')[0].n, 30);
+  assert.equal(a.got('coins')[0].n, TIDE_COINS);
   assert.equal(b.got('coins').length, 0);
 });
 
@@ -227,6 +302,57 @@ test('the top 10 keeps the best voyage of each captain', () => {
   assert.deepEqual([top[0].name, top[0].gold], ['C13', 1300]);
 });
 
+test('a captain can be erased', async () => {
+  const { harbor, join, room, pass } = seaport(),
+    a = await join(1);
+  room.sim.gain(a.seat.ship, 1500);
+  pass(1);
+  room.receive(a.seat, '{"t":"leave"}');
+  await later();
+  assert.equal((await harbor.api('me', { token: token(1) })).known, true);
+  assert.equal(harbor.best10().top.length, 1);
+  assert.deepEqual(await harbor.api('forget', { token: token(1) }), { gone: true });
+  assert.equal((await harbor.api('me', { token: token(1) })).known, false);
+  assert.equal(harbor.best10().top.length, 0);
+  assert.equal(harbor.best10().week.length, 0);
+});
+
+test('the weekly list starts over on Monday', () => {
+  const clock = { now: Date.UTC(2027, 0, 3, 12) }, // a Sunday
+    harbor = harborAt(clock);
+  harbor.finish('a', voyage({ name: 'Ada', total: 900, gold: 900 }));
+  harbor.finish('a', voyage({ name: 'Ada', total: 400, gold: 400 }));
+  assert.deepEqual(
+    harbor.best10().week.map(r => [r.name, r.gold]),
+    [['Ada', 900]],
+  );
+  clock.now += 864e5;
+  assert.deepEqual(harbor.best10().week, []);
+  assert.equal(harbor.best10().top.length, 1);
+});
+
+test('one stamp a day, new ships in the logbook once, and ranks', () => {
+  const clock = { now: 1.8e12 },
+    harbor = harborAt(clock),
+    sail = more => harbor.finish('me', voyage({ gold: 100, total: 100, seconds: 90, ...more }));
+  assert.equal(sail({ seconds: 20 }).stamp, 0, 'too short to count');
+  assert.equal(sail().stamp, 1);
+  assert.equal(sail().stamp, 0);
+  clock.now += 3 * 864e5; // days off do not matter
+  assert.equal(sail().stamp, 2);
+  for (let i = 0; i < STAMPS.length; i++) {
+    clock.now += 864e5;
+    sail();
+  }
+  assert.equal(harbor.load('me').stamps.n, 2);
+  assert.deepEqual(sail({ sailed: ['rowboat', 'brig', 'galleon', 'nonsense'] }).ships.sort(), ['brig', 'galleon']);
+  assert.deepEqual(sail({ sailed: ['brig'] }).ships, []);
+  const before = harbor.load('me').fame,
+    big = sail({ gold: 60000, total: 60000 });
+  assert.equal(big.me.fame, before + big.fame);
+  assert.ok(big.parts.some(([why]) => why.startsWith('Rank ')));
+});
+
 test('daily goals pay once a day and start over', async () => {
   const clock = { now: 1.8e12 },
     harbor = harborAt(clock),
@@ -238,6 +364,7 @@ test('daily goals pay once a day and start over', async () => {
       people: 9,
       arms: 9,
       relics: 9,
+      pearls: 2,
       breaks: 99,
       seconds: 9999,
     }),

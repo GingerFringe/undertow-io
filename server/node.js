@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import { TICK } from '../shared/protocol.js';
 import { Harbor } from './harbor.js';
 import { Room } from './room.js';
-import { HEADERS, answer, connect, roomCode, sameSite } from './web.js';
+import { HEADERS, answer, connect, roomCode, sameSite, showsAds } from './web.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -68,8 +68,13 @@ export function startServer({ port = 8080, host = '0.0.0.0', data = 'data/harbor
     if (url.pathname.startsWith('/api/')) {
       const chunks = [];
       for await (const c of req) if (chunks.length < 20) chunks.push(c);
-      const body = req.method === 'POST' ? Buffer.concat(chunks) : undefined,
-        out = await answer(new Request(url, { method: req.method, body }), harbor, req.socket.remoteAddress);
+      const asked = req.headers.origin ? { origin: req.headers.origin } : {},
+        body = req.method === 'POST' ? Buffer.concat(chunks) : undefined,
+        out = await answer(
+          new Request(url, { method: req.method, headers: asked, body }),
+          harbor,
+          req.socket.remoteAddress,
+        );
       res.writeHead(out.status, Object.fromEntries(out.headers));
       res.end(await out.text());
       return;
@@ -95,7 +100,7 @@ export function startServer({ port = 8080, host = '0.0.0.0', data = 'data/harbor
     const code = roomCode(new URL(req.url, 'http://localhost').pathname),
       room = code && sameSite(req.headers.origin, req.headers.host) && openRoom(code);
     if (!room) return socket.destroy();
-    sockets.handleUpgrade(req, socket, head, ws => connect(ws, () => room));
+    sockets.handleUpgrade(req, socket, head, ws => connect(ws, () => room, showsAds(req.headers.origin)));
   });
 
   const stop = () => {

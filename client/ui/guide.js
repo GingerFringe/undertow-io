@@ -1,6 +1,7 @@
 // Every ship in the game and how they lead to each other.
+import { LOGBOOK, logCoins } from '../../shared/rewards.js';
 import { SHIPS, TIERS, next } from '../../shared/ships.js';
-import { $, button, el, openDialog } from './dom.js';
+import { $, button, el, openDialog, text } from './dom.js';
 import { ABILITY, KINDS_SHOWN, bars } from './ships.js';
 
 const names = list => list.map(k => SHIPS[k].name).join(', ');
@@ -25,7 +26,9 @@ export class Guide {
   }
 
   open(kind) {
-    const { studio, look } = this.app;
+    const { studio, look, profile } = this.app;
+    this.sailed = new Set(profile.me.sailed);
+    text($('guideLog'), `Logbook: ${LOGBOOK.filter(k => this.sailed.has(k)).length} of ${LOGBOOK.length} ships sailed`);
     this.cards = new Map();
     openDialog('guide', () => (studio.jobs = []));
     $('guideList').replaceChildren(
@@ -35,6 +38,7 @@ export class Guide {
           if (SHIPS[k].tier !== tier) continue;
           const b = button('shipcard', studio.picture(k, look), () => this.inspect(k));
           b.append(SHIPS[k].name);
+          b.classList.toggle('sailed', this.sailed.has(k));
           this.cards.set(k, b);
           row.append(b);
         }
@@ -59,6 +63,8 @@ export class Guide {
         el('h2', '', S.name),
         el('p', '', S.tip),
         bars(kind),
+        LOGBOOK.includes(kind) &&
+          line('Logbook:', this.sailed.has(kind) ? 'sailed' : `+${logCoins(kind)} coins the first time you sail it`),
         line('Ability:', ABILITY[S.ability]),
         line('Comes from:', names(S.from)),
         line('Leads to:', names(next(kind))),

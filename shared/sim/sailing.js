@@ -1,6 +1,6 @@
 // Moving ships: wind, current, rocks, harbors and collisions.
 import { clamp, wrap } from '../math.js';
-import { WORLD, relicGold } from '../rules.js';
+import { PEARL_WORTH, WORLD, relicGold } from '../rules.js';
 import { SHIPS } from '../ships.js';
 import { keelGap } from './hulls.js';
 
@@ -34,10 +34,10 @@ export const sailing = {
     if (boost) {
       s.wind -= 32 * dt;
       if (s.wind <= 0) s.wind = -18; // out of breath for a moment
-    } else s.wind = Math.min(100, s.wind + 13 * dt);
+    } else s.wind = Math.min(100, s.wind + this.windRate() * dt);
 
     // Speed along the keel chases the top speed. Sideways speed dies away.
-    const base = s.speed * (1 - 0.04 * s.relics),
+    const base = s.speed * (1 - 0.04 * s.relics - (s.pearl ? 0.08 : 0)),
       top = s.charge > 0 ? base * 2.05 : base * (boost ? 1.5 : 1) * (I.brake ? 0.25 : 1) * (s.slow > 0 ? 0.6 : 1),
       fx = Math.sin(s.h),
       fz = Math.cos(s.h);
@@ -107,7 +107,7 @@ export const sailing = {
       s.harborT += dt;
       s.harborOut = 0;
       if (live && !this.storm) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * 0.11 * dt);
-      if (live && s.relics && Math.hypot(port.x - s.x, port.z - s.z) < 38) this.deliver(s);
+      if (live && (s.relics || s.pearl) && Math.hypot(port.x - s.x, port.z - s.z) < 38) this.deliver(s);
     } else {
       s.harborOut += dt;
       if (s.harborOut > 9) s.harborT = 0;
@@ -116,14 +116,18 @@ export const sailing = {
     s.port = port;
   },
 
-  /** Several relics at once pay a bit more each. */
+  /** Several relics at once pay a bit more each. The pearl pays by itself. */
   deliver(s) {
     const n = s.relics,
-      gold = n * relicGold(s.level) * (1 + 0.15 * (n - 1));
+      { pearl } = s,
+      gold = relicGold(s.level) * (n * (1 + 0.15 * (n - 1)) + (pearl ? PEARL_WORTH : 0));
     s.relics = 0;
-    s.log.relics += n;
-    this.ev('deliver', { s, n, gold: Math.round(gold) });
+    s.pearl = false;
+    s.log.relics += n + pearl;
+    s.log.pearls += +pearl;
+    this.ev('deliver', { s, n, pearl, gold: Math.round(gold * (this.rules.goldRate || 1)) });
     this.gain(s, gold, s.x, s.z);
+    if (pearl) this.endPearl('pearlhome', { s });
   },
 
   collide(dt) {

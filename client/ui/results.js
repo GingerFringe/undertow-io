@@ -1,5 +1,5 @@
 // The end of a voyage: what happened, what it paid, and what to do next.
-import { MEDALS } from '../../shared/rewards.js';
+import { MEDALS, rankOf } from '../../shared/rewards.js';
 import { headStart } from '../../shared/rules.js';
 import { SHIPS } from '../../shared/ships.js';
 import { nextSkin } from '../../shared/skins.js';
@@ -7,6 +7,15 @@ import { $, clock, el, num, openDialog, show, text } from './dom.js';
 import { goalRow } from './title.js';
 
 const ordinal = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+
+const ENDS = {
+  kraken: 'The kraken took you',
+  storm: 'The storm took you',
+  bolt: 'Struck by lightning',
+  eddy: 'A whirlpool took you',
+};
+/** What ended a voyage, as a headline. */
+export const reason = ({ how, by }) => ENDS[how] || (by ? `Sunk by ${by.n}` : 'Your ship is lost');
 
 export class Results {
   constructor(app) {
@@ -27,7 +36,7 @@ export class Results {
       royale = v.mode === 'royale',
       won = royale && v.place === 1,
       { app } = this;
-    text($('resHead'), won ? 'Last ship floating!' : this.reason(over));
+    text($('resHead'), won ? 'Last ship floating!' : reason(over));
     text($('resText'), this.story(over, royale, won));
     $('results').classList.toggle('won', won);
     $('resStats').replaceChildren(
@@ -50,18 +59,14 @@ export class Results {
     $('results').close();
   }
 
-  reason({ how, by }) {
-    if (how === 'kraken') return 'The kraken took you';
-    if (how === 'storm') return 'The storm took you';
-    return by ? `Sunk by ${by.n}` : 'Your ship is lost';
-  }
-
   story({ voyage, by, pay }, royale, won) {
     if (won) return `You outlasted ${voyage.field - 1} other ships.`;
     const lines = [];
     if (royale) lines.push(`You finished ${ordinal(voyage.place)} of ${voyage.field}.`);
     if (by) lines.push(`They sailed a level ${by.l} ${SHIPS[by.k].name}.`);
     if (pay?.record) lines.push('Your best voyage yet!');
+    else if (pay && !royale && voyage.total > pay.me.best * 0.7)
+      lines.push(`Only ${num(pay.me.best - voyage.total)} gold short of your best.`);
     if (!royale && headStart(voyage.level)) lines.push(`You start again at level ${Math.min(22, voyage.level >> 1)}.`);
     return lines.join(' ');
   }
@@ -86,6 +91,7 @@ export class Results {
     box.replaceChildren(
       el('div', 'total', el('i', 'coin'), total, el('span', 'dim', `${num(pay.me.coins)} in your purse`)),
       this.saving(pay.me),
+      rankRow(pay.me.fame, pay.fame),
       el('ul', 'parts', ...pay.parts.map(([why, n]) => el('li', '', el('span', '', why), el('b', 'num', '+' + n)))),
       ...(medals.length
         ? [el('div', 'medals', ...medals.map(m => el('div', '', el('b', '', m.name), el('span', '', m.text))))]
@@ -126,4 +132,19 @@ export class Results {
       };
     step(began);
   }
+}
+
+/** Your captain's rank and the way to the next one. won: fame this voyage brought. */
+function rankRow(fame, won) {
+  const r = rankOf(fame),
+    bar = el('i'),
+    up = fame - won < r.from;
+  bar.style.setProperty('--v', ((fame - r.from) / (r.to - r.from)) * 100 + '%');
+  return el(
+    'div',
+    'rankup',
+    el('b', '', `Rank ${r.n} ${r.title}`),
+    el('span', '', up ? 'New rank!' : `+${num(won)} fame. ${num(r.to - fame)} to rank ${r.n + 1}`),
+    bar,
+  );
 }

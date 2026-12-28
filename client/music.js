@@ -1,4 +1,5 @@
 // A little sea tune in six-eight time, played live by a squeezebox, a plucked bass and, in a fight, a drum.
+// While the kraken is about, the band stops and something much darker takes over.
 import { pick } from '../shared/math.js';
 
 const BEAT = 0.2, // seconds for one eighth note
@@ -40,6 +41,14 @@ const TUNES = [
   ],
 ];
 
+// The kraken's four bars: what the bass hammers, what the low horns play, and the chord that hangs above.
+const DREAD = [
+  { root: 26, horn: [50, 0, 51, 50, 0, 45], hang: [62, 65, 68] },
+  { root: 26, horn: [50, 0, 53, 51, 0, 50], hang: [62, 65, 70] },
+  { root: 27, horn: [51, 0, 55, 53, 0, 51], hang: [63, 66, 70] },
+  { root: 24, horn: [48, 0, 51, 49, 0, 44], hang: [60, 64, 67] },
+];
+
 export class Music {
   constructor(ctx, out, noise) {
     Object.assign(this, { ctx, noise, step: 0, at: 0, tune: null });
@@ -48,15 +57,24 @@ export class Music {
     this.soft.connect(out);
     this.low = ctx.createGain();
     this.low.connect(out);
+    this.deep = ctx.createBiquadFilter();
+    this.deep.frequency.value = 520;
+    this.deep.connect(out);
+    this.dread = '';
   }
 
-  /** Call every frame. full: how much of the band plays, 0 to 1. fight: how loud the drum is, 0 to 1. */
-  play(full, fight) {
+  /** Call every frame. full: how much of the band plays, 0 to 1. fight: how loud the drum is, 0 to 1. dread: see Sound.bed. */
+  play(full, fight, dread) {
     const now = this.ctx.currentTime;
+    if (dread !== this.dread) {
+      this.dread = dread;
+      this.step = 0;
+    }
     if (this.at < now) this.at = now + 0.1; // just started, or the tab was asleep
     while (this.at < now + AHEAD) {
-      this.eighth(this.step++, this.at, full, fight);
-      this.at += BEAT;
+      if (dread) this.doom(this.step++, this.at, dread === 'awake');
+      else this.eighth(this.step++, this.at, full, fight);
+      this.at += dread === 'stir' ? BEAT * 1.3 : BEAT;
     }
   }
 
@@ -79,6 +97,28 @@ export class Music {
     }
   }
 
+  /** One eighth of the kraken's music. awake: all of it, not just the heartbeat. */
+  doom(step, at, awake) {
+    const bar = (step / 6) | 0,
+      beat = step % 6,
+      { root, horn, hang } = DREAD[bar % 4],
+      loud = awake ? 0.6 : Math.min(0.75, 0.25 + step / 50); // it grows while the kraken wakes
+    if (beat === 0) this.drum(at, 0.85 * loud, 52);
+    if (beat === 1 && !awake) this.drum(at, 0.5 * loud, 48); // the second half of a heartbeat
+    if (beat === 0) this.squeeze(root + 12, at, BEAT * 6.4, 0.16 * loud, this.deep);
+    if (!awake) {
+      if (beat === 0 && bar > 1) for (const n of hang) this.squeeze(n, at, BEAT * 7, 0.012 * loud);
+      return;
+    }
+    this.pluck(root + (beat === 2 ? 24 : 12), at, beat % 3 ? 0.1 : 0.18);
+    if (beat === 3) this.drum(at, 0.42, 64);
+    if (beat === 2 || beat === 5) this.drum(at, 0.22, 96);
+    if (bar % 4 === 3 && beat > 2) this.drum(at + BEAT / 2, 0.26, 84);
+    if (horn[beat] > 0) this.squeeze(horn[beat], at, BEAT * (horn[beat + 1] ? 0.95 : 1.9), 0.1, this.deep);
+    if (beat === 0) for (const n of hang) this.squeeze(n, at, BEAT * 5, 0.026);
+    if (bar % 8 > 3 && horn[beat] > 0) this.squeeze(horn[beat] + 24, at, BEAT * 0.9, 0.03);
+  }
+
   /** How many eighths a note lasts. */
   length(bar, beat) {
     let n = 1;
@@ -86,13 +126,13 @@ export class Music {
     return n * 0.95;
   }
 
-  squeeze(note, at, dur, vol) {
+  squeeze(note, at, dur, vol, out = this.soft) {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0, at);
     g.gain.linearRampToValueAtTime(vol, at + 0.04);
     g.gain.setValueAtTime(vol, at + dur * 0.7);
     g.gain.linearRampToValueAtTime(0, at + dur);
-    g.connect(this.soft);
+    g.connect(out);
     for (const detune of [-6, 7]) {
       const o = this.ctx.createOscillator();
       o.type = 'sawtooth';

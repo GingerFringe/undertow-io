@@ -3,7 +3,7 @@
 import { clamp } from './math.js';
 import { KINDS } from './ships.js';
 
-export const VERSION = 1; // raise when old pages can no longer talk to the server
+export const VERSION = 2; // raise when old pages can no longer talk to the server
 export const TICK = 0.05; // seconds the server moves the sea at a time
 export const SEND_EVERY = 2; // steps between messages
 
@@ -133,9 +133,10 @@ export const E = {
   KILL: 14,
   MEND: 15,
   EMOTE: 16,
+  BOLT: 17, // lightning is about to strike here
   END: 0,
 };
-export const HOW = ['guns', 'kraken', 'storm'];
+export const HOW = ['guns', 'kraken', 'storm', 'bolt', 'eddy'];
 export const ARM_STATES = ['rise', 'idle', 'windup', 'slam', 'sink', 'cut'];
 export const kindNumber = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 

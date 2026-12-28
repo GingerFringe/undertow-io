@@ -1,8 +1,9 @@
 // How bot captains think: what to go for, how to fight, and how to stay out of trouble.
 import { clamp, lerp, rnd, smooth, wrap } from '../math.js';
-import { RELIC, RELICS, need, relicGold } from '../rules.js';
+import { PEARL, PEARL_WORTH, RELIC, RELICS, need, relicGold } from '../rules.js';
 import { SHIPS } from '../ships.js';
 import { suck } from './sea.js';
+import { BOLT, EDDY } from './weather.js';
 
 const flow = {},
   speed = {},
@@ -68,9 +69,9 @@ export const bots = {
     if (this.storm) {
       if (run) b.foe = null;
       b.goal = b.foe ? 'fight' : 'farm';
-    } else if (run || s.relics >= RELICS || (b.goal === 'port' && (s.relics > 0 || health < 0.85))) {
+    } else if (run || s.pearl || s.relics >= RELICS || (b.goal === 'port' && (s.relics > 0 || health < 0.85))) {
       b.goal = 'port';
-      if (run) b.foe = null;
+      if (run || s.pearl) b.foe = null;
       b.target = this.nearPort(s);
       return;
     } else b.goal = b.foe ? 'fight' : 'farm';
@@ -80,7 +81,7 @@ export const bots = {
   dropFoe(s, b) {
     const e = b.foe;
     if (!e) return;
-    const far = Math.hypot(e.x - s.x, e.z - s.z) > 150 + s.reach;
+    const far = Math.hypot(e.x - s.x, e.z - s.z) > (e.pearl ? 330 : 150) + s.reach;
     if (e.alive && b.foeT > 0 && !far && !this.safe(e) && !this.hidden(e, 60)) return;
     if (e.isPlayer) e.truce = this.t + (this.storm ? 6 : e.level < 18 ? 34 : 14);
     b.foe = null;
@@ -103,16 +104,17 @@ export const bots = {
     for (const e of this.ships) {
       if (e === s || !e.alive || this.allies(s, e) || this.safe(e)) continue;
       const d = Math.hypot(e.x - s.x, e.z - s.z);
-      if (d > reach || this.hidden(e, d)) continue;
+      if (d > (e.pearl ? 280 : reach) || this.hidden(e, d)) continue;
       if (e.isPlayer) {
         const young = e.level < 18;
         if (this.t < e.truce || this.t - e.born < 40) continue;
-        if (s.level > e.level + (young ? 4 : 9) || gang(e) >= (young ? 1 : 2)) continue;
+        if (s.level > e.level + (young ? 4 : 9) || gang(e) >= (e.pearl ? 3 : young ? 1 : 2)) continue;
       }
       const odds = (me / (e.hp * this.dps(e) + 1)) * clamp((e.level / s.level) * 1.5 - 0.35, 0, 1),
-        prize = e.npc ? 0.35 : clamp((e.xp * 0.3) / (need(Math.min(45, s.level + 1)) - need(s.level) + 40), 0, 0.7);
+        prize = e.npc ? 0.35 : clamp((e.xp * 0.3) / (need(s.level + 1) - need(s.level) + 40), 0, 0.7);
       let score = b.nerve * 0.5 * clamp(odds, 0, 1.5) + prize - d / 330;
       if (e === this.leader) score += 0.15;
+      if (e.pearl) score += 0.5;
       if (Math.hypot(e.x, e.z) < b.deep) score -= 1;
       if (score > most) {
         most = score;
@@ -158,9 +160,10 @@ export const bots = {
       }
     };
     for (const l of this.loot) {
-      if (l.wait > 0 || l.dead || Math.abs(l.x - s.x) + Math.abs(l.z - s.z) > 330) continue;
-      const r = Math.hypot(l.x, l.z);
-      if (r > b.deep + (l.maxHp ? 10 : 0)) weigh(l, l.k === RELIC ? relicGold(s.level) * 0.4 : l.gold, r);
+      if (l.wait > 0 || l.dead || Math.abs(l.x - s.x) + Math.abs(l.z - s.z) > (l.k === PEARL ? 520 : 330)) continue;
+      const r = Math.hypot(l.x, l.z),
+        prize = l.k === RELIC ? 0.4 : l.k === PEARL ? 0.55 * PEARL_WORTH : 0; // it still has to be carried home
+      if (r > b.deep + (l.maxHp ? 10 : 0)) weigh(l, prize ? relicGold(s.level) * prize : l.gold, r);
     }
     if (b.hunts) for (const a of this.kraken.arms) if (this.canHitArm(a)) weigh(a, a.maxHp * 0.9, Math.hypot(a.x, a.z));
     if (best) return best;
@@ -327,6 +330,12 @@ export const bots = {
         q = ox * fz - oz * fx > 0 ? -1 : 1;
       away(fz * q * 1.6 - (ox / d) * 0.6, -fx * q * 1.6 - (oz / d) * 0.6, w);
     }
+    for (const e of this.eddies) {
+      const ox = e.x - s.x,
+        oz = e.z - s.z,
+        d = Math.hypot(ox, oz);
+      if (d < EDDY.r * 0.8 && d > 1) away(-ox / d, -oz / d, (1 - d / EDDY.r) * 3.2);
+    }
     if (!b.trader) this.avoidTraps(s, b, away);
     if (s.stuck > 1.2) {
       gx = -s.x;
@@ -344,6 +353,12 @@ export const bots = {
         const d = Math.hypot(ox, oz);
         if (d < 30) away(-ox / d, -oz / d, 0.8 * b.skill);
       }
+    for (const q of this.bolts) {
+      const ox = q.x - s.x,
+        oz = q.z - s.z,
+        d = Math.hypot(ox, oz) || 1;
+      if (d < BOLT.r + s.len && q.t < 0.5 + 0.8 * b.skill) away(-ox / d, -oz / d, 1.6);
+    }
     for (const a of this.kraken.arms) {
       if (a.s !== 'windup' || a.t < 0.55 - 0.4 * b.skill || !this.underSlam(a, s.x, s.z, 8)) continue;
       const side = (s.x - a.x) * Math.cos(a.h) - (s.z - a.z) * Math.sin(a.h) > 0 ? 1 : -1;

@@ -1,8 +1,9 @@
 // Playing with friends: make a private sea, or type the code of one.
 import { MODES } from '../../shared/modes.js';
+import { SERVER } from '../where.js';
 import { $, copy, openDialog, show, text } from './dom.js';
 
-const linkTo = code => `${location.origin}${location.pathname}#${code}`;
+const linkTo = code => `${SERVER}#${code}`;
 
 export class Crew {
   constructor(app) {

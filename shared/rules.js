@@ -21,33 +21,47 @@ export const STATS = [
   { id: 'sails', name: 'Sails', tip: 'Sail faster' },
   { id: 'rudder', name: 'Rudder', tip: 'Turn sharper and resist the pull' },
 ];
-export const STAT_MAX = 7;
-export const MAX_LEVEL = 45;
+const VETERAN = 45; // from here on upgrade points come slowly
 export const RELICS = 3; // the most one ship can carry
+export const PEARL_WORTH = 3; // the Kraken's Pearl pays this many relics
 
-/** Gold needed to reach a level. */
-export const need = level => Math.round(8 * Math.pow(level - 1, 2.1));
-/** Upgrade points a level gives: 33 in all. */
-export const gives = level => (level > 1 && (level <= 28 || level % 3 === 0) ? 1 : 0);
-export const relicGold = level => 140 + 24 * level;
+/** Gold needed to reach a level. There is no last level. */
+export const need = level => Math.round(30 * Math.pow(level - 1, 1.72) + 25 * Math.min(4, level - 1)); // the first ship has to be earned
+/** Upgrade points a level gives: one each at first, then one every 2, 3 and at last 5 levels. */
+export const gives = level => {
+  if (level <= 28) return level > 1 ? 1 : 0;
+  const every = level <= 60 ? 2 : level <= 90 ? 3 : 5;
+  return level % every === 0 ? 1 : 0;
+};
+/** Health and pay keep growing after that, only more gently. */
+export const grown = level => Math.min(level, VETERAN) + 0.3 * Math.max(0, level - VETERAN);
+/** How far one upgrade can go. */
+export const statCap = level => (level > VETERAN ? 10 : 7);
+export const relicGold = level => Math.round(140 + 24 * grown(level));
 /** After sinking you start again at half your level, at most 22. */
 export const headStart = level => {
   const l = Math.min(22, level >> 1);
   return l > 1 ? need(l) : 0;
 };
 
+const RANSOM = [0.7, 0.85, 0.95]; // share of your gold the sea wants, the first, second and third time
+/** Gold it costs to raise a sunk ship. 0: the sea will not make a deal. */
+export const ransom = (gold, times) => (gold >= 500 && times < RANSOM.length ? Math.round(gold * RANSOM[times]) : 0);
+
 // hp 0 means you just sail over it. Anything else has to be broken by shot, ram or boat.
 export const BARREL = 0,
   CRATES = 1,
   WRECK = 2,
   HULK = 3,
-  RELIC = 4;
+  RELIC = 4,
+  PEARL = 5;
 export const LOOT = [
   { name: 'barrel', gold: 9, hp: 0, r: 1.2 },
   { name: 'crates', gold: 26, hp: 26, r: 2.4 },
   { name: 'wreck', gold: 130, hp: 125, r: 4.4 },
   { name: 'hulk', gold: 560, hp: 480, r: 7.5 },
   { name: 'relic', gold: 0, hp: 0, r: 1.6 },
+  { name: 'pearl', gold: 0, hp: 0, r: 2.4 },
 ];
 
 export const COLORS = ['#e8452f', '#f2a71b', '#2f7de1', '#8a4bd6', '#1fa67a', '#e0568f', '#e9e2d0', '#2b2f3a'];

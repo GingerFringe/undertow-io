@@ -1,6 +1,6 @@
 // Who can be hurt, what happens when they are, and what a win pays.
 import { rnd } from '../math.js';
-import { MAX_LEVEL, RELIC, WORLD, need } from '../rules.js';
+import { RELIC, WORLD, need } from '../rules.js';
 import { SHIPS } from '../ships.js';
 import { pointGap } from './hulls.js';
 
@@ -62,7 +62,7 @@ export const combat = {
     return b.pain > e.maxHp * 0.22;
   },
 
-  /** how: guns, kraken or storm. */
+  /** how: guns, kraken, storm, bolt or eddy. */
   sink(e, how) {
     if (!e.alive) return;
     const by = e.lastBy && this.t - e.lastT < 10 && e.lastBy.alive ? e.lastBy : null;
@@ -74,21 +74,24 @@ export const combat = {
     if (how !== 'kraken')
       for (let i = 0; i < e.relics; i++) this.addLoot(RELIC, e.x + rnd(-9, 9), e.z + rnd(-9, 9), { ttl: 40 });
     e.relics = 0;
+    this.losePearl(e);
     if (by) this.payKill(by, e);
     this.skiffs = this.skiffs.filter(k => k.own !== e);
     this.ev('sink', { s: e, by, how });
     e.respawn = e.npc ? 14 : rnd(4, 9);
   },
 
-  /** One kill is worth four levels at most. The richest captain pays half as much again. */
+  /** One kill is worth four levels at most. The richest captain, and whoever sank you last, pay half as much again. */
   payKill(by, e) {
     by.kills++;
     by.log[e.isPlayer ? 'people' : 'bots']++;
-    const cap = need(Math.min(MAX_LEVEL + 1, by.level + 4)) - need(by.level),
+    const cap = need(by.level + 4) - need(by.level),
       base = e.npc ? 90 : Math.min(25 + e.xp * 0.3, 5000, cap),
       bounty = e === this.leader && !e.npc ? Math.round(base * 0.5) : 0,
-      n = base + bounty;
-    this.ev('kill', { s: by, e, bounty, n: Math.round(n * (this.rules.goldRate || 1)) });
+      revenge = e === by.grudge ? Math.round(base * 0.5) : 0,
+      n = base + bounty + revenge;
+    if (revenge) by.grudge = null;
+    this.ev('kill', { s: by, e, bounty, revenge, n: Math.round(n * (this.rules.goldRate || 1)) });
     this.gain(by, n, e.x, e.z);
     if (!by.team) return;
     for (const o of this.ships)

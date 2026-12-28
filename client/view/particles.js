@@ -18,7 +18,9 @@ export const WHITE = C('#ffffff'),
   VEIL = C('#a9b6bd'),
   INK = C('#1a1030'),
   GORE = C('#7a1f4e'),
-  MEND = C('#7dffa8').multiplyScalar(1.5);
+  MEND = C('#7dffa8').multiplyScalar(1.5),
+  ROSE = C('#ff8fe6').multiplyScalar(1.8),
+  SPARK = C('#a9d4ff').multiplyScalar(2.2);
 
 const VERTEX = `attribute vec4 col; attribute vec2 sz; uniform float uH; varying vec4 vC; varying float vS;
 void main() {

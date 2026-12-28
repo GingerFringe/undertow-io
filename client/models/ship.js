@@ -278,7 +278,7 @@ function harpoon({ b, L, top }) {
 
 /* ---------- Masts and sails ---------- */
 
-// For each rig and tier, the masts from bow to stern: place along the ship, share of the height, sail type.
+// For each rig and tier (legends use the last one), the masts from bow to stern: place along the ship, share of the height, sail type.
 const RIGS = {
   gaff: [
     [[0.1, 1, 'gaff']],
@@ -345,9 +345,9 @@ function sail(b, at, nu, nv, stripe) {
 
 function rig(m) {
   const { b, kind, S, look, tier, L, B, wide, top, deck } = m,
-    tall = [6.4, 11.8, 14, 16.8][tier] * (look.big || 1) * (look.iron ? 0.82 : 1) * (S.big ? 1.1 : 1),
+    tall = [6.4, 11.8, 14, 16.8, 18.6][tier] * (look.big || 1) * (look.iron ? 0.82 : 1) * (S.big ? 1.1 : 1),
     bowGun = S.guns.some(g => g.at === 'bow');
-  let masts = tier ? RIGS[look.rig || 'gaff'][tier - 1] : [[0.05, 1, 'lug']];
+  let masts = tier ? RIGS[look.rig || 'gaff'][Math.min(tier, 3) - 1] : [[0.05, 1, 'lug']];
   if (m.turret)
     masts = masts.map(([z, h, type]) => [z > -0.05 ? Math.max(0.5, z + 0.12) : z - 0.12, h * 0.92, type]).slice(-2);
   if (bowGun || look.dragon) masts = masts.map(([z, h, type]) => [Math.min(z, 0.3) - 0.04, h, type]);

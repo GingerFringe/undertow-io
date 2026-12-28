@@ -1,10 +1,51 @@
 // Turns what happens at sea into sounds, news and numbers. The pictures are in view/effects.js.
 import { clamp } from '../shared/math.js';
-import { RELICS, TEAMS, relicGold } from '../shared/rules.js';
+import { PEARL_WORTH, RELICS, TEAMS, relicGold } from '../shared/rules.js';
 import { $, num } from './ui/dom.js';
 
 const STREAK = ['', '', 'Double!', 'Triple!', 'Rampage!', 'Unstoppable!', 'Terror of the seas!'],
-  STREAK_GAP = 16; // seconds
+  STREAK_GAP = 16, // seconds
+  SKY = {
+    rain: ['Rain', 'The wind picks up: boosting comes back much faster.'],
+    thunder: ['Thunderstorm!', 'Lightning strikes where the water glows. Stay off the rings.'],
+    rough: ['Dangerous waters', 'Small whirlpools are opening. Good loot, deadly middle.'],
+    clear: ['', 'The sky clears.'],
+  },
+  LOST = {
+    kraken: 'was eaten by the kraken',
+    storm: 'was lost in the storm',
+    bolt: 'was struck by lightning',
+    eddy: 'was swallowed by a whirlpool',
+  };
+
+/** Which sound a gun makes. */
+const voices = new Map();
+function voice(g) {
+  if (!voices.has(g))
+    voices.set(
+      g,
+      g.kind === 'fire'
+        ? 'flame'
+        : g.kind === 'shell'
+          ? 'mortar'
+          : g.alt
+            ? g.reload < 0.2
+              ? 'rattle'
+              : 'pop'
+            : g.size > 2
+              ? 'giant'
+              : g.size < 0.9 && g.n > 5
+                ? 'scatter'
+                : g.range >= 200
+                  ? 'snipe'
+                  : g.range >= 150
+                    ? 'rifle'
+                    : g.n > 4
+                      ? 'volley'
+                      : 'cannon',
+    );
+  return voices.get(g);
+}
 
 export class Reporter {
   constructor(app) {
@@ -16,6 +57,7 @@ export class Reporter {
     this.streak = 0;
     this.lastKill = -99;
     this.bestTold = false; // the personal best was already announced
+    this.done = {}; // what this voyage added to today's goals so far
   }
 
   /** e: an event from the sim. */
@@ -45,11 +87,13 @@ export class Reporter {
 
   fire(e) {
     if (e.i !== 0 && !e.alt) return; // one sound for the whole broadside
-    const q = this.v * this.v * (this.mine(e) ? 0.85 : 0.6);
-    if (e.k === 'fire') this.play('flame', q);
-    else if (e.alt) this.play('tap', q);
-    else if (e.s.reach > 160 && e.k === 'ball') this.play('rifle', q);
-    else this.play('fire', q, e.size);
+    this.play(voice(e.m.m), this.v * this.v * (this.mine(e) ? 0.85 : 0.6), e.size);
+  }
+  minelaid() {
+    this.play('mine', this.v * 0.8);
+  }
+  launch() {
+    this.play('launch', this.v * 0.6);
   }
   splash(e) {
     this.play('splash', this.v * Math.min(1, e.k || 1));
@@ -108,26 +152,28 @@ export class Reporter {
 
   sink(e) {
     const { app } = this;
-    if (e.how === 'guns' || e.how === 'storm') this.play('boom');
+    if (e.how !== 'kraken') this.play('boom');
     if (e.how === 'kraken') this.play('growl', this.v * 0.8);
     if (this.mine(e)) {
       if (e.how !== 'kraken') this.play('lose', 1);
       app.sunk(e.how);
     } else if (!e.s.npc) {
-      const end = { kraken: 'was eaten by the kraken', storm: 'was lost in the storm' }[e.how];
-      app.hud.log(e.by ? `${e.by.name} sank ${e.s.name}` : `${e.s.name} ${end || 'sank'}`);
+      app.hud.log(e.by ? `${e.by.name} sank ${e.s.name}` : `${e.s.name} ${LOST[e.how] || 'sank'}`);
     }
     if (e.s === app.watching) app.watchedSunk();
   }
 
   kill(e) {
     if (!this.mine(e)) return;
-    const { sim } = this.app;
+    const { app } = this,
+      { sim } = app;
     this.streak = sim.t - this.lastKill < STREAK_GAP ? this.streak + 1 : 1;
     this.lastKill = sim.t;
     if (this.streak > 1) this.play('bank', 0.7);
     const who = e.e ? (e.e.npc ? 'a trader' : e.e.name) : 'a ship',
-      shout = STREAK[Math.min(this.streak, STREAK.length - 1)];
+      shout = e.revenge ? 'Revenge!' : STREAK[Math.min(this.streak, STREAK.length - 1)];
+    if (e.revenge) app.grudge = null;
+    this.goal('sinks', 1);
     this.news(
       shout || `You sank ${who}`,
       `${shout ? `You sank ${who}. ` : ''}${e.bounty ? 'They were in first place. ' : ''}+${num(e.n)} gold`,
@@ -136,7 +182,17 @@ export class Reporter {
   }
 
   level(e) {
-    if (this.mine(e)) this.play('level', 1);
+    if (!this.mine(e)) return;
+    const { level } = e.s;
+    this.play('level', 1);
+    this.goal('level', level);
+    if (level >= 20 && level % 10 === 0)
+      this.news(`Level ${level}!`, level === 60 ? 'Only legends sail this far.' : '', 2.6);
+  }
+  raise(e) {
+    if (this.mine(e)) return this.app.raised();
+    this.play('dock', this.v);
+    this.app.hud.log(`${e.s.name} paid the sea and is back`);
   }
   become(e) {
     if (this.mine(e)) this.app.became();
@@ -148,7 +204,7 @@ export class Reporter {
     this.play('boost', this.mine(e) ? 1 : this.v * 0.5);
   }
   harpoon() {
-    this.play('ram', this.v * 0.7);
+    this.play('harpoon', this.v);
   }
   smoke() {
     this.play('splash');
@@ -164,6 +220,8 @@ export class Reporter {
   gold(e) {
     if (!this.mine(e) || !(e.n > 0)) return;
     const { app, me } = this;
+    this.goal('gold', e.n);
+    if (app.sim.team) this.goal('teamGold', e.n);
     app.hud.signs.pop(e.x, e.z, e.n, { color: '#ffd461', key: 'gold', sign: '+', up: 7 });
     if (e.n > 20) this.play('pick', 1);
     const { best } = app.profile.me;
@@ -188,7 +246,15 @@ export class Reporter {
   deliver(e) {
     if (!this.mine(e)) return;
     this.play('bank', 1);
-    this.news(`+${num(e.gold)} gold`, e.n > 1 ? `${e.n} relics delivered` : 'Relic delivered', 2.8);
+    this.goal('relics', e.n);
+    if (e.pearl) this.goal('pearls', 1);
+    this.news(
+      `+${num(e.gold)} gold`,
+      [e.pearl && "The Kraken's Pearl is home!", e.n && `${e.n > 1 ? `${e.n} relics` : 'Relic'} delivered`]
+        .filter(Boolean)
+        .join(' '),
+      e.pearl ? 4.5 : 2.8,
+    );
   }
   mend(e) {
     if (!this.mine(e)) return;
@@ -199,7 +265,7 @@ export class Reporter {
     if (!this.mine(e)) return;
     const { me } = this;
     this.play('dock', 1);
-    if (me.hp < me.maxHp * 0.98 && !me.relics)
+    if (me.hp < me.maxHp * 0.98 && !me.relics && !me.pearl)
       this.news('', `${e.port.name}: safe for 15 seconds while you repair.`, 2.6);
   }
   firstPlace() {
@@ -207,7 +273,66 @@ export class Reporter {
     this.news('First place!', 'Whoever sinks you now earns a bounty.', 3.4);
   }
 
+  /** Something that counts toward one of today's goals. Says so the moment it is reached. */
+  goal(key, n) {
+    const { app, done } = this;
+    if (!app.paid) return;
+    const before = done[key] || 0;
+    done[key] = key === 'level' ? Math.max(before, n) : before + n;
+    for (const g of app.profile.goals) {
+      if (g.key !== key || g.got >= g.n) continue;
+      const total = v => (g.most ? v : g.got + v);
+      if (total(before) >= g.n || total(done[key]) < g.n) continue;
+      this.play('win', 0.5);
+      this.news('Goal reached!', `${g.text}: +${g.coins} coins when this voyage ends.`, 4);
+    }
+  }
+
+  /* ---------- The Kraken's Pearl ---------- */
+
+  pearl() {
+    this.play('pearl', 1);
+    this.news(
+      "The Kraken's Pearl has surfaced",
+      'Worth three relics. Follow the pink light, and bring it to an island.',
+      5,
+    );
+  }
+  pearlgot(e) {
+    this.play('pearl', 1);
+    if (this.mine(e))
+      this.news(
+        'You have the Pearl!',
+        `Worth ${num(PEARL_WORTH * relicGold(this.me.level))} gold at an island. Everyone can see you.`,
+        5,
+      );
+    else if (e.s) this.news(`${e.s.name} has the Pearl`, 'Sink them, and it is yours to grab.', 4);
+  }
+  pearldrop() {
+    this.play('pearl', 0.8);
+    this.news('The Pearl is loose!', '', 2.6);
+  }
+  pearlhome(e) {
+    if (!this.mine(e) && e.s) this.app.hud.log(`${e.s.name} brought the Pearl home`);
+  }
+  pearlgone() {
+    this.app.hud.log('The Pearl has sunk back to the kraken');
+  }
+
   /* ---------- The sea ---------- */
+
+  sky({ kind }) {
+    if (kind === 'thunder') this.play('thunder', 0.8);
+    if (kind === 'rough') this.play('warn', 0.5);
+    this.news(...SKY[kind], kind === 'clear' ? 2 : 4);
+  }
+  bolt() {
+    this.play('buzz', this.v ** 3);
+  }
+  strike() {
+    this.play('strike', this.v);
+    if (this.v < 0.3) this.play('thunder', 0.25);
+  }
 
   warn() {
     this.play('warn', 1);
@@ -226,11 +351,11 @@ export class Reporter {
     this.news('', 'A deep growl rolls out of the hole. It smells the gold.', 4);
   }
   stir() {
-    this.play('growl', 1);
+    this.play('rising', 1);
     this.news('The kraken is waking', 'Leave the middle, or load your guns.', 5);
   }
   wake() {
-    this.play('growl', 1);
+    this.play('roar', 1);
     this.news('The kraken hunts!', 'Get off the red water. Cut its arms for gold.', 4.5);
   }
   windup() {
@@ -240,7 +365,7 @@ export class Reporter {
     this.play('slam');
   }
   cut(e) {
-    this.play('growl', this.v * 0.7);
+    this.play('roar', this.v * 0.4);
     if (this.v > 0.2) this.news('Arm cut!', e.left > 0 ? `${e.left} to go` : '', 2);
   }
   rest() {

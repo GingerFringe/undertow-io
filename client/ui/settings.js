@@ -15,11 +15,11 @@ const KEYS = [
     ['Esc', 'Menu'],
   ],
   THUMBS = [
-    ['Left thumb', 'Steer. Pull down to brake'],
-    ['Fire', 'Hold to fire'],
-    ['Auto', 'Keep firing by itself'],
-    ['Boost', 'Sail faster while you have wind'],
-    ['Drag on the right', 'Look around'],
+    ['Thumb', 'Drag to steer. Pull straight down to brake'],
+    ['Boost', 'Hold to sail faster while you have wind'],
+    ['Auto', 'Tap to fire by itself, or by hand'],
+    ['Other side', 'Drag to look around'],
+    ['Map', 'Tap to see it bigger'],
   ];
 
 export class Settings {
@@ -37,6 +37,20 @@ export class Settings {
     const { app } = this,
       code = this.captain();
     $('settingsBody').replaceChildren(
+      app.input.touch
+        ? this.group(
+            'Touch controls',
+            this.slider('Steering sensitivity', 'steering'),
+            this.slider('Look sensitivity', 'looking'),
+            this.choice('Steering stick', 'stick', { follow: 'Under my thumb', fixed: 'Stays put' }),
+            this.choice('Button size', 'buttons', { small: 'Small', medium: 'Medium', large: 'Large' }),
+            this.toggle('Swap sides: steer with the right thumb', 'left'),
+          )
+        : this.group(
+            'Mouse',
+            this.slider('Steering sensitivity', 'steering'),
+            this.slider('Look sensitivity', 'looking'),
+          ),
       this.group('Sound', this.slider('Effects', 'volume'), this.slider('Music', 'music')),
       this.group(
         'Picture',
@@ -49,9 +63,14 @@ export class Settings {
             button('alt', document.fullscreenElement ? 'Leave' : 'Enter', () => this.fullscreen()),
           ),
       ),
-      this.group('Play', this.toggle('Tips for new captains', 'tips'), this.toggle('Start with auto fire on', 'auto')),
       this.group(
-        'Controls',
+        'Play',
+        this.toggle('Fire by itself', 'autofire'),
+        this.toggle('Spend upgrade points for me', 'spend'),
+        this.toggle('Tips for new captains', 'tips'),
+      ),
+      this.group(
+        app.input.touch ? 'How to sail' : 'Keys',
         el(
           'dl',
           'keys',
@@ -108,6 +127,25 @@ export class Settings {
     this.draw();
   }
 
+  /** Two taps, so nobody loses their skins by accident. */
+  eraser(note) {
+    const b = button('alt', 'Erase my captain', async () => {
+      if (!b.sure) {
+        b.sure = true;
+        text(b, 'Yes, erase everything');
+        return text(note, 'This deletes your coins, skins and scores for good. Nobody can bring them back.');
+      }
+      b.disabled = true;
+      try {
+        if (await this.app.profile.forget()) location.reload();
+      } catch {
+        b.disabled = false;
+        text(note, 'The game server cannot be reached. Try again in a moment.');
+      }
+    });
+    return b;
+  }
+
   /** The private code that carries coins and skins to another device. */
   captain() {
     const { profile, title } = this.app,
@@ -158,6 +196,12 @@ export class Settings {
       ),
       ...(this.app.sea ? [] : [form]), // not in the middle of a voyage
       note,
+      el(
+        'div',
+        'line',
+        Object.assign(el('a', '', 'Privacy'), { href: 'privacy.html', target: '_blank' }),
+        this.app.sea ? null : this.eraser(note),
+      ),
     );
   }
 }

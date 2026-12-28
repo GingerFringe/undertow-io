@@ -64,6 +64,7 @@
           <label for="name">Captain</label>
           <input id="name" maxlength="16" placeholder="Your name" spellcheck="false" enterkeyhint="go" />
           <div id="flags" role="group" aria-label="Sail color"></div>
+          <div id="rankLine"><b id="rankName"></b><span id="rankNext" class="dim"></span><i></i></div>
         </div>
         <div id="modes" role="radiogroup" aria-label="Game mode"></div>
         <p id="modeTip"></p>
@@ -77,12 +78,16 @@
       <aside id="boards" aria-label="Top 10 and goals">
         <section>
           <h2>Highest gold achieved</h2>
+          <div id="topWhich" class="choice" role="group" aria-label="Which list">
+            <button type="button" data-v="week">This week</button><button type="button" data-v="top">All time</button>
+          </div>
           <ol id="topList"></ol>
           <p id="topMine" class="dim"></p>
         </section>
         <section id="goals">
           <h2>Today's goals</h2>
           <ul id="goalList"></ul>
+          <div id="stamps"></div>
         </section>
         <button type="button" id="boardsX" class="alt">Close</button>
       </aside>
@@ -109,33 +114,38 @@
       <div id="tags"></div>
       <div id="hurt" hidden></div>
       <div id="ink" hidden></div>
-      <div class="box" id="purse"><b class="num" id="gold">0</b><span id="rank">gold</span></div>
-      <div class="box" id="match" hidden></div>
+      <div id="me">
+        <div id="strip">
+          <div class="box" id="purse"><b class="num" id="gold">0</b><span id="rank">gold</span></div>
+          <div class="box" id="status">
+            <div class="row"><span>Hull</span><b class="num" id="hpText"></b></div>
+            <div class="bar" id="hp"><i></i></div>
+            <div class="bar" id="wind" role="img" aria-label="Wind for boosting"><i></i></div>
+          </div>
+          <div id="levels">
+            <div id="relics" hidden><i></i><i></i><i></i></div>
+            <b id="levelText"></b>
+            <div class="bar" id="level"><i></i></div>
+            <small id="ahead"></small>
+          </div>
+        </div>
+        <div class="box" id="match" hidden></div>
+        <div id="left">
+          <button id="pick" hidden></button>
+          <div id="up" hidden>
+            <button id="upHead" aria-expanded="true"></button>
+            <div id="upList"></div>
+          </div>
+        </div>
+      </div>
       <div class="box" id="board">
         <h2>Top captains</h2>
         <ol id="boardList"></ol>
       </div>
-      <button id="menuB">Menu</button>
+      <button id="menuB" aria-label="Menu"><span>Menu</span></button>
       <canvas id="map" width="352" height="352" aria-label="Map"></canvas>
       <div id="mood" hidden></div>
-      <div class="box" id="status">
-        <div class="row"><span>Hull</span><b class="num" id="hpText"></b></div>
-        <div class="bar" id="hp"><i></i></div>
-        <div class="bar" id="wind" role="img" aria-label="Wind for boosting"><i></i></div>
-      </div>
-      <div id="levels">
-        <div id="relics" hidden><i></i><i></i><i></i></div>
-        <b id="levelText"></b>
-        <div class="bar" id="level"><i></i></div>
-      </div>
       <div id="ability" hidden><span></span><i></i></div>
-      <div id="left">
-        <button id="pick" hidden></button>
-        <div id="up" hidden>
-          <button id="upHead" aria-expanded="true"></button>
-          <div id="upList"></div>
-        </div>
-      </div>
       <div id="news" aria-live="polite"></div>
       <div id="alarm" hidden></div>
       <div id="feed"></div>
@@ -148,7 +158,9 @@
       </div>
       <div id="choose" hidden>
         <div class="row">
-          <h2>Pick your next ship</h2>
+          <h2 id="chooseHead">Pick your next ship</h2>
+          <p id="chooseTip"></p>
+          <button id="chooseGo" class="main sea">Take it</button>
           <button id="chooseGuide" class="alt">See every ship</button>
           <button id="later" class="alt">Decide later</button>
         </div>
@@ -159,8 +171,7 @@
     <div id="touch" hidden>
       <div id="stick"><i></i></div>
       <button id="tFire">Fire</button><button id="tBoost">Boost</button
-      ><button id="tAbility" hidden><span></span><i></i></button><button id="tAuto" aria-pressed="false">Auto</button
-      ><button id="tSpeak" aria-label="Say something">Say</button>
+      ><button id="tAbility" hidden><span></span><i></i></button><button id="tAuto" aria-pressed="false">Auto</button>
     </div>
 
     <dialog id="pause">
@@ -168,6 +179,7 @@
       <p id="pauseNote" class="dim"></p>
       <div class="stack">
         <button id="resume" class="main">Keep sailing</button><button id="invite" class="main sea" hidden></button
+        ><button id="pauseSpeak" class="alt">Say something</button
         ><button id="pauseSettings" class="alt">Settings</button><button id="pauseGuide" class="alt">Every ship</button
         ><button id="quit" class="alt">Quit to title</button>
       </div>
@@ -184,6 +196,7 @@
     <dialog id="guide">
       <header>
         <h2>Every ship</h2>
+        <p id="guideLog" class="dim"></p>
         <button id="guideX" class="alt">Close</button>
       </header>
       <div id="guideInfo"></div>
@@ -219,6 +232,15 @@
       <h2 id="noticeHead"></h2>
       <p id="noticeText"></p>
       <div class="row" id="noticeRow"></div>
+    </dialog>
+
+    <dialog id="deal">
+      <h2 id="dealHead"></h2>
+      <p id="dealText"></p>
+      <button id="dealPay" class="main"><small>Buy my ship back</small><b class="num"></b></button>
+      <button id="dealAd" class="main sea" hidden>Watch an ad instead</button>
+      <button id="dealNo" class="alt">Let it go</button>
+      <div class="bar" id="dealLeft"><i></i></div>
     </dialog>
 
     <dialog id="results">

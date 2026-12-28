@@ -1,18 +1,20 @@
 // The sky, the storm that turns above the whirlpool, and lightning.
 import * as T from 'three';
 import { TAU, rnd } from '../../shared/math.js';
-import { OUTPUT, SKY, VIGNETTE, shared } from './shaders.js';
+import { GLOOM, OUTPUT, SKY, VIGNETTE, shared } from './shaders.js';
 
 const DOME_VERTEX = `varying vec3 vD;
 void main() { vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }`;
 const DOME_FRAGMENT = `${SKY}
-uniform vec2 uRes; uniform float uMurk; varying vec3 vD;
+uniform vec2 uRes; uniform float uMurk, uGloom; varying vec3 vD;
 void main() {
   vec3 d = normalize(vD), c = clouds(d, sky(d));
   float s = max(dot(d, uSun), 0.);
   c += (vec3(5.,3.1,1.5) * smoothstep(.9988, .9993, s) + vec3(1.,.55,.25) * pow(s, 900.) * .9) * (1. - uMurk);
   c = mix(c, vec3(.11,.09,.15) + vec3(.4,.42,.6) * uBolt, uMurk * .92);
   gl_FragColor = vec4(c, 1.);
+  ${GLOOM}
+  gl_FragColor.rgb += vec3(.2,.24,.34) * uBolt * uGloom;
   ${VIGNETTE}
   ${OUTPUT}
 }`;
@@ -27,7 +29,7 @@ void main() {
   vQ = vec2(uv.x * 3. + l * .55, l * .9);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, -r * r * .00016, 1.);
 }`;
-const STORM_FRAGMENT = `uniform sampler2D uNoise; uniform float uTime, uSurge, uBolt; varying vec2 vQ; varying float vR;
+const STORM_FRAGMENT = `uniform sampler2D uNoise; uniform float uTime, uSurge, uBolt, uGloom; varying vec2 vQ; varying float vR;
 void main() {
   float e = (1. - smoothstep(330., 620., vR)) * smoothstep(40., 120., vR);
   vec2 q = vQ + uTime * vec2(.012, .01);
@@ -35,6 +37,7 @@ void main() {
   vec3 c = mix(vec3(.045,.05,.085), vec3(.85,.36,.20), smoothstep(.42, .8, n) * (.35 + .45 * smoothstep(200., 600., vR)));
   c = mix(c, c * .55, uSurge) + vec3(.7,.8,1.2) * uBolt * smoothstep(.35, .75, n) * smoothstep(420., 100., vR);
   gl_FragColor = vec4(c, k * (.72 + .2 * uSurge));
+  ${GLOOM}
   ${OUTPUT}
 }`;
 

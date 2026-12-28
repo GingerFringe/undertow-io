@@ -1,4 +1,6 @@
 // Picking your next ship. The cards stay out of the way of steering, and always all fit on the screen.
+// With a mouse one click takes a ship. On a phone there is no room for words on every card: a tap shows what a ship
+// is like, and a second tap takes it.
 import { SHIPS, next } from '../../shared/ships.js';
 import { $, button, el, show, text } from './dom.js';
 import { bars } from './ships.js';
@@ -11,6 +13,7 @@ const LAYOUTS = [
   ['thin', 170, 380],
   ['tiny', 118, 260],
 ];
+const PHONE = [['mini', 84, 124]];
 
 export class Choose {
   constructor(app) {
@@ -18,6 +21,7 @@ export class Choose {
     this.offered = 0; // the ship tier already shown, so "decide later" is respected until the next one
     $('later').onclick = () => this.close();
     $('pick').onclick = () => this.open();
+    $('chooseGo').onclick = () => this.take(this.kind);
     $('chooseGuide').onclick = () => app.guide.open(app.sim.player.kind);
   }
 
@@ -33,7 +37,7 @@ export class Choose {
   /** Offer by itself once per tier, and only when nobody is shooting at you. */
   offer(p) {
     show('pick', !!p.choose && p.alive && !this.isOpen);
-    if (p.choose) text($('pick'), this.app.input.touch ? 'New ship ready' : 'New ship ready (C)');
+    if (p.choose) text($('pick'), this.app.input.touch ? 'New ship' : 'New ship ready (C)');
     if (!p.choose || !p.alive) return this.close();
     if (this.isOpen || this.offered > SHIPS[p.kind].tier || p.sinceHit < 4) return;
     const { sim } = this.app,
@@ -43,21 +47,35 @@ export class Choose {
   }
 
   open() {
-    const p = this.app.sim.player;
+    const p = this.app.sim.player,
+      { touch } = this.app.input;
     if (!p.choose) return;
     this.at = performance.now();
     this.offered = SHIPS[p.kind].tier + 1;
     $('paths').replaceChildren(
       ...next(p.kind).map((kind, i) => {
         const S = SHIPS[kind],
-          b = button('', this.app.studio.picture(kind, this.app.look), () => this.take(kind));
-        b.append(el('b', '', this.app.input.touch ? '' : el('kbd', '', i + 1), S.name), el('p', '', S.tip), bars(kind));
+          b = button('', this.app.studio.picture(kind, this.app.look), () =>
+            touch && kind !== this.kind ? this.look(kind) : this.take(kind),
+          );
+        b.dataset.kind = kind;
+        b.append(el('b', '', touch ? '' : el('kbd', '', i + 1), S.name), el('p', '', S.tip), bars(kind));
         return b;
       }),
     );
     show('choose', true);
     document.body.classList.add('choosing');
+    this.look(touch ? next(p.kind)[0] : null);
     this.fit();
+  }
+
+  /** On a phone: say what a ship is like. */
+  look(kind) {
+    this.kind = kind;
+    text($('chooseHead'), kind ? SHIPS[kind].name : 'Pick your next ship');
+    text($('chooseTip'), kind ? SHIPS[kind].tip : '');
+    show('chooseGo', !!kind);
+    for (const b of $('paths').children) b.ariaPressed = b.dataset.kind === kind;
   }
 
   close() {
@@ -84,7 +102,8 @@ export class Choose {
       n = list.children.length,
       room = box.clientWidth - 24;
     const ways = [];
-    for (let cols = n; cols > 0; cols--) for (const l of LAYOUTS) ways.push([cols, ...l]);
+    for (let cols = n; cols > 0; cols--)
+      for (const l of this.app.input.touch ? PHONE : LAYOUTS) ways.push([cols, ...l]);
     ways.sort((a, b) => (a[1] === 'tiny') - (b[1] === 'tiny')); // names alone are the last resort
     for (const [cols, style, min, max] of ways) {
       const w = Math.floor(Math.min(max, (room - 8 * (cols - 1)) / cols));

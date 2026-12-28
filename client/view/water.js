@@ -1,7 +1,8 @@
 // The sea: one mesh and one shader, a map of foam that ships leave behind, and shapes drawn on the water.
 import * as T from 'three';
 import { lerp, wrap } from '../../shared/math.js';
-import { FOG, HEIGHT, OUTPUT, VIGNETTE, shared } from './shaders.js';
+import { BOLT, EDDY } from '../../shared/sim/weather.js';
+import { FOG, GLOOM, HEIGHT, OUTPUT, VIGNETTE, shared } from './shaders.js';
 
 const FOAM_HALF = 150, // half the width of the water the foam map covers
   FOAM_DOTS = 1100,
@@ -18,7 +19,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.);
 }`;
 
-const FRAGMENT = `uniform float uTime, uSurge, uBolt, uShS, uSunK, uEye, uMurk;
+const FRAGMENT = `uniform float uTime, uSurge, uBolt, uShS, uSunK, uEye, uMurk, uGloom;
 uniform sampler2D uNoise, uFoam, uShore, uShT; uniform samplerCube uSky; uniform mat4 uShM;
 uniform vec3 uFoamC, uPh, uFog, uSun; uniform vec2 uRes; uniform vec4 uFl[2];
 varying vec3 vW; varying vec4 vS;
@@ -105,7 +106,7 @@ void main() {
   rc *= mix(vec3(1.), vec3(.62,.6,.72), uSurge * .75);
   vec3 c = col * (vec3(.92,.56,.30) * uSunK * max(dot(N, uSun), 0.) * sun * (1. - .45 * pit) + vec3(.40,.56,.70) * (1. - .5 * pit + uBolt * 2.)) + rc * fr;
   float gl = pow(max(dot(N, normalize(V + uSun)), 0.), mix(260., 70., min(1., D / 500.)));
-  c += min(vec3(1.,.72,.44) * gl * 1.5, vec3(.72,.52,.33)) * sun * (1. - .95 * pit) * (1. - foam * .9) * (1. - uMurk);
+  c += min(vec3(1.,.72,.44) * gl * 1.5, vec3(.72,.52,.33)) * sun * (1. - .95 * pit) * (1. - foam * .9) * (1. - uMurk) * (1. - uGloom);
   for (int i = 0; i < 2; i++) {
     vec3 f = uFl[i].xyz - vW;
     c += (col * 1.6 + .04) * vec3(1.,.33,.07) * uFl[i].w / (1. + dot(f, f) * .012);
@@ -116,6 +117,7 @@ void main() {
     if (R < 34.) { vec4 e = eye(P); c = mix(c, e.rgb, e.a * (.88 - foam * .4)); }
   }
   gl_FragColor = vec4(mix(c, uFog, clamp((D - mix(330., 30., uMurk)) / mix(1170., 260., uMurk), 0., 1.) * (1. - .75 * pit)), 1.);
+  ${GLOOM}
   ${VIGNETTE}
   ${OUTPUT}
 }`;
@@ -354,7 +356,35 @@ function patch(across, along, from = -1) {
   return g;
 }
 
-/** Firing arcs, the ring around your target, and warnings for kraken slams. */
+// A round patch. uMe: x, z, radius, how strong.
+const SPOT_VERTEX = `uniform float uTime, uSurge; uniform vec4 uMe; varying vec2 vQ;
+${HEIGHT}
+void main() {
+  float a = position.x * 3.14159265;
+  vec2 p = uMe.xy + vec2(sin(a), cos(a)) * position.y * uMe.z;
+  vQ = vec2(position.x * .5, position.y);
+  gl_Position = projectionMatrix * viewMatrix * vec4(p.x, sea(p, 1.).x + .3, p.y, 1.);
+  gl_Position.z -= .0004 * gl_Position.w;
+}`;
+// Where lightning is about to strike: a ring that closes in.
+const BOLT_FRAGMENT = `uniform sampler2D uNoise; uniform float uTime; uniform vec4 uMe; varying vec2 vQ;
+void main() {
+  float r = vQ.y, k = uMe.w, crack = texture2D(uNoise, vec2(vQ.x * 3., uTime * 1.7)).r;
+  float a = smoothstep(.9, .97, r) * smoothstep(1., .98, r) + smoothstep(.07, 0., abs(r - (1. - k) - (crack - .5) * .12)) * .9 + .1 + .3 * k * k;
+  gl_FragColor = vec4(mix(vec3(.55,.75,1.), vec3(1.), k), min(.95, a) * smoothstep(0., .1, k));
+}`;
+// A small whirlpool: foam winding inward around a black eye.
+const EDDY_FRAGMENT = `uniform sampler2D uNoise; uniform float uTime; uniform vec4 uMe; varying vec2 vQ;
+void main() {
+  float r = vQ.y, l = log(max(r, .02));
+  float n = texture2D(uNoise, vec2(vQ.x * 2. + l * .9 + uTime * .24, l * .55 + uTime * .16)).r * .65 + texture2D(uNoise, vec2(vQ.x * 5. + l * 1.6 + uTime * .5, l * 1.3 + uTime * .3)).r * .35;
+  float foam = smoothstep(.46, .68, n + .16 * (1. - r)) * smoothstep(1., .5, r), eye = smoothstep(.24, .1, r), rim = smoothstep(.035, 0., abs(r - .2 - (n - .5) * .05));
+  vec3 c = mix(mix(vec3(.02,.09,.11), vec3(.62,.74,.71), foam), vec3(.0,.006,.012), eye);
+  gl_FragColor = vec4(mix(c, vec3(.75,.85,.82), rim * .8), max(max(foam * .8, eye * .96), max(rim * .8, .45 * smoothstep(1., .2, r))) * uMe.w);
+  ${OUTPUT}
+}`;
+
+/** Firing arcs, the ring around your target, and warnings of what is about to hurt. */
 export class Marks {
   constructor(scene) {
     const make = (geo, vertexShader, fragmentShader, own) => {
@@ -364,7 +394,13 @@ export class Marks {
           transparent: true,
           depthWrite: false,
           side: T.DoubleSide,
-          uniforms: { uTime: shared.uTime, uSurge: shared.uSurge, uMe: { value: new T.Vector4() }, ...own() },
+          uniforms: {
+            uTime: shared.uTime,
+            uSurge: shared.uSurge,
+            uNoise: shared.uNoise,
+            uMe: { value: new T.Vector4() },
+            ...own(),
+          },
           vertexShader,
           fragmentShader,
         }),
@@ -377,12 +413,15 @@ export class Marks {
     };
     const wedge = patch(44, 16),
       strip = patch(6, 22),
+      none = () => ({}),
       arc = () => ({ uA: { value: new T.Vector4() }, uK: { value: new T.Vector3() } });
     this.arcs = Array.from({ length: 5 }, () => make(wedge, MARK_VERTEX, MARK_FRAGMENT, arc));
     this.ring = make(wedge, MARK_VERTEX, MARK_FRAGMENT, arc);
     this.slams = Array.from({ length: 6 }, () =>
       make(strip, SLAM_VERTEX, SLAM_FRAGMENT, () => ({ uSize: { value: new T.Vector2() } })),
     );
+    this.bolts = Array.from({ length: 5 }, () => make(wedge, SPOT_VERTEX, BOLT_FRAGMENT, none));
+    this.eddies = Array.from({ length: 4 }, () => make(wedge, SPOT_VERTEX, EDDY_FRAGMENT, none));
   }
 
   arc(m, { x, z, h = 0, inner, off = 0, half = Math.PI, range, load = 1, hot = 0, fill = 0 }) {
@@ -415,6 +454,18 @@ export class Marks {
     const e = s && s.aim && s.aim.e;
     this.ring.visible = false;
     if (e) this.arc(this.ring, { x: e.x, z: e.z, inner: 0.1, range: e.len + 4 });
+  }
+
+  /** Lightning about to strike, and small whirlpools. */
+  weather(sim) {
+    const put = (list, things, r, force) =>
+      list.forEach((m, i) => {
+        const o = things[i];
+        m.visible = !!o;
+        if (o) m.material.uniforms.uMe.value.set(o.x, o.z, r, force(o));
+      });
+    put(this.bolts, sim.bolts, BOLT.r, b => 1 - b.t / BOLT.warn);
+    put(this.eddies, sim.eddies, EDDY.r, e => sim.eddyForce(e));
   }
 
   /** arms: the ones winding up. reach, wide, time: from the kraken's rules. */

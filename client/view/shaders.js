@@ -12,6 +12,7 @@ export const shared = {
   uTime: { value: 0 },
   uSurge: { value: 0 }, // how dark and wild the weather is
   uBolt: { value: 0 }, // lightning
+  uGloom: { value: 0 }, // how grey rain and storms make everything
   uSun: { value: SUN },
   uNoise: { value: null },
   uRes: { value: new T.Vector2(1, 1) },
@@ -22,6 +23,9 @@ export const OUTPUT = `
 #include <encodings_fragment>`;
 /** Darkens the corners of the screen a little. */
 export const VIGNETTE = 'vec2 vg = gl_FragCoord.xy / uRes - .5; gl_FragColor.rgb *= 1.06 - dot(vg, vg) * .42;';
+
+/** Drains the sunset out of a color when the weather is bad. Glowing things go on top of it later. */
+export const GLOOM = `gl_FragColor.rgb = mix(gl_FragColor.rgb, dot(gl_FragColor.rgb, vec3(.3, .5, .2)) * vec3(.36, .46, .58), uGloom);`;
 
 export const SKY = `
 uniform vec3 uSun; uniform sampler2D uNoise; uniform float uTime, uSurge, uBolt;

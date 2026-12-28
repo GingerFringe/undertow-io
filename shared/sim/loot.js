@@ -1,6 +1,6 @@
 // Barrels, crates, wrecks and relics.
 import { TAU, clamp, rnd } from '../math.js';
-import { BARREL, CRATES, HULK, LOOT, RELIC, RELICS, WORLD, WRECK, relicGold } from '../rules.js';
+import { BARREL, CRATES, HULK, LOOT, PEARL, RELIC, RELICS, WORLD, WRECK, relicGold } from '../rules.js';
 import { SHIPS } from '../ships.js';
 import { pointGap } from './hulls.js';
 
@@ -181,7 +181,8 @@ export const loot = {
   },
 
   pickUp(l, s) {
-    if (l.k !== RELIC) {
+    if (l.k === PEARL) this.takePearl(s);
+    else if (l.k !== RELIC) {
       this.ev('pick', { s, x: l.x, z: l.z, k: l.k });
       this.gain(s, l.gold, l.x, l.z);
     } else if (this.storm) {
@@ -197,7 +198,7 @@ export const loot = {
 
   /** Hide it right away. If the server disagrees it comes back a moment later. */
   guessPick(l, s) {
-    if (l.k !== RELIC) this.ev('pick', { s, x: l.x, z: l.z, k: l.k });
+    if (l.k < RELIC) this.ev('pick', { s, x: l.x, z: l.z, k: l.k });
     l.wait = 1.5;
   },
 

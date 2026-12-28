@@ -1,5 +1,6 @@
 // Builds the page into dist/. "npm run dev" keeps rebuilding while you work.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { build } from 'esbuild';
 import { HEADERS } from '../server/web.js';
 
@@ -7,7 +8,8 @@ import { HEADERS } from '../server/web.js';
 const { homepage } = JSON.parse(readFileSync('package.json', 'utf8')),
   home = homepage ? homepage.replace(/\/*$/, '/') : '';
 
-export async function buildSite({ out = 'dist', minify = true } = {}) {
+/** portal: make a copy for a game site with its own ads. It talks to the real server from there. */
+export async function buildSite({ out = 'dist', minify = true, portal = '' } = {}) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(`${out}/assets`, { recursive: true });
   const done = await build({
@@ -15,6 +17,7 @@ export async function buildSite({ out = 'dist', minify = true } = {}) {
     bundle: true,
     minify,
     splitting: true,
+    define: { PORTAL: JSON.stringify(portal), HOME: JSON.stringify(portal && home) },
     format: 'esm',
     target: ['es2022', 'safari16.4'],
     outdir: `${out}/assets`,
@@ -42,5 +45,7 @@ export async function buildSite({ out = 'dist', minify = true } = {}) {
   return files.map(([f, o]) => ({ file: f, kb: Math.round(o.bytes / 1024) }));
 }
 
+const { portal } = parseArgs({ options: { portal: { type: 'string' } }, strict: false }).values;
 if (process.argv[1].endsWith('build.js'))
-  for (const f of await buildSite()) console.log(String(f.kb).padStart(5), 'KB', f.file);
+  for (const f of await buildSite(portal ? { out: `dist-${portal}`, portal } : {}))
+    console.log(String(f.kb).padStart(5), 'KB', f.file);

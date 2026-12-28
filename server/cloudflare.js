@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { TICK } from '../shared/protocol.js';
 import { Harbor } from './harbor.js';
 import { Room } from './room.js';
-import { answer, connect, roomCode, sameSite } from './web.js';
+import { answer, connect, roomCode, sameSite, showsAds } from './web.js';
 
 export class HarborObject extends DurableObject {
   constructor(ctx, env) {
@@ -54,7 +54,7 @@ export class SeaObject extends DurableObject {
     }
     const [mine, theirs] = Object.values(new WebSocketPair());
     mine.accept();
-    connect(mine, () => this.room);
+    connect(mine, () => this.room, showsAds(request.headers.get('origin')));
     this.sail();
     return new Response(null, { status: 101, webSocket: theirs });
   }

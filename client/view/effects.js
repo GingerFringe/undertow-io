@@ -2,7 +2,7 @@
 import { TAU, clamp, rnd } from '../../shared/math.js';
 import { RELIC } from '../../shared/rules.js';
 import { KRAKEN } from '../../shared/sim/kraken.js';
-import { DUST, FIRE, FLAME, GOLD, GORE, MEND, SMOKE, SOOT, SPRAY, VEIL } from './particles.js';
+import { DUST, FIRE, FLAME, GOLD, GORE, MEND, ROSE, SMOKE, SOOT, SPARK, SPRAY, VEIL } from './particles.js';
 
 export class Effects {
   constructor(view) {
@@ -338,7 +338,7 @@ export class Effects {
     const { view } = this;
     if (s === view.focus) view.rig.jolt(1.6);
     if (how === 'kraken') return view.kraken.grab(s);
-    if (how === 'guns') {
+    if (how === 'guns' || how === 'bolt') {
       this.explode(s.x, s.z, 1 + s.len / 14, this.y(s.x, s.z) + 2);
       if (view.near(s.x, s.z)) view.particles.chips(s.x, this.y(s.x, s.z) + 3, s.z, 22);
     }
@@ -363,6 +363,36 @@ export class Effects {
         drag: 1.5,
       });
     }
+  }
+
+  raise({ s }) {
+    if (!this.view.near(s.x, s.z)) return;
+    this.spray(s.x, s.z, 3);
+    this.halo(s, 40, MEND);
+  }
+
+  /* ---------- The pearl and the weather ---------- */
+
+  pearl({ x, z }) {
+    if (this.view.near(x, z, 420))
+      this.fountain(x, this.y(x, z) + 2, z, 60, { wide: 12, low: 12, high: 34, g: 24, from: 1.6, color: ROSE });
+  }
+  pearldrop(e) {
+    this.pearl(e);
+  }
+  pearlgot({ s }) {
+    if (s && !s.away) this.halo(s, 34, ROSE);
+  }
+  strike({ x, z }) {
+    const { view } = this,
+      me = view.focus,
+      y = this.y(x, z);
+    view.sky.strike(x, z, y, view.camera);
+    if (!view.near(x, z, 420)) return;
+    view.flash(x, y + 5, z, 12);
+    this.spray(x, z, 2.4);
+    this.fountain(x, y + 1, z, 18, { wide: 14, low: 6, high: 18, g: 26, from: 1.5, color: SPARK });
+    if (me && Math.hypot(me.x - x, me.z - z) < 70) view.rig.jolt(0.8);
   }
 
   /* ---------- Kraken ---------- */

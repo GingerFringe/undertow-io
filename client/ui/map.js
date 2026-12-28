@@ -1,5 +1,6 @@
 // The round map in the corner. North (+z) is always up.
-import { BARREL, TEAMS, WORLD } from '../../shared/rules.js';
+import { BARREL, PEARL, TEAMS, WORLD } from '../../shared/rules.js';
+import { EDDY } from '../../shared/sim/weather.js';
 import { $ } from './dom.js';
 
 const SIZE = 352,
@@ -91,11 +92,30 @@ export class SeaMap {
     c.drawImage(this.land, 0, 0);
     c.fillStyle = '#ffc94d';
     for (const w of sim.wrecks) c.fillRect(X(w.x) - 6, Y(w.z) - 6, 12, 12);
-    for (const l of sim.loot) if (l.k !== BARREL && l.ttl > 0) c.fillRect(X(l.x) - 3, Y(l.z) - 3, 6, 6);
+    for (const l of sim.loot)
+      if (l.k !== BARREL && l.k !== PEARL && l.ttl > 0) c.fillRect(X(l.x) - 3, Y(l.z) - 3, 6, 6);
+    for (const e of sim.eddies) {
+      this.dot(c, e.x, e.z, EDDY.r * K, '#c8fff52e');
+      this.dot(c, e.x, e.z, EDDY.eye * K, '#021318');
+    }
+    c.fillStyle = '#fff3a8';
+    for (const b of sim.bolts) c.fillRect(X(b.x) - 4, Y(b.z) - 4, 8, 8);
     if (hunting) for (const a of sim.kraken.arms) this.dot(c, a.x, a.z, 6, '#c98bff');
     if (sim.storm?.state === 'fight') this.storm(c, sim.storm);
     for (const s of sim.ships) if (s.alive && s !== p) this.ship(c, sim, s, p);
     this.arrow(c, p);
+    if (sim.pearl.state !== 'none' && sim.pearl.own !== p) this.pearl(c, sim);
+  }
+
+  /** It pulses, so nobody can miss it. */
+  pearl(c, { pearl, t }) {
+    const { x, z } = pearl.own || pearl;
+    c.strokeStyle = '#ff9df0';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.arc(X(x), Y(z), 12 + 5 * Math.sin(t * 5), 0, 7);
+    c.stroke();
+    this.dot(c, x, z, 8, '#fff');
   }
 
   storm(c, S) {

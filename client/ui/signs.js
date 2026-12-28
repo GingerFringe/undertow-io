@@ -4,7 +4,7 @@ import { EMOTES } from '../../shared/protocol.js';
 import { $, cls, css, el, num, text } from './dom.js';
 
 const POP = 0.95; // seconds a number stays up
-const WALLS = '#purse, #match, #board, #menuB, #map, #status, #levels, #left, #touch button'; // no names on top of these
+const WALLS = '#purse, #match, #board, #menuB, #map, #status, #levels, #pick, #up, #touch button'; // no names on top of these
 const MARK = { side: 68, tall: 42, gap: 6 }; // room a name with a distance takes
 const make = {
   tag: () => el('div', 'tag', el('q'), el('span'), el('u', '', el('i'))),
@@ -73,6 +73,7 @@ export class Signs {
       css(e, 'opacity', clamp((135 - d) / 60, 0.25, 1).toFixed(2));
     }
     if (p === sim.player) this.wayHome(sim, p);
+    this.prizes(sim, p);
     for (const k in this.pool)
       for (let i = this.used[k]; i < this.pool[k].length; i++)
         if (!this.pool[k][i].hidden) this.pool[k][i].hidden = true;
@@ -175,9 +176,17 @@ export class Signs {
     return best;
   }
 
+  /** The Kraken's Pearl, for everyone to see, and the captain who sank you last time. */
+  prizes({ pearl: P, ships }, p) {
+    if (P.state === 'afloat') this.mark(p, P, "Kraken's Pearl", 'mark pearl');
+    else if (P.own && P.own !== p) this.mark(p, P.own, `${P.own.name} has the Pearl`, 'mark pearl');
+    const foe = ships.find(s => s.id === this.app.grudge);
+    if (foe?.alive && !foe.away && foe !== p) this.mark(p, foe, `Revenge: ${foe.name}`, 'mark grudge');
+  }
+
   /** The way to the nearest harbor, only when you have a reason to go. */
   wayHome(sim, p) {
-    if (!p.alive || sim.storm || !(p.relics || p.hp < p.maxHp * 0.45)) return;
+    if (!p.alive || sim.storm || !(p.relics || p.pearl || p.hp < p.maxHp * 0.45)) return;
     const far = q => Math.hypot(q.x - p.x, q.z - p.z),
       mine = sim.ports.filter(q => !q.team || q.team === p.team),
       port = mine.reduce((a, b) => (far(b) < far(a) ? b : a));

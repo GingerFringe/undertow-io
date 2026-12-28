@@ -1,7 +1,21 @@
-// Everything that outlives a match: captains, coins, skins, goals, the top 10, and the list of open seas.
+// Everything that outlives a match: captains, coins, fame, skins, goals, the top 10, and the list of open seas.
 // Data lives in SQLite. The "sql" function is given by the host (see cloudflare.js and node.js).
 import { MODES } from '../shared/modes.js';
-import { MEDALS, TIDE_COINS, coinsFor, dayOf, goalsFor, streakCoins } from '../shared/rewards.js';
+import {
+  LOGBOOK,
+  MEDALS,
+  STAMPS,
+  TIDE_COINS,
+  coinsFor,
+  dayOf,
+  fameFor,
+  goalsFor,
+  logCoins,
+  rankOf,
+  rankPay,
+  streakCoins,
+  weekOf,
+} from '../shared/rewards.js';
 import { SKIN, ownsSkin } from '../shared/skins.js';
 import { cleanName } from './names.js';
 
@@ -9,17 +23,33 @@ const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, so codes never spell anyth
 const STALE = 50e3; // a sea that has not reported for this long is gone
 const TOKEN = /^[0-9A-Z]{20}$/;
 
-const newProfile = () => ({ name: '', coins: 0, best: 0, skin: '', skins: [], stats: {}, goals: null, streak: 0 });
+// stamps: days sailed on the seven-day card, and the last of them. sailed: the logbook.
+const newProfile = () => ({
+  name: '',
+  coins: 0,
+  best: 0,
+  fame: null,
+  skin: '',
+  skins: [],
+  stats: {},
+  goals: null,
+  stamps: { n: 0, day: 0 },
+  sailed: [],
+  streak: 0,
+});
 
 export class Harbor {
   constructor(sql, now = Date.now) {
     this.sql = sql;
     this.now = now;
-    this.top = null;
+    this.top = this.week = null;
     sql(
       'CREATE TABLE IF NOT EXISTS captains (id TEXT PRIMARY KEY, name TEXT, best INTEGER, data TEXT, seen INTEGER) WITHOUT ROWID',
     );
     sql('CREATE INDEX IF NOT EXISTS captains_best ON captains (best DESC)');
+    sql(
+      'CREATE TABLE IF NOT EXISTS weeks (week INTEGER, id TEXT, name TEXT, best INTEGER, PRIMARY KEY (week, id)) WITHOUT ROWID',
+    );
     sql(
       'CREATE TABLE IF NOT EXISTS seas (code TEXT PRIMARY KEY, mode TEXT, secret INTEGER, people INTEGER, open INTEGER, at INTEGER) WITHOUT ROWID',
     );
@@ -39,6 +69,7 @@ export class Harbor {
     const p = row ? { ...newProfile(), ...JSON.parse(row.data) } : newProfile(),
       day = dayOf(this.now());
     if (!p.goals || p.goals.day !== day) p.goals = { day, got: [0, 0, 0] };
+    p.fame ??= Math.round((p.stats.gold || 0) / 50); // captains from before there was fame
     return p;
   }
 
@@ -59,6 +90,16 @@ export class Harbor {
     if (!id) return { error: 'badcode' };
     const [row] = this.sql('SELECT 1 AS yes FROM captains WHERE id = ?', id);
     return { ...this.load(id), known: !!row };
+  }
+
+  /** Delete everything about a captain. */
+  async forget(token) {
+    const id = await this.idFor(token);
+    if (!id) return { error: 'badcode' };
+    this.sql('DELETE FROM captains WHERE id = ?', id);
+    this.sql('DELETE FROM weeks WHERE id = ?', id);
+    this.top = this.week = null;
+    return { gone: true };
   }
 
   async wear(token, skin, buy) {
@@ -85,7 +126,7 @@ export class Harbor {
     return { id, name: cleanName(name), skin: ownsSkin(p, p.skin) ? p.skin : '' };
   }
 
-  /** A voyage ended: pay coins, move goals and medals along, keep the best score. */
+  /** A voyage ended: pay coins, move everything along that takes many voyages, and keep the best score. */
   finish(id, v) {
     const p = this.load(id),
       parts = coinsFor(v, p.best),
@@ -98,10 +139,11 @@ export class Harbor {
         people: v.people,
         arms: v.arms,
         relics: v.relics,
+        pearls: v.pearls,
         breaks: v.breaks,
         minutes: v.seconds / 60,
         voyages: 1,
-        tops: v.level >= 45 ? 1 : 0,
+        tops: v.level >= 60 ? 1 : 0,
         royales: royale ? 1 : 0,
         wins: won ? 1 : 0,
         top5: royale && v.place <= 5 ? 1 : 0,
@@ -109,19 +151,59 @@ export class Harbor {
       };
     p.name = v.name;
     for (const k in add) p.stats[k] = Math.round(((p.stats[k] || 0) + add[k]) * 10) / 10;
+    const stamp = this.stampCard(p, v, parts),
+      ships = this.writeLog(p, v, parts),
+      fame = fameFor(v);
     if (royale) {
       p.streak = won ? p.streak + 1 : 0;
       if (streakCoins(p.streak)) parts.push([`${p.streak} wins in a row`, streakCoins(p.streak)]);
     }
     const record = !royale && v.total > p.best;
     if (record) p.best = v.total;
+    parts.push(...rankPay(p.fame, p.fame + fame));
+    p.fame += fame;
+    p.stats.rank = rankOf(p.fame).n;
     const goals = this.moveGoals(p, { ...add, level: v.level }, parts),
       medals = this.newMedals(before, p.stats, parts),
       coins = parts.reduce((n, q) => n + q[1], 0);
     p.coins += coins;
     this.save(id, p);
     if (record) this.top = null;
-    return { coins, parts, record, goals, medals, me: p };
+    if (!royale) this.keepWeek(id, v);
+    return { coins, parts, record, goals, medals, fame, stamp, ships, me: p };
+  }
+
+  /** The first real voyage of a day puts a stamp on the card. A full card starts over. */
+  stampCard(p, v, parts) {
+    const day = dayOf(this.now());
+    if (p.stamps.day === day || v.seconds < 60) return 0;
+    const n = (p.stamps.n % STAMPS.length) + 1;
+    p.stamps = { n, day };
+    parts.push([n === STAMPS.length ? 'Seven days: full card!' : `Day ${n} of 7`, STAMPS[n - 1]]);
+    return n;
+  }
+
+  /** Kinds of ship that were not in the logbook yet. */
+  writeLog(p, v, parts) {
+    const fresh = LOGBOOK.filter(k => v.sailed?.includes(k) && !p.sailed.includes(k));
+    p.sailed.push(...fresh);
+    p.stats.ships = p.sailed.length;
+    if (fresh.length) parts.push([`${fresh.length} new in your logbook`, fresh.reduce((n, k) => n + logCoins(k), 0)]);
+    return fresh;
+  }
+
+  keepWeek(id, v) {
+    if (v.total <= 0) return;
+    const week = weekOf(this.now());
+    this.sql(
+      'INSERT INTO weeks (week, id, name, best) VALUES (?, ?, ?, ?) ON CONFLICT (week, id) DO UPDATE SET name = excluded.name, best = MAX(best, excluded.best)',
+      week,
+      id,
+      v.name,
+      v.total,
+    );
+    this.sql('DELETE FROM weeks WHERE week < ?', week - 1);
+    this.week = null;
   }
 
   moveGoals(p, add, parts) {
@@ -164,8 +246,14 @@ export class Harbor {
         skin: JSON.parse(r.data).skin,
       }),
     );
+    const now = weekOf(this.now());
+    if (this.week?.now !== now)
+      this.week = {
+        now,
+        list: this.sql('SELECT name, best AS gold FROM weeks WHERE week = ? ORDER BY best DESC LIMIT 10', now),
+      };
     const [n] = this.sql('SELECT SUM(people) AS people FROM seas WHERE at > ?', this.now() - STALE);
-    return { top: this.top, online: n.people || 0 };
+    return { top: this.top, week: this.week.list, online: n.people || 0 };
   }
 
   /* ---------- Seas ---------- */
@@ -216,6 +304,7 @@ export class Harbor {
   async api(path, body) {
     if (path === 'top') return this.best10();
     if (path === 'me') return this.me(body.token);
+    if (path === 'forget') return this.forget(body.token);
     if (path === 'skin') return this.wear(body.token, body.skin, body.buy === true);
     if (path === 'match')
       return body.code ? this.sea(body.code) || { error: 'nosea' } : this.match(body.mode, body.secret === true);

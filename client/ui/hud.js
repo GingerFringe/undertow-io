@@ -1,8 +1,9 @@
 // What you see while sailing, apart from the sea itself.
-import { clamp } from '../../shared/math.js';
-import { MAX_LEVEL, RELICS, STATS, STAT_MAX, TEAMS, need } from '../../shared/rules.js';
-import { SHIPS } from '../../shared/ships.js';
+import { clamp, pick } from '../../shared/math.js';
+import { RELICS, STATS, TEAMS, gives, need, statCap } from '../../shared/rules.js';
+import { SHIPS, TIERS, next } from '../../shared/ships.js';
 import { KRAKEN } from '../../shared/sim/kraken.js';
+import { LIKES } from '../../shared/sim/ships.js';
 import { $, button, clock, cls, css, el, num, show, text } from './dom.js';
 import { SeaMap } from './map.js';
 import { ABILITY } from './ships.js';
@@ -10,7 +11,9 @@ import { Signs } from './signs.js';
 import { Tips } from './tips.js';
 
 const SHORT = { charge: 'Ram', broadside: 'All', smoke: 'Smoke', harpoon: 'Hook' },
-  SLOW = 0.15; // seconds between updates of the parts nobody watches closely
+  SLOW = 0.15, // seconds between updates of the parts nobody watches closely
+  TRAY = 5, // on phones the upgrades fold away this long after the last tap
+  SKY = { rain: 'Rain: faster wind', thunder: 'Thunderstorm', rough: 'Dangerous waters' };
 
 export class Hud {
   constructor(app) {
@@ -22,10 +25,8 @@ export class Hud {
     $('menuB').onclick = () => app.pause();
     $('watchNext').onclick = () => app.sea.watchNext();
     $('watchOut').onclick = () => app.quit();
-    $('upHead').onclick = () => {
-      const h = $('upHead');
-      h.ariaExpanded = h.ariaExpanded !== 'true';
-    };
+    $('upHead').onclick = () => this.tray($('upHead').ariaExpanded !== 'true');
+    $('map').onclick = () => $('map').classList.toggle('big'); // only fingers can reach it
     this.reset();
   }
 
@@ -34,6 +35,8 @@ export class Hud {
     this.newsLeft = this.wait = this.hurt = this.ink = 0;
     this.keys = {}; // what is on the page now, so it is only rebuilt when it changes
     this.rank = 0;
+    this.tray(!this.app.input.touch);
+    $('map').classList.remove('big');
     this.signs.clear();
     for (const l of this.lines) l.e.remove();
     this.lines = [];
@@ -54,6 +57,13 @@ export class Hud {
       text($('tAbility').firstChild, SHORT[S.ability]);
     }
     app.input.buttons(own, own && S.ability, !!S?.guns.some(g => g.kind !== 'skiff'));
+  }
+
+  /** Unfold the upgrades. With a mouse they stay as you leave them; on a phone they get out of the way again. */
+  tray(open) {
+    $('upHead').ariaExpanded = open;
+    this.trayLeft = TRAY;
+    this.keys.up = null;
   }
 
   /* ---------- Words ---------- */
@@ -86,9 +96,17 @@ export class Hud {
     this.fade(sec);
     this.signs.frame(sim, p, sec);
     if (own) {
+      if (this.app.input.touch && (this.trayLeft -= sec) <= 0 && $('upHead').ariaExpanded === 'true') this.tray(false);
       this.gauges(p);
       const alarm = this.alarm(sim, p);
-      this.tips.frame(p, sec, this.newsLeft > 0 || alarm || this.app.choose.isOpen);
+      this.tips.frame(
+        p,
+        sec,
+        this.newsLeft > 0 ||
+          alarm ||
+          this.app.choose.isOpen ||
+          (this.app.input.touch && $('upHead').ariaExpanded === 'true' && p.points > 0),
+      );
     } else {
       show('alarm', false);
       show('tip', false);
@@ -124,7 +142,7 @@ export class Hud {
     bar('hp', p.hp / p.maxHp);
     cls($('hp'), p.hp < p.maxHp * 0.35 ? 'bar low' : 'bar');
     bar('wind', p.wind / 100);
-    bar('level', p.level >= MAX_LEVEL ? 1 : (p.xp - from) / (need(p.level + 1) - from));
+    bar('level', (p.xp - from) / (need(p.level + 1) - from));
     if (!S.ability) return;
     const wait = clamp(p.cd / S.cd, 0, 1).toFixed(3);
     css($('ability').lastChild, 'transform', `scaleX(${wait})`);
@@ -166,29 +184,60 @@ export class Hud {
     text($('gold'), num(p.xp));
     text($('hpText'), `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`);
     text($('levelText'), `Level ${p.level} ${SHIPS[p.kind].name}`);
+    text($('ahead'), this.ahead(p));
     show('relics', p.relics > 0);
     for (let i = 0; i < RELICS; i++) cls($('relics').children[i], i < p.relics ? 'on' : '');
     if (this.changed('kind', p.kind + this.app.input.touch)) this.controls();
     this.app.choose.offer(p);
+    if (this.app.options.spend) this.spend(p);
     this.upgrades(p);
   }
 
+  /** What the next levels bring: a new ship, or a point. */
+  ahead(p) {
+    const tier = SHIPS[p.kind].tier + 1;
+    if (p.choose) return 'A new ship is ready';
+    if (tier < TIERS.length && next(p.kind).length) return `New ship at level ${TIERS[tier]}`;
+    let n = p.level + 1;
+    while (!gives(n)) n++;
+    return n > p.level + 1 ? `Next point at level ${n}` : '';
+  }
+
+  /** Points that spend themselves, the way a sensible captain of this ship would. */
+  spend(p) {
+    const now = performance.now(),
+      free = LIKES[SHIPS[p.kind].role].filter(id => p.stats[id] < statCap(p.level));
+    if (!p.points || !free.length || now - (this.spentAt || 0) < 700) return; // the server needs a moment to answer
+    this.spentAt = now;
+    const id = pick(free);
+    this.app.upgrade(STATS.findIndex(s => s.id === id));
+  }
+
   upgrades(p) {
-    if (!this.changed('up', [p.points, this.app.input.touch, ...STATS.map(s => p.stats[s.id])].join())) return;
-    show('up', p.points > 0);
-    if (!p.points) return;
-    text($('upHead'), p.points > 1 ? `${p.points} points to spend` : '1 point to spend');
+    const { touch } = this.app.input,
+      most = statCap(p.level),
+      on = p.points > 0 && !this.app.options.spend;
+    if (!this.changed('up', [on && p.points, touch, most, ...STATS.map(s => p.stats[s.id])].join())) return;
+    show('up', on);
+    if (!on) return;
+    text(
+      $('upHead'),
+      touch ? `Upgrade ${p.points}` : p.points > 1 ? `${p.points} points to spend` : '1 point to spend',
+    );
     $('upList').replaceChildren(
       ...STATS.map((s, i) => {
         const has = p.stats[s.id],
-          b = button('', el('kbd', '', i + 1), () => this.app.upgrade(i));
+          b = button('', el('kbd', '', i + 1), () => {
+            this.trayLeft = TRAY;
+            this.app.upgrade(i);
+          });
         b.append(
           el('span', '', s.name),
-          el('em', '', ...Array.from({ length: STAT_MAX }, (_, j) => el('i', j < has ? 'on' : ''))),
+          el('em', '', ...Array.from({ length: most }, (_, j) => el('i', j < has ? 'on' : ''))),
         );
         b.title = s.tip;
-        b.disabled = has >= STAT_MAX;
-        b.ariaLabel = `${s.name}, ${has} of ${STAT_MAX}. ${s.tip}`;
+        b.disabled = has >= most;
+        b.ariaLabel = `${s.name}, ${has} of ${most}. ${s.tip}`;
         return b;
       }),
     );
@@ -266,16 +315,18 @@ export class Hud {
     }
   }
 
-  mood({ kraken: K, storm }) {
+  /** One small sign: the kraken, else the weather. */
+  mood({ kraken: K, storm, sky }) {
     const words =
       K.state === 'awake'
-        ? `Kraken hunting. Arms cut: ${K.cut} of ${KRAKEN.arms}`
+        ? `Kraken! Arms cut: ${K.cut} of ${KRAKEN.arms}`
         : K.state === 'stir'
           ? 'The kraken is waking!'
           : K.greed > 0.75 && !storm
             ? 'Something stirs below'
-            : '';
+            : SKY[sky.kind] || '';
     show('mood', !!words);
     text($('mood'), words);
+    cls($('mood'), K.state === 'sleep' && SKY[sky.kind] === words ? 'sky' : '');
   }
 }

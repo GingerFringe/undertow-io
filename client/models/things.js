@@ -97,8 +97,21 @@ const relic = () =>
     .cyl(1.3, 1.7, 0.7, 20, STEEL, { at: [0, 0.2, 0] })
     .done();
 
+/** The Kraken's Pearl in its open shell. */
+function pearl() {
+  const b = new Build(),
+    SHELL = C('#b5678f'),
+    INSIDE = C('#f3c4da');
+  b.ball(2.9, SHELL, { at: [0, 0.7, 0.2], scale: [1.1, 0.42, 1] })
+    .ball(2.6, INSIDE, { at: [0, 1.15, 0.2], scale: [1.05, 0.3, 0.95] })
+    .ball(2.9, SHELL, { at: [0, 3, -2.5], rot: [-1.15, 0, 0], scale: [1.1, 0.36, 1] })
+    .ball(2.55, INSIDE, { at: [0, 3, -2.1], rot: [-1.15, 0, 0], scale: [1.05, 0.28, 0.95] });
+  for (let i = -2; i <= 2; i++) b.rod([i * 0.45, 1.4, -2.7], [i * 1.25, 5.3, -3.7], 0.17, SHELL, 0.1);
+  return b.ball(1.65, lit(C('#ffd3f4')), { at: [0, 2.6, 0.3] }).done();
+}
+
 /** One model per kind of cargo, in the order of LOOT in shared/rules.js. */
-export const cargoModels = () => [barrelCargo(), raftOfCrates(), brokenBoat(), treasureHulk(), relic()];
+export const cargoModels = () => [barrelCargo(), raftOfCrates(), brokenBoat(), treasureHulk(), relic(), pearl()];
 
 /** An attack boat, or a ghost boat. Its sail takes its owner's color. */
 export function skiffModel() {

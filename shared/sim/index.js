@@ -12,12 +12,14 @@ import { gadgets } from './gadgets.js';
 import { guns } from './guns.js';
 import { kraken } from './kraken.js';
 import { loot } from './loot.js';
+import { pearl } from './pearl.js';
 import { royale } from './royale.js';
 import { sailing } from './sailing.js';
 import { ships } from './ships.js';
 import { teams } from './teams.js';
+import { weather } from './weather.js';
 
-const VITAL = new Set(['sink', 'win', 'tide']); // these decide who gets paid
+const VITAL = new Set(['sink', 'win', 'tide', 'raise']); // these decide who gets paid
 const START_LEVELS = [38, 34, 31, 30, 27, 24, 21, 19, 18, 15, 13, 11, 9, 8, 6, 5, 3, 2, 1];
 
 export class Sim {
@@ -45,6 +47,8 @@ export class Sim {
     this.events = []; // what happened this step, for sounds, effects and the network
     this.buildLand();
     this.setupKraken();
+    this.setupPearl();
+    this.setupSky();
     if (this.rules.teams) this.setupTeams();
     if (this.rules.oneLife) this.setupRoyale();
     if (this.replica) return;
@@ -88,7 +92,9 @@ export class Sim {
   }
 
   current(x, z, out) {
-    return current(x, z, this.surge, out);
+    current(x, z, this.surge, out);
+    if (this.eddies.length) this.stirCurrent(x, z, out);
+    return out;
   }
 
   /** The hole in the middle. */
@@ -102,6 +108,10 @@ export class Sim {
     this.tides(dt);
     if (this.team) this.stepTeams(dt);
     if (this.storm) this.stepRoyale(dt);
+    else {
+      this.stepSky(dt);
+      this.stepPearl(dt);
+    }
     this.findLeader();
     for (const s of this.ships) {
       if (s.alive) this.move(s, dt);
@@ -115,6 +125,8 @@ export class Sim {
     this.moveMines(dt);
     this.moveSkiffs(dt);
     this.stepKraken(dt);
+    this.stepBolts(dt);
+    this.stepEddies(dt);
     this.fade(dt);
   }
 
@@ -159,4 +171,19 @@ export class Sim {
     return this.ships.filter(s => !s.npc && s.alive).sort((a, b) => b.xp - a.xp);
   }
 }
-Object.assign(Sim.prototype, ships, sailing, guns, combat, bots, loot, gadgets, kraken, teams, royale, follow);
+Object.assign(
+  Sim.prototype,
+  ships,
+  sailing,
+  guns,
+  combat,
+  bots,
+  loot,
+  pearl,
+  gadgets,
+  kraken,
+  weather,
+  teams,
+  royale,
+  follow,
+);

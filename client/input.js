@@ -1,8 +1,10 @@
 // Mouse, keyboard and touch, turned into what the captain wants.
-import { clamp } from '../shared/math.js';
-import { $, css, show } from './ui/dom.js';
+import { clamp, lerp } from '../shared/math.js';
+import { $, show } from './ui/dom.js';
 
-const STICK = 52, // how far the thumb stick moves, in pixels
+const RING = 46, // how far the knob is drawn from the middle, in pixels
+  SLACK = 9, // the thumb may rest this far off without steering
+  RUDDER = 7, // how fast the ship answers the thumb. Higher is snappier
   STEER_KEYS = ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'],
   GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'];
 
@@ -17,7 +19,8 @@ export class Input {
     this.fire = this.boost = false; // held buttons
     this.look = null; // the finger or button that is looking around
     this.stick = null; // { id, x, y } of the thumb that steers
-    this.steer = 0;
+    this.push = 0; // where the thumb is, -1 to 1
+    this.steer = 0; // where the rudder is: it follows the thumb
     this.brake = false;
     document.body.classList.toggle('touch', this.touch);
     this.listenKeys();
@@ -30,7 +33,8 @@ export class Input {
     const k = (...codes) => codes.some(c => this.held.has(c)),
       m = this.mouse,
       still = 0.05, // a small dead spot in the middle of the screen
-      byMouse = Math.abs(m) < still ? 0 : (m - Math.sign(m) * still) * 1.9,
+      gain = lerp(0.7, 3.1, this.app.options.steering / 100),
+      byMouse = Math.abs(m) < still ? 0 : (m - Math.sign(m) * still) * gain,
       byKeys = +k('KeyD', 'ArrowRight') - +k('KeyA', 'ArrowLeft');
     return {
       steer: clamp(this.touch ? this.steer : this.byKeys ? byKeys : byMouse, -1, 1),
@@ -50,14 +54,16 @@ export class Input {
 
   reset() {
     this.release();
+    this.steer = 0;
     this.mouse = 0;
     this.byKeys = false;
-    this.setAuto(this.app.options.auto);
+    this.setAuto(this.app.options.autofire);
   }
 
   setAuto(on) {
     this.auto = on;
     $('tAuto').ariaPressed = on;
+    $('touch').classList.toggle('auto', on); // no need for a fire button then
   }
 
   setTouch(on) {
@@ -123,8 +129,14 @@ export class Input {
     $('sea').setPointerCapture(e.pointerId);
     if (e.pointerType === 'touch') {
       this.setTouch(true);
-      if (!this.stick && this.app.steering && e.clientX < innerWidth * 0.55) {
-        this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      const { left, stick } = this.app.options,
+        half = left ? e.clientX > innerWidth * 0.45 : e.clientX < innerWidth * 0.55;
+      if (!this.stick && this.app.steering && half) {
+        const b = $('stick').getBoundingClientRect();
+        this.stick =
+          stick === 'fixed'
+            ? { id: e.pointerId, x: b.x + b.width / 2, y: b.y + b.height / 2 }
+            : { id: e.pointerId, x: e.clientX, y: e.clientY };
         this.moveStick(e);
       } else this.look = { id: e.pointerId, x: e.clientX, y: e.clientY };
       return;
@@ -137,9 +149,10 @@ export class Input {
   move(e) {
     if (this.stick?.id === e.pointerId) return this.moveStick(e);
     if (this.look?.id !== e.pointerId) return;
-    const { rig } = this.app.view;
-    rig.lookX = clamp(rig.lookX - (e.clientX - this.look.x) * 0.006, -2.9, 2.9);
-    rig.lookY = clamp(rig.lookY + (e.clientY - this.look.y) * 0.005, -0.4, 1.8);
+    const { rig } = this.app.view,
+      k = lerp(0.001, 0.009, this.app.options.looking / 100);
+    rig.lookX = clamp(rig.lookX - (e.clientX - this.look.x) * k, -2.9, 2.9);
+    rig.lookY = clamp(rig.lookY + (e.clientY - this.look.y) * k * 0.8, -0.4, 1.8);
     this.look.x = e.clientX;
     this.look.y = e.clientY;
   }
@@ -150,19 +163,25 @@ export class Input {
     if (e.pointerType !== 'touch' && e.button === 0) this.fire = false;
   }
 
+  /** Small pushes turn gently, and full rudder takes a long push: the setting says how long. */
   moveStick(e) {
     const s = $('stick'),
-      dx = clamp(e.clientX - this.stick.x, -STICK, STICK),
-      dy = clamp(e.clientY - this.stick.y, -STICK, STICK);
-    s.style.cssText = `left:${this.stick.x}px;top:${this.stick.y}px;bottom:auto`;
-    s.firstChild.style.transform = `translate(${dx}px,${dy}px)`;
-    this.steer = Math.abs(dx) < 5 ? 0 : dx / 46;
-    this.brake = dy > 40 && Math.abs(dx) < 28;
+      { steering, stick } = this.app.options,
+      far = lerp(150, 45, steering / 100),
+      dx = e.clientX - this.stick.x,
+      dy = e.clientY - this.stick.y,
+      d = Math.hypot(dx, dy),
+      shown = Math.min(1, d / far) * RING * (d ? 1 / d : 0),
+      push = clamp((Math.abs(dx) - SLACK) / (far - SLACK), 0, 1);
+    if (stick === 'follow') s.style.cssText = `left:${this.stick.x}px;top:${this.stick.y}px;right:auto;bottom:auto`;
+    s.firstChild.style.transform = `translate(${dx * shown}px,${dy * shown}px)`;
+    this.push = Math.sign(dx) * push ** 1.5;
+    this.brake = dy > far * 0.6 && dy > Math.abs(dx) * 1.7;
   }
 
   dropStick() {
     this.stick = null;
-    this.steer = 0;
+    this.push = 0;
     this.brake = false;
     $('stick').style.cssText = $('stick').firstChild.style.transform = '';
   }
@@ -187,11 +206,12 @@ export class Input {
     hold('tBoost', ...flag('boost'));
     hold('tAbility', () => this.app.ability());
     hold('tAuto', () => this.setAuto(!this.auto));
-    hold('tSpeak', () => this.app.speech.toggle());
   }
 
-  /** The view swings back once you let go. */
+  /** The rudder follows the thumb, and the view swings back once you let go. */
   frame(dt) {
+    this.steer += (this.push - this.steer) * Math.min(1, dt * RUDDER);
+    if (Math.abs(this.steer) < 0.004) this.steer = 0;
     if (this.look) return;
     const { rig } = this.app.view,
       k = Math.exp(-dt * 2.6);
@@ -201,10 +221,10 @@ export class Input {
 
   /** Show the buttons this ship can use. */
   buttons(on, ability, guns) {
+    $('touch').classList.toggle('unarmed', !guns);
     show('touch', on && this.touch);
     show('tAbility', !!ability);
     show('tFire', guns);
     show('tAuto', guns);
-    css($('tBoost'), 'right', guns ? '' : '24px');
   }
 }
