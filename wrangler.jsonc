@@ -1,7 +1,7 @@
 // How Cloudflare runs the game. "npx wrangler deploy" reads this, builds the page and puts everything online.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "undertow-kraken",
+  "name": "undertow-io",
   "main": "server/cloudflare.js",
   "compatibility_date": "2026-09-01",
   "build": { "command": "npm run build", "watch_dir": "client" },
