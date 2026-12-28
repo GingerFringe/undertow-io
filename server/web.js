@@ -1,0 +1,121 @@
+// Pieces both hosts share: talking to a browser over a WebSocket, answering requests, and saying no to floods.
+
+/** Connect one WebSocket to a room. "room" is a function, because the room may still be opening. */
+export function connect(ws, room) {
+  ws.binaryType = 'arraybuffer';
+  const socket = {
+    send(data) {
+      // Someone on a very slow line skips movement messages instead of falling further and further behind.
+      if (ws.readyState !== 1 || (typeof data !== 'string' && ws.bufferedAmount > 60e3)) return;
+      try {
+        ws.send(data);
+      } catch {
+        /* it closed a moment ago; the close event follows */
+      }
+    },
+    close() {
+      try {
+        ws.close(1000);
+      } catch {
+        /* already closed */
+      }
+    },
+  };
+  let seat = null,
+    asked = false,
+    gone = false;
+  const late = setTimeout(() => !asked && socket.close(), 10e3);
+  ws.addEventListener('message', async e => {
+    if (seat)
+      try {
+        return room().receive(seat, e.data);
+      } catch (err) {
+        return console.error('receive', err);
+      }
+    if (asked) return;
+    asked = true;
+    clearTimeout(late);
+    let hello = null;
+    try {
+      hello = typeof e.data === 'string' && e.data.length < 1000 ? JSON.parse(e.data) : null;
+    } catch {
+      /* handled below */
+    }
+    if (hello?.t !== 'join') return socket.close();
+    try {
+      const got = await room().join(socket, hello);
+      if (gone && got) room().lose(got);
+      else seat = got;
+    } catch (err) {
+      console.error('join', err);
+      socket.send('{"t":"no","why":"error"}');
+      socket.close();
+    }
+  });
+  const leave = () => {
+    if (gone) return;
+    gone = true;
+    clearTimeout(late);
+    if (seat && seat.socket === socket) room().lose(seat);
+  };
+  ws.addEventListener('close', leave);
+  ws.addEventListener('error', leave);
+}
+
+/** Answer /api/... requests. harbor.api returns null for anything it does not know. */
+export async function answer(request, harbor, ip) {
+  const json = (data, status = 200) =>
+      new Response(JSON.stringify(data), {
+        status,
+        headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+      }),
+    path = new URL(request.url).pathname.slice(5);
+  if (!allow(ip, 60, 60)) return json({ error: 'slow' }, 429);
+  let body = {};
+  if (request.method === 'POST') {
+    const text = await request.text();
+    try {
+      body = text.length < 2000 ? JSON.parse(text) : null;
+    } catch {
+      body = null;
+    }
+    if (!body || typeof body !== 'object') return json({ error: 'bad' }, 400);
+  } else if (path !== 'top') return json({ error: 'bad' }, 405);
+  try {
+    const data = await harbor.api(path, body);
+    return data ? json(data) : json({ error: 'bad' }, 404);
+  } catch (err) {
+    console.error('api', path, err);
+    return json({ error: 'busy' }, 503);
+  }
+}
+
+const seen = new Map();
+/** True until this address has asked more than "max" times in "seconds". */
+export function allow(ip, max, seconds) {
+  const now = Date.now();
+  if (seen.size > 5000) seen.clear();
+  let q = seen.get(ip);
+  if (!q || now > q.until) seen.set(ip, (q = { n: 0, until: now + seconds * 1000 }));
+  return ++q.n <= max;
+}
+
+/** Only pages from this very site may open a game connection. */
+export function sameSite(origin, host) {
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+export const roomCode = path => /^\/play\/([A-Z]{5})$/.exec(path)?.[1];
+
+/** Sent with every page. The game needs nothing from other sites, so nothing else is allowed. */
+export const HEADERS = {
+  'content-security-policy':
+    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; frame-ancestors 'self' https://*.itch.io https://*.itch.zone",
+  'referrer-policy': 'no-referrer',
+  'x-content-type-options': 'nosniff',
+};

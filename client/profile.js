@@ -1,0 +1,96 @@
+// Who you are. There is no sign-up: this device makes up a private code once, and the server keeps your coins
+// under a fingerprint of it. Typing the same code on another device brings everything along.
+import { pick } from '../shared/math.js';
+import { goalsFor } from '../shared/rewards.js';
+import { COLORS } from '../shared/rules.js';
+import { load, save } from './store.js';
+
+const LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', // no I, L, O or U: too easy to misread
+  LENGTH = 20;
+const blank = { coins: 0, best: 0, skin: '', skins: [], stats: {}, goals: null, streak: 0 };
+
+const newToken = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(LENGTH)), b => LETTERS[b % LETTERS.length]).join('');
+/** What someone typed, made into a code. Null when it cannot be one. */
+function readToken(raw) {
+  const t = raw
+    .toUpperCase()
+    .replace(/[^0-9A-Z]/g, '')
+    .replace(/O/g, '0')
+    .replace(/[IL]/g, '1');
+  return t.length === LENGTH ? t : null;
+}
+
+export class Profile {
+  constructor() {
+    this.token = load('token', '') || newToken();
+    save('token', this.token);
+    this.name = load('name', '');
+    this.color = load('color', '') || pick(COLORS.slice(0, 6));
+    if (!COLORS.includes(this.color)) this.color = COLORS[0];
+    this.me = { ...blank };
+    this.top = null; // { top, online } once the server answered
+    this.reachable = null; // null until we know
+  }
+
+  setName(name) {
+    save('name', (this.name = name.trim()));
+  }
+  setColor(color) {
+    save('color', (this.color = color));
+  }
+  get captain() {
+    return this.name || 'Captain';
+  }
+  /** The private code in readable groups. */
+  get code() {
+    return this.token.match(/.{5}/g).join('-');
+  }
+  get goals() {
+    return this.me.goals ? goalsFor(this.me.goals.day).map((g, i) => ({ ...g, got: this.me.goals.got[i] })) : [];
+  }
+
+  /** Ask the server. Throws when it cannot be reached. */
+  async ask(path, body) {
+    const res = await fetch('api/' + path, {
+      method: body ? 'POST' : 'GET',
+      body: body && JSON.stringify(body),
+      headers: body && { 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(9000),
+    });
+    if (!res.headers.get('content-type')?.includes('json')) throw new Error('No game server here');
+    return res.json();
+  }
+
+  async refresh() {
+    try {
+      const [me, top] = await Promise.all([this.ask('me', { token: this.token }), this.ask('top')]);
+      if (me.error || top.error) throw new Error(me.error || top.error);
+      this.me = me;
+      this.top = top;
+      this.reachable = true;
+    } catch {
+      this.reachable = false;
+    }
+  }
+
+  /** Wear a skin, buying it first if need be. Returns why not, or nothing. */
+  async wear(skin, buy) {
+    const me = await this.ask('skin', { token: this.token, skin, buy });
+    if (me.error) return me.error;
+    this.me = me;
+  }
+
+  /** Become the captain another device's code belongs to. Returns whether there is one. */
+  async become(raw) {
+    const token = readToken(raw);
+    if (!token) return false;
+    const me = await this.ask('me', { token });
+    if (me.error || !me.known) return false;
+    this.token = token;
+    save('token', token);
+    this.me = me;
+    if (me.name && me.name !== 'Captain') this.setName(me.name);
+    return true;
+  }
+}

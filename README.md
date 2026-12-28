@@ -1,1 +1,82 @@
-# undertow-io
+# Undertow.io
+
+A pirate ship .io game. Everyone sails one round sea that is really a giant whirlpool, with a kraken at the bottom of it.
+
+- **Free for all**: earn gold, level up to 45, choose from 43 ships.
+- **Teams**: red against blue, all day long. Every 10 minutes the tide turns and the richer team gets paid.
+- **Battle royale**: one life, a closing storm, last ship floating wins.
+- **Practice**: any mode against bots, without the internet.
+
+People play together on public seas, or on a private one with a 5-letter code. Bots fill the empty places.
+
+## Put it online
+
+The game is made for [Cloudflare](https://www.cloudflare.com)'s free plan.
+
+1. Put this folder in a GitHub repository. It can be private.
+2. Make a free Cloudflare account and open **Workers & Pages** in its dashboard.
+3. Choose **Create application**, then **GitHub**, and pick the repository.
+4. Leave the settings alone. The name has to stay `undertow-io`, the same as in `wrangler.jsonc`.
+5. Choose **Save and Deploy**.
+
+After a minute or two the game is at `https://undertow-io.<your name>.workers.dev`. From then on, every change pushed to
+the repository goes online by itself.
+
+To show the cover picture when someone shares the link, add the address to `package.json`, like
+`"homepage": "https://undertow-io.<your name>.workers.dev",`.
+
+**What the free plan holds, each day:** about 28 hours of running matches, added up over all seas, and about 90 hours of
+play, added up over all players. That is 20 people playing for four and a half hours, for example. A sea with nobody in
+it costs nothing. When the day's share is used up, online play stops until midnight UTC, and practice keeps working.
+
+**If the game outgrows that:** the paid plan ($5 a month when this was written) has no daily stop. It includes about 870
+match hours a month, and every match hour after that costs less than one cent. Cloudflare lets you set a
+[spending limit](https://developers.cloudflare.com/durable-objects/platform/spend-management/). See its
+[current prices](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+
+**Somewhere else:** any computer with Node.js 22.13 or newer can run it too, with `npm install`, `npm run build` and
+`npm start`. It listens on `PORT` (8080 if not set) and keeps its records in the `data` folder.
+
+## Work on it
+
+| Command                        | What it does                                                             |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| `npm install`                  | Gets the tools. Once is enough.                                          |
+| `npm run dev`                  | Runs the game on http://localhost:8080 and restarts it when files change |
+| `npm test`                     | Checks the rules and the server                                          |
+| `npm run lint`                 | Looks for mistakes                                                       |
+| `npm run format`               | Tidies the code                                                          |
+| `node tools/balance.js ffa 40` | Plays 40 matches with bots and reports which ships do well               |
+
+## Where things are
+
+| Folder    | What is in it                                                                                   |
+| --------- | ----------------------------------------------------------------------------------------------- |
+| `shared/` | The rules. The server and the browser both run this same code. No graphics, no network.         |
+| `server/` | Matches, saved captains, coins and the top 10. `cloudflare.js` and `node.js` are the two hosts. |
+| `client/` | What you see and hear: `view/` draws, `models/` builds the ships, `ui/` has the menus.          |
+| `tools/`  | Building, developing and balancing.                                                             |
+| `test/`   | Automatic checks.                                                                               |
+
+## Change it
+
+| To change                    | Look in                |
+| ---------------------------- | ---------------------- |
+| A ship, or add one           | `shared/ships.js`      |
+| A skin, or add one           | `shared/skins.js`      |
+| Coins, daily goals, medals   | `shared/rewards.js`    |
+| Match length, people per sea | `shared/modes.js`      |
+| The kraken                   | `shared/sim/kraken.js` |
+| Levels and upgrades          | `shared/rules.js`      |
+
+When a change alters what the browser and the server say to each other, raise `VERSION` in `shared/protocol.js`. Open
+pages then ask people to reload.
+
+## How online play works
+
+The server runs every match for real, 20 steps a second, and tells each browser what is near its ship 10 times a second.
+Browsers only send what the captain wants to do, so changing the page cannot give anyone gold, speed or coins. Each
+browser runs the same rules ahead of the server to make steering feel instant.
+
+There is no sign-up. A browser makes up a private code, and the server stores a captain's coins under a fingerprint of
+that code. Showing the code on another device (Settings) moves the captain there.

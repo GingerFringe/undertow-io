@@ -1,0 +1,242 @@
+/* Colors, lettering, buttons, and the loading screen. */
+@font-face {
+  font-family: 'Lilita One';
+  src: url('../fonts/lilita-one-latin-400-normal.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Rubik;
+  font-weight: 400;
+  src: url('../fonts/rubik-latin-400-normal.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Rubik;
+  font-weight: 500;
+  src: url('../fonts/rubik-latin-500-normal.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Rubik;
+  font-weight: 700;
+  src: url('../fonts/rubik-latin-700-normal.woff2') format('woff2');
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --deep: #06262d;
+  --ink: #0b3a44; /* text on light panels */
+  --panel: #07303acc;
+  --slate: #0b4450; /* solid panels */
+  --slate-up: #0f5665; /* the same, under the pointer */
+  --foam: #f3faf5;
+  --dim: #b5d0cd;
+  --coral: #ff5a3c;
+  --gold: #ffc94d;
+  --sea: #3fd9b0;
+  --display: 'Lilita One', 'Arial Rounded MT Bold', sans-serif;
+  --edge-l: max(12px, env(safe-area-inset-left));
+  --edge-r: max(12px, env(safe-area-inset-right));
+  --edge-t: max(12px, env(safe-area-inset-top));
+  --edge-b: max(12px, env(safe-area-inset-bottom));
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--deep);
+  color: var(--foam);
+  font:
+    500 16px/1.4 Rubik,
+    system-ui,
+    sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+#sea {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+[hidden] {
+  display: none !important;
+}
+
+b,
+h1,
+h2,
+h3,
+.num {
+  font-family: var(--display);
+  font-weight: 400;
+}
+h2,
+h3,
+p,
+ol,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+ol,
+ul {
+  list-style: none;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.dim {
+  color: var(--dim);
+  font-size: 15px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border: 0;
+  touch-action: manipulation;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+a {
+  color: var(--gold);
+}
+kbd {
+  font: 400 1em var(--display);
+  color: var(--gold);
+}
+
+.main {
+  --drop: #a52d17;
+  min-height: 56px;
+  padding: 0 28px;
+  border-radius: 16px;
+  background: var(--coral);
+  color: #fff;
+  font: 400 25px var(--display);
+  box-shadow: 0 6px 0 var(--drop);
+}
+.main:hover {
+  background: #ff6f53;
+}
+.main:active {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--drop);
+}
+.main.sea {
+  --drop: #0a5868;
+  background: #0f8b98;
+}
+.main.sea:hover {
+  background: #0c7682;
+}
+.main:disabled {
+  --drop: #2b4b52;
+  background: #4c6b71;
+  color: #d3e2e0;
+}
+.alt {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--slate-up);
+  font-weight: 700;
+}
+.alt:hover {
+  background: #177084;
+}
+
+/* Scrolling panels over the sea. Without this, Chrome on phones leaves part of the sea blank. */
+#yard,
+#boards,
+#choose,
+dialog {
+  contain: paint;
+}
+
+/* A gold coin with a raised rim. */
+.coin {
+  display: inline-block;
+  flex: none;
+  width: 1.05em;
+  height: 1.05em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #ffdc7d 0 38%, #b97a12 40% 46%, #ffc94d 48% 100%);
+  box-shadow: inset 0 -0.08em 0 #b97a12;
+  vertical-align: -0.14em;
+}
+
+#load {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 20px;
+  text-align: center;
+  background: var(--deep);
+  transition: opacity 0.6s;
+}
+#load.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+#load svg {
+  width: 110px;
+  height: 110px;
+  margin-bottom: 14px;
+  animation: whirl 3s linear infinite;
+}
+#load b {
+  font-size: 34px;
+}
+#load span {
+  max-width: 44ch;
+  color: var(--dim);
+}
+@keyframes whirl {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,88 @@
+// Runs the game on Cloudflare. One "harbor" object keeps profiles and scores; every sea is an object of its own.
+import { DurableObject } from 'cloudflare:workers';
+import { TICK } from '../shared/protocol.js';
+import { Harbor } from './harbor.js';
+import { Room } from './room.js';
+import { answer, connect, roomCode, sameSite } from './web.js';
+
+export class HarborObject extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.harbor = new Harbor((q, ...a) => ctx.storage.sql.exec(q, ...a).toArray());
+  }
+  api(path, body) {
+    return this.harbor.api(path, body);
+  }
+  sea(code) {
+    return this.harbor.sea(code);
+  }
+  enter(token, name) {
+    return this.harbor.enter(token, name);
+  }
+  finish(id, voyage) {
+    return this.harbor.finish(id, voyage);
+  }
+  tide(ids, won) {
+    return this.harbor.tide(ids, won);
+  }
+  report(code, people, open) {
+    this.harbor.report(code, people, open);
+  }
+}
+
+const harborOf = env => env.HARBOR.get(env.HARBOR.idFromName('main'));
+
+export class SeaObject extends DurableObject {
+  async fetch(request) {
+    const code = roomCode(new URL(request.url).pathname);
+    if (!this.room) {
+      const harbor = harborOf(this.env),
+        sea = await harbor.sea(code);
+      if (!sea) return new Response('No such sea', { status: 404 });
+      this.room ??= new Room({
+        ...sea,
+        harbor: {
+          enter: (...a) => harborOf(this.env).enter(...a),
+          finish: (...a) => harborOf(this.env).finish(...a),
+          tide: (...a) => harborOf(this.env).tide(...a),
+          report: (...a) =>
+            harborOf(this.env)
+              .report(...a)
+              .catch(e => console.error('report', e)),
+        },
+      });
+    }
+    const [mine, theirs] = Object.values(new WebSocketPair());
+    mine.accept();
+    connect(mine, () => this.room);
+    this.sail();
+    return new Response(null, { status: 101, webSocket: theirs });
+  }
+
+  /** Keep the sea moving while anyone is there. Without people it costs nothing. */
+  sail() {
+    if (this.timer) return;
+    let empty = 0;
+    this.timer = setInterval(() => {
+      empty = this.room.tick() ? 0 : empty + 1;
+      if (empty < 15 / TICK) return;
+      clearInterval(this.timer);
+      this.timer = null;
+      this.room = null;
+    }, TICK * 1000);
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url),
+      ip = request.headers.get('cf-connecting-ip') || '',
+      code = roomCode(url.pathname);
+    if (url.pathname.startsWith('/api/')) return answer(request, harborOf(env), ip);
+    if (code && request.headers.get('upgrade') === 'websocket') {
+      if (!sameSite(request.headers.get('origin'), url.host)) return new Response('Not from here', { status: 403 });
+      return env.SEA.get(env.SEA.idFromName(code)).fetch(request);
+    }
+    return env.ASSETS.fetch(request);
+  },
+};

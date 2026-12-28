@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Undertow.io</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta
+      name="description"
+      content="A free pirate ship battle inside one giant whirlpool. Grab gold, grow your ship, mind the kraken. Play right in your browser."
+    />
+    <meta name="theme-color" content="#06262d" />
+    <meta property="og:title" content="Undertow.io" />
+    <meta
+      property="og:description"
+      content="Pirate ships, one giant whirlpool, and a hungry kraken. Play free in your browser."
+    />
+    <meta property="og:image" content="cover.jpg" />
+    <link rel="icon" href="whirl.svg" type="image/svg+xml" />
+    <link rel="manifest" href="app.webmanifest" />
+    <link rel="stylesheet" href="styles/main.css" />
+  </head>
+  <body>
+    <canvas id="sea" tabindex="-1" aria-label="The sea"></canvas>
+
+    <div id="load" role="status">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="49" fill="#0f8b98" />
+        <circle cx="50" cy="50" r="24" fill="#0a5868" />
+        <path
+          d="M96.0 50.0L94.0 56.6L91.1 62.7L87.4 68.1L83.0 72.6L78.2 76.2L73.0 79.0L67.7 80.8L62.3 81.7L57.1 81.7L52.2 80.9L47.7 79.4L43.6 77.3L40.2 74.6L37.4 71.6L35.2 68.3L33.8 64.9L33.0 61.4L32.8 58.1L33.2 55.0L34.2 52.3L35.5 49.9L37.2 47.9L39.0 46.5L41.0 45.6L44.8 47.4L43.2 47.8L41.6 48.7L40.2 49.9L39.0 51.6L38.1 53.6L37.5 55.9L37.4 58.4L37.9 61.1L38.8 63.8L40.3 66.5L42.4 69.0L45.0 71.2L48.2 73.1L51.7 74.4L55.7 75.2L59.8 75.3L64.2 74.7L68.5 73.3L72.8 71.2L76.8 68.3L80.4 64.7L83.6 60.4L86.1 55.4L87.8 50.0ZM27.0 89.8L22.2 84.8L18.5 79.2L15.7 73.3L13.9 67.3L13.2 61.3L13.4 55.4L14.5 49.9L16.4 44.8L19.0 40.3L22.1 36.4L25.7 33.3L29.6 30.9L33.6 29.2L37.6 28.3L41.5 28.1L45.2 28.5L48.6 29.5L51.6 31.1L54.0 33.0L56.0 35.2L57.4 37.5L58.2 39.9L58.5 42.3L58.3 44.4L54.8 46.8L55.3 45.2L55.3 43.4L55.0 41.6L54.2 39.7L52.9 37.9L51.1 36.2L49.0 34.9L46.4 33.9L43.6 33.4L40.5 33.4L37.3 33.9L34.1 35.1L30.9 36.9L28.0 39.3L25.4 42.3L23.2 45.9L21.5 49.9L20.5 54.4L20.2 59.1L20.7 64.0L22.1 69.0L24.2 73.9L27.3 78.5L31.1 82.7ZM27.0 10.2L33.8 8.6L40.5 8.1L46.9 8.6L53.1 10.1L58.6 12.5L63.6 15.6L67.8 19.3L71.3 23.5L73.9 28.0L75.7 32.6L76.6 37.3L76.8 41.9L76.2 46.2L75.0 50.1L73.2 53.6L71.0 56.6L68.4 59.0L65.6 60.8L62.7 62.0L59.9 62.6L57.1 62.6L54.6 62.1L52.5 61.2L50.7 60.0L50.4 55.8L51.5 57.0L53.0 57.9L54.8 58.5L56.9 58.8L59.1 58.5L61.3 57.9L63.6 56.7L65.7 55.0L67.6 52.8L69.1 50.1L70.3 47.1L70.9 43.7L70.9 40.1L70.3 36.3L69.0 32.5L67.0 28.8L64.3 25.4L61.0 22.3L57.0 19.7L52.5 17.6L47.5 16.3L42.2 15.7L36.7 16.0L31.1 17.3Z"
+          fill="#f3faf5"
+        />
+        <circle cx="50" cy="50" r="9" fill="#021318" />
+      </svg>
+      <b id="loadBig">Raising the sails</b>
+      <span id="loadSmall"></span>
+    </div>
+
+    <main id="title" hidden>
+      <h1 id="logo" aria-label="Undertow.io">
+        <span class="wave" aria-hidden="true">Undert</span
+        ><svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="49" fill="#0f8b98" />
+          <circle cx="50" cy="50" r="24" fill="#0a5868" />
+          <path
+            d="M96.0 50.0L94.0 56.6L91.1 62.7L87.4 68.1L83.0 72.6L78.2 76.2L73.0 79.0L67.7 80.8L62.3 81.7L57.1 81.7L52.2 80.9L47.7 79.4L43.6 77.3L40.2 74.6L37.4 71.6L35.2 68.3L33.8 64.9L33.0 61.4L32.8 58.1L33.2 55.0L34.2 52.3L35.5 49.9L37.2 47.9L39.0 46.5L41.0 45.6L44.8 47.4L43.2 47.8L41.6 48.7L40.2 49.9L39.0 51.6L38.1 53.6L37.5 55.9L37.4 58.4L37.9 61.1L38.8 63.8L40.3 66.5L42.4 69.0L45.0 71.2L48.2 73.1L51.7 74.4L55.7 75.2L59.8 75.3L64.2 74.7L68.5 73.3L72.8 71.2L76.8 68.3L80.4 64.7L83.6 60.4L86.1 55.4L87.8 50.0ZM27.0 89.8L22.2 84.8L18.5 79.2L15.7 73.3L13.9 67.3L13.2 61.3L13.4 55.4L14.5 49.9L16.4 44.8L19.0 40.3L22.1 36.4L25.7 33.3L29.6 30.9L33.6 29.2L37.6 28.3L41.5 28.1L45.2 28.5L48.6 29.5L51.6 31.1L54.0 33.0L56.0 35.2L57.4 37.5L58.2 39.9L58.5 42.3L58.3 44.4L54.8 46.8L55.3 45.2L55.3 43.4L55.0 41.6L54.2 39.7L52.9 37.9L51.1 36.2L49.0 34.9L46.4 33.9L43.6 33.4L40.5 33.4L37.3 33.9L34.1 35.1L30.9 36.9L28.0 39.3L25.4 42.3L23.2 45.9L21.5 49.9L20.5 54.4L20.2 59.1L20.7 64.0L22.1 69.0L24.2 73.9L27.3 78.5L31.1 82.7ZM27.0 10.2L33.8 8.6L40.5 8.1L46.9 8.6L53.1 10.1L58.6 12.5L63.6 15.6L67.8 19.3L71.3 23.5L73.9 28.0L75.7 32.6L76.6 37.3L76.8 41.9L76.2 46.2L75.0 50.1L73.2 53.6L71.0 56.6L68.4 59.0L65.6 60.8L62.7 62.0L59.9 62.6L57.1 62.6L54.6 62.1L52.5 61.2L50.7 60.0L50.4 55.8L51.5 57.0L53.0 57.9L54.8 58.5L56.9 58.8L59.1 58.5L61.3 57.9L63.6 56.7L65.7 55.0L67.6 52.8L69.1 50.1L70.3 47.1L70.9 43.7L70.9 40.1L70.3 36.3L69.0 32.5L67.0 28.8L64.3 25.4L61.0 22.3L57.0 19.7L52.5 17.6L47.5 16.3L42.2 15.7L36.7 16.0L31.1 17.3Z"
+            fill="#f3faf5"
+          />
+          <circle cx="50" cy="50" r="9" fill="#021318" /></svg
+        ><span class="wave" aria-hidden="true">w</span><em aria-hidden="true">.io</em>
+      </h1>
+
+      <nav id="top" aria-label="Menu">
+        <button id="toYard" class="purse">
+          <i class="coin"></i><b class="num" id="coins">0</b><span>Shipyard</span>
+        </button>
+        <button id="toBoards" class="chip">Top 10</button>
+        <button id="toGuide" class="chip">Ships</button>
+        <button id="toSettings" class="chip">Settings</button>
+      </nav>
+
+      <form id="papers" autocomplete="off">
+        <div class="who">
+          <label for="name">Captain</label>
+          <input id="name" maxlength="16" placeholder="Your name" spellcheck="false" enterkeyhint="go" />
+          <div id="flags" role="group" aria-label="Sail color"></div>
+        </div>
+        <div id="modes" role="radiogroup" aria-label="Game mode"></div>
+        <p id="modeTip"></p>
+        <button id="play" class="main">Set sail</button>
+        <div class="more">
+          <button type="button" id="toCrew" class="alt">Play with friends</button>
+          <button type="button" id="practice" class="alt">Practice with bots</button>
+        </div>
+      </form>
+
+      <aside id="boards" aria-label="Top 10 and goals">
+        <section>
+          <h2>Highest gold achieved</h2>
+          <ol id="topList"></ol>
+          <p id="topMine" class="dim"></p>
+        </section>
+        <section id="goals">
+          <h2>Today's goals</h2>
+          <ul id="goalList"></ul>
+        </section>
+        <button type="button" id="boardsX" class="alt">Close</button>
+      </aside>
+    </main>
+
+    <div id="yard" role="dialog" aria-label="Shipyard" hidden>
+      <header>
+        <h2>Shipyard</h2>
+        <span class="purse"><i class="coin"></i><b class="num" id="yardCoins">0</b></span>
+        <button id="yardX" class="alt">Done</button>
+      </header>
+      <div id="skins" role="listbox" aria-label="Skins"></div>
+      <footer>
+        <div>
+          <h3 id="skinName"></h3>
+          <p id="skinTip"></p>
+        </div>
+        <button id="skinGo" class="main"></button>
+        <button id="skinShip" class="alt">Show another ship</button>
+      </footer>
+    </div>
+
+    <div id="hud" hidden>
+      <div id="tags"></div>
+      <div id="hurt" hidden></div>
+      <div id="ink" hidden></div>
+      <div class="box" id="purse"><b class="num" id="gold">0</b><span id="rank">gold</span></div>
+      <div class="box" id="match" hidden></div>
+      <div class="box" id="board">
+        <h2>Top captains</h2>
+        <ol id="boardList"></ol>
+      </div>
+      <button id="menuB">Menu</button>
+      <canvas id="map" width="352" height="352" aria-label="Map"></canvas>
+      <div id="mood" hidden></div>
+      <div class="box" id="status">
+        <div class="row"><span>Hull</span><b class="num" id="hpText"></b></div>
+        <div class="bar" id="hp"><i></i></div>
+        <div class="bar" id="wind" role="img" aria-label="Wind for boosting"><i></i></div>
+      </div>
+      <div id="levels">
+        <div id="relics" hidden><i></i><i></i><i></i></div>
+        <b id="levelText"></b>
+        <div class="bar" id="level"><i></i></div>
+      </div>
+      <div id="ability" hidden><span></span><i></i></div>
+      <div id="left">
+        <button id="pick" hidden></button>
+        <div id="up" hidden>
+          <button id="upHead" aria-expanded="true"></button>
+          <div id="upList"></div>
+        </div>
+      </div>
+      <div id="news" aria-live="polite"></div>
+      <div id="alarm" hidden></div>
+      <div id="feed"></div>
+      <div id="tip" hidden><span id="tipText"></span><button id="tipX">Got it</button></div>
+      <div id="speak" hidden></div>
+      <div id="meter" hidden></div>
+      <div id="watch" hidden>
+        <span id="watchText"></span><button id="watchNext" class="alt">Next captain</button
+        ><button id="watchOut" class="alt">Leave</button>
+      </div>
+      <div id="choose" hidden>
+        <div class="row">
+          <h2>Pick your next ship</h2>
+          <button id="chooseGuide" class="alt">See every ship</button>
+          <button id="later" class="alt">Decide later</button>
+        </div>
+        <div id="paths"></div>
+      </div>
+    </div>
+
+    <div id="touch" hidden>
+      <div id="stick"><i></i></div>
+      <button id="tFire">Fire</button><button id="tBoost">Boost</button
+      ><button id="tAbility" hidden><span></span><i></i></button><button id="tAuto" aria-pressed="false">Auto</button
+      ><button id="tSpeak" aria-label="Say something">Say</button>
+    </div>
+
+    <dialog id="pause">
+      <h2 id="pauseHead">Paused</h2>
+      <p id="pauseNote" class="dim"></p>
+      <div class="stack">
+        <button id="resume" class="main">Keep sailing</button><button id="invite" class="main sea" hidden></button
+        ><button id="pauseSettings" class="alt">Settings</button><button id="pauseGuide" class="alt">Every ship</button
+        ><button id="quit" class="alt">Quit to title</button>
+      </div>
+    </dialog>
+
+    <dialog id="settings">
+      <header>
+        <h2>Settings</h2>
+        <button id="settingsX" class="alt">Done</button>
+      </header>
+      <div id="settingsBody"></div>
+    </dialog>
+
+    <dialog id="guide">
+      <header>
+        <h2>Every ship</h2>
+        <button id="guideX" class="alt">Close</button>
+      </header>
+      <div id="guideInfo"></div>
+      <div id="guideList"></div>
+    </dialog>
+
+    <dialog id="crew">
+      <header>
+        <h2 id="crewHead"></h2>
+        <button id="crewX" class="alt">Back</button>
+      </header>
+      <p id="crewText"></p>
+      <label class="row" id="crewWho"
+        >Captain <input id="crewName" maxlength="16" placeholder="Your name" spellcheck="false" autocomplete="off"
+      /></label>
+      <button id="crewNew" class="main"></button>
+      <form id="crewForm">
+        <label for="crewCode">Got a code?</label
+        ><input
+          id="crewCode"
+          maxlength="5"
+          autocapitalize="characters"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="CODE"
+        /><button id="crewGo" class="main sea">Join</button>
+      </form>
+      <p id="crewError" class="error" role="alert"></p>
+      <p class="dim">Private seas are for fun: they do not pay coins or count for the top 10.</p>
+    </dialog>
+
+    <dialog id="notice">
+      <h2 id="noticeHead"></h2>
+      <p id="noticeText"></p>
+      <div class="row" id="noticeRow"></div>
+    </dialog>
+
+    <dialog id="results">
+      <h2 id="resHead"></h2>
+      <p id="resText"></p>
+      <div id="resStats"></div>
+      <div id="resPay"></div>
+      <div class="row" id="resRow">
+        <button id="resAgain" class="main">Sail again</button><button id="resWatch" class="alt">Keep watching</button
+        ><button id="resQuit" class="alt">Title page</button>
+      </div>
+    </dialog>
+
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

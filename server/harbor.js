@@ -1,0 +1,224 @@
+// Everything that outlives a match: captains, coins, skins, goals, the top 10, and the list of open seas.
+// Data lives in SQLite. The "sql" function is given by the host (see cloudflare.js and node.js).
+import { MODES } from '../shared/modes.js';
+import { MEDALS, TIDE_COINS, coinsFor, dayOf, goalsFor, streakCoins } from '../shared/rewards.js';
+import { SKIN, ownsSkin } from '../shared/skins.js';
+import { cleanName } from './names.js';
+
+const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, so codes never spell anything
+const STALE = 50e3; // a sea that has not reported for this long is gone
+const TOKEN = /^[0-9A-Z]{20}$/;
+
+const newProfile = () => ({ name: '', coins: 0, best: 0, skin: '', skins: [], stats: {}, goals: null, streak: 0 });
+
+export class Harbor {
+  constructor(sql, now = Date.now) {
+    this.sql = sql;
+    this.now = now;
+    this.top = null;
+    sql(
+      'CREATE TABLE IF NOT EXISTS captains (id TEXT PRIMARY KEY, name TEXT, best INTEGER, data TEXT, seen INTEGER) WITHOUT ROWID',
+    );
+    sql('CREATE INDEX IF NOT EXISTS captains_best ON captains (best DESC)');
+    sql(
+      'CREATE TABLE IF NOT EXISTS seas (code TEXT PRIMARY KEY, mode TEXT, secret INTEGER, people INTEGER, open INTEGER, at INTEGER) WITHOUT ROWID',
+    );
+  }
+
+  /* ---------- Captains ---------- */
+
+  /** The server never keeps the private code itself, only a fingerprint of it. */
+  async idFor(token) {
+    if (typeof token !== 'string' || !TOKEN.test(token)) return null;
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('undertow:' + token));
+    return [...new Uint8Array(hash).slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  load(id) {
+    const [row] = id ? this.sql('SELECT data FROM captains WHERE id = ?', id) : [];
+    const p = row ? { ...newProfile(), ...JSON.parse(row.data) } : newProfile(),
+      day = dayOf(this.now());
+    if (!p.goals || p.goals.day !== day) p.goals = { day, got: [0, 0, 0] };
+    return p;
+  }
+
+  save(id, p) {
+    this.sql(
+      'INSERT INTO captains (id, name, best, data, seen) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, best = excluded.best, data = excluded.data, seen = excluded.seen',
+      id,
+      p.name,
+      p.best,
+      JSON.stringify(p),
+      this.now(),
+    );
+  }
+
+  /** The player's own view of their profile. */
+  async me(token) {
+    const id = await this.idFor(token);
+    if (!id) return { error: 'badcode' };
+    const [row] = this.sql('SELECT 1 AS yes FROM captains WHERE id = ?', id);
+    return { ...this.load(id), known: !!row };
+  }
+
+  async wear(token, skin, buy) {
+    const id = await this.idFor(token);
+    if (!id || !Object.hasOwn(SKIN, skin)) return { error: 'badskin' };
+    const p = this.load(id),
+      s = SKIN[skin];
+    if (!ownsSkin(p, skin)) {
+      if (!buy || s.earn) return { error: 'locked' };
+      if (p.coins < s.price) return { error: 'coins' };
+      p.coins -= s.price;
+      p.skins.push(skin);
+    }
+    p.skin = skin;
+    this.save(id, p);
+    return p;
+  }
+
+  /** Called by a sea when someone comes aboard. */
+  async enter(token, name) {
+    const id = await this.idFor(token);
+    if (!id) return null;
+    const p = this.load(id);
+    return { id, name: cleanName(name), skin: ownsSkin(p, p.skin) ? p.skin : '' };
+  }
+
+  /** A voyage ended: pay coins, move goals and medals along, keep the best score. */
+  finish(id, v) {
+    const p = this.load(id),
+      parts = coinsFor(v, p.best),
+      before = { ...p.stats },
+      royale = v.mode === 'royale',
+      won = royale && v.place === 1,
+      add = {
+        gold: v.gold,
+        sinks: v.people + v.bots,
+        people: v.people,
+        arms: v.arms,
+        relics: v.relics,
+        breaks: v.breaks,
+        minutes: v.seconds / 60,
+        voyages: 1,
+        tops: v.level >= 45 ? 1 : 0,
+        royales: royale ? 1 : 0,
+        wins: won ? 1 : 0,
+        top5: royale && v.place <= 5 ? 1 : 0,
+        teamGold: v.mode === 'teams' ? v.gold : 0,
+      };
+    p.name = v.name;
+    for (const k in add) p.stats[k] = Math.round(((p.stats[k] || 0) + add[k]) * 10) / 10;
+    if (royale) {
+      p.streak = won ? p.streak + 1 : 0;
+      if (streakCoins(p.streak)) parts.push([`${p.streak} wins in a row`, streakCoins(p.streak)]);
+    }
+    const record = !royale && v.total > p.best;
+    if (record) p.best = v.total;
+    const goals = this.moveGoals(p, { ...add, level: v.level }, parts),
+      medals = this.newMedals(before, p.stats, parts),
+      coins = parts.reduce((n, q) => n + q[1], 0);
+    p.coins += coins;
+    this.save(id, p);
+    if (record) this.top = null;
+    return { coins, parts, record, goals, medals, me: p };
+  }
+
+  moveGoals(p, add, parts) {
+    const done = [];
+    goalsFor(p.goals.day).forEach((g, i) => {
+      const was = p.goals.got[i],
+        is = Math.min(g.n, g.most ? Math.max(was, add[g.key]) : was + add[g.key]);
+      p.goals.got[i] = Math.round(is * 10) / 10;
+      if (was >= g.n || is < g.n) return;
+      done.push(g.text);
+      parts.push([`Daily goal: ${g.text}`, g.coins]);
+    });
+    return done;
+  }
+
+  newMedals(before, after, parts) {
+    const got = MEDALS.filter(m => (before[m.key] || 0) < m.n && (after[m.key] || 0) >= m.n);
+    for (const m of got) parts.push([`Medal: ${m.name}`, m.coins]);
+    return got.map(m => m.id);
+  }
+
+  /** Teams: everyone on the winning side gets coins, right away. */
+  tide(ids, won) {
+    return ids.map(id => {
+      const p = this.load(id);
+      p.streak = won ? p.streak + 1 : 0;
+      const coins = won ? TIDE_COINS + streakCoins(p.streak) : 0;
+      p.coins += coins;
+      if (won) p.stats.tides = (p.stats.tides || 0) + 1;
+      this.save(id, p);
+      return { id, coins, streak: p.streak, total: p.coins };
+    });
+  }
+
+  best10() {
+    this.top ??= this.sql('SELECT name, best, data FROM captains WHERE best > 0 ORDER BY best DESC LIMIT 10').map(
+      r => ({
+        name: r.name,
+        gold: r.best,
+        skin: JSON.parse(r.data).skin,
+      }),
+    );
+    const [n] = this.sql('SELECT SUM(people) AS people FROM seas WHERE at > ?', this.now() - STALE);
+    return { top: this.top, online: n.people || 0 };
+  }
+
+  /* ---------- Seas ---------- */
+
+  newCode() {
+    const pick = () => LETTERS[((crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) * LETTERS.length) | 0];
+    return Array.from({ length: 5 }, pick).join('');
+  }
+
+  /** Find a sea to join: the fullest one with room, or a new one. */
+  match(mode, secret = false) {
+    const M = Object.hasOwn(MODES, mode) && MODES[mode];
+    if (!M) return { error: 'badmode' };
+    const now = this.now();
+    this.sql('DELETE FROM seas WHERE at < ?', now - (secret ? 36e5 : STALE) - 36e5);
+    if (!secret) {
+      const [sea] = this.sql(
+        'SELECT code FROM seas WHERE mode = ? AND secret = 0 AND open = 1 AND people < ? AND at > ? ORDER BY people DESC LIMIT 1',
+        mode,
+        M.people,
+        now - STALE,
+      );
+      if (sea) return { code: sea.code, mode };
+    }
+    const code = this.newCode();
+    this.sql(
+      'INSERT INTO seas (code, mode, secret, people, open, at) VALUES (?, ?, ?, 0, 1, ?)',
+      code,
+      mode,
+      +secret,
+      now,
+    );
+    return { code, mode };
+  }
+
+  sea(code) {
+    const [row] = this.sql('SELECT mode, secret, people FROM seas WHERE code = ?', String(code).toUpperCase());
+    return row ? { code: String(code).toUpperCase(), mode: row.mode, secret: !!row.secret, people: row.people } : null;
+  }
+
+  /** Seas report how many people are aboard, when it changes and every so often. */
+  report(code, people, open) {
+    this.sql('UPDATE seas SET people = ?, open = ?, at = ? WHERE code = ?', people, +open, this.now(), code);
+  }
+
+  /* ---------- Requests from the title page ---------- */
+
+  async api(path, body) {
+    if (path === 'top') return this.best10();
+    if (path === 'me') return this.me(body.token);
+    if (path === 'skin') return this.wear(body.token, body.skin, body.buy === true);
+    if (path === 'match')
+      return body.code ? this.sea(body.code) || { error: 'nosea' } : this.match(body.mode, body.secret === true);
+    return null;
+  }
+}

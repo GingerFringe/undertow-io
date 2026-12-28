@@ -1,0 +1,675 @@
+/* The title page and the shipyard. The live sea shows through everything that is not a panel. */
+#title {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: auto 1fr / minmax(0, 420px) 1fr minmax(0, 300px);
+  gap: 0 28px;
+  padding: max(3.4vh, var(--edge-t)) max(3.4vw, var(--edge-r)) max(3.6vh, var(--edge-b)) max(3.4vw, var(--edge-l));
+  background:
+    linear-gradient(90deg, #03191fc7, #03191f00 46%), linear-gradient(270deg, #03191fa8, #03191f00 34%),
+    linear-gradient(#03191f7a, #03191f00 30%);
+  pointer-events: none;
+}
+#title > * {
+  pointer-events: auto;
+}
+
+/* Logo: letters filled with moving water, and the whirlpool for an O. */
+#logo {
+  grid-area: 1 / 1 / 2 / 3;
+  margin: 0;
+  font-size: clamp(52px, min(10.2vw, 19vh), 158px);
+  line-height: 0.95;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#logo .wave {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 200' preserveAspectRatio='none'%3E%3Cpath d='M0 26C40 2 80 2 120 26S200 50 240 26V200H0Z' fill='%2324b8b4'/%3E%3Cpath d='M0 60C40 84 80 84 120 60S200 36 240 60V200H0Z' fill='%230f8b98'/%3E%3Cpath d='M0 104C40 86 80 86 120 104S200 122 240 104V200H0Z' fill='%230a6273'/%3E%3C/svg%3E")
+      0 100% / 1.5em 70% repeat-x,
+    linear-gradient(#fff, #f3faf5);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0.045em 0 #04323b) drop-shadow(0 0.07em 0.09em #0009);
+  animation: drift 7s linear infinite;
+}
+@keyframes drift {
+  to {
+    background-position:
+      1.5em 100%,
+      0 0;
+  }
+}
+#logo svg {
+  width: 0.72em;
+  height: 0.72em;
+  margin: 0 0.015em;
+  vertical-align: -0.045em;
+  border-radius: 50%;
+  box-shadow: 0 0.045em 0 #04323b;
+  animation: whirl 9s linear infinite;
+}
+#logo em {
+  display: inline-block;
+  margin-left: 0.1em;
+  padding: 0.1em 0.42em 0.1em 0.2em;
+  vertical-align: 1.05em;
+  background: var(--coral);
+  clip-path: polygon(0 0, 100% 0, 84% 50%, 100% 100%, 0 100%);
+  font: 400 0.3em/1 var(--display);
+  color: #fff;
+}
+
+#top {
+  grid-area: 1 / 2 / 2 / 4;
+  justify-self: end;
+  align-self: start;
+  display: flex;
+  gap: 8px;
+  z-index: 1;
+}
+.purse,
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--slate);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.purse b {
+  font-size: 21px;
+  color: var(--gold);
+}
+button.purse {
+  background: linear-gradient(#0f5a67, #0a4551);
+  box-shadow: inset 0 0 0 2px #ffc94d66;
+}
+button.purse:hover,
+.chip:hover {
+  background: #177084;
+}
+#toBoards {
+  display: none;
+}
+
+/* The captain's papers: a light sheet, the only light thing on the page. */
+#papers {
+  grid-area: 2 / 1;
+  align-self: end;
+  padding: 18px 20px 20px;
+  border-radius: 24px;
+  background: var(--foam);
+  color: var(--ink);
+  box-shadow:
+    0 8px 0 #0a4a56,
+    0 22px 50px #000a;
+}
+.who {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  align-items: center;
+}
+.who label {
+  font: 400 19px var(--display);
+}
+#name {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 3px solid #a9ccc9;
+  border-radius: 13px;
+  background: #fff;
+  color: var(--deep);
+  font: 400 23px var(--display);
+  user-select: text;
+  -webkit-user-select: text;
+}
+#name::placeholder {
+  color: #64888b;
+}
+#name:focus {
+  outline: 0;
+  border-color: #0f8b98;
+}
+#flags {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+}
+#flags button {
+  height: 44px;
+  padding: 7px 5px;
+  background: none;
+  border-radius: 9px;
+}
+#flags i {
+  display: block;
+  height: 100%;
+  clip-path: polygon(0 0, 100% 0, 78% 50%, 100% 100%, 0 100%);
+  transition: transform 0.15s;
+}
+#flags button[aria-pressed='true'] {
+  background: var(--ink);
+}
+#flags button[aria-pressed='true'] i {
+  transform: scale(0.84);
+}
+
+#modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+#modes button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  min-height: 92px;
+  padding: 8px 4px;
+  border-radius: 16px;
+  background: #d9ece7;
+  color: var(--ink);
+  font: 400 16px/1.05 var(--display);
+}
+#modes button:hover {
+  background: #c6e2dc;
+}
+#modes button[aria-checked='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+#modes svg {
+  height: 38px;
+  fill: #0f8b98;
+}
+#modes button[aria-checked='true'] svg {
+  fill: var(--sea);
+}
+#modes .r {
+  fill: #ff4a36;
+}
+#modes .b {
+  fill: #3b8cff;
+}
+#modeTip {
+  min-height: 2.6em;
+  margin: 9px 2px 10px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+#play {
+  position: relative;
+  width: 100%;
+  min-height: 64px;
+  font-size: 31px;
+}
+#play[data-note]:not([data-note=''])::after {
+  content: attr(data-note);
+  display: block;
+  margin-top: -3px;
+  padding-bottom: 5px;
+  font:
+    500 14px/1 Rubik,
+    sans-serif;
+}
+.more {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 16px;
+}
+#papers .alt {
+  padding: 0 8px;
+  background: #d9ece7;
+  color: var(--ink);
+}
+#papers .alt:hover {
+  background: #c6e2dc;
+}
+
+#boards {
+  grid-area: 2 / 3;
+  align-self: end;
+  display: grid;
+  gap: 12px;
+}
+#boards section {
+  padding: 14px 16px 15px;
+  border-radius: 20px;
+  background: #06262de0;
+}
+#boards h2 {
+  margin-bottom: 8px;
+  font-size: 23px;
+  line-height: 1.1;
+  color: var(--gold);
+}
+#boardsX {
+  display: none;
+}
+#topList li {
+  display: grid;
+  grid-template-columns: 1.5em 1fr auto;
+  gap: 6px;
+  align-items: baseline;
+  padding: 2.5px 0;
+}
+#topList b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font:
+    500 16px/1.35 Rubik,
+    sans-serif;
+}
+#topList li > .num:first-child {
+  color: var(--dim);
+}
+#topList li:nth-child(1) .num {
+  color: var(--gold);
+}
+#topList li:nth-child(2) .num {
+  color: #dfe9ee;
+}
+#topList li:nth-child(3) .num {
+  color: #f0a56a;
+}
+#topMine:not(:empty) {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 2px solid #ffffff1f;
+}
+
+/* Goals, here and in the results. */
+#goalList li,
+.goals li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 10px;
+  padding: 5px 0;
+  font-size: 15px;
+  line-height: 1.25;
+}
+#goalList li > i,
+.goals li > i {
+  grid-column: 1 / -1;
+  height: 7px;
+  border-radius: 4px;
+  background: linear-gradient(var(--sea), var(--sea)) 0 / var(--v) 100% no-repeat #ffffff24;
+}
+.pay {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 400 16px var(--display);
+  color: var(--gold);
+}
+li.done {
+  color: var(--dim);
+}
+li.done .pay {
+  color: var(--sea);
+}
+
+/* Shipyard */
+#yard {
+  position: fixed;
+  inset: 0 auto 0 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  width: min(560px, 48vw);
+  background: #06262df2;
+  box-shadow: 10px 0 40px #0008;
+}
+#yard header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: max(18px, var(--edge-t)) 20px 12px max(20px, var(--edge-l));
+}
+#yard h2 {
+  flex: 1;
+  font-size: 36px;
+  line-height: 1;
+}
+#skins {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 9px;
+  align-content: start;
+  padding: 4px 20px 16px max(20px, var(--edge-l));
+  overflow: auto;
+}
+.skin {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 6px 9px;
+  border: 3px solid #0000;
+  border-radius: 16px;
+  background: var(--slate);
+  line-height: 1.15;
+}
+.skin:hover {
+  background: var(--slate-up);
+}
+.skin[aria-selected='true'] {
+  border-color: var(--gold);
+  background: #125f6f;
+}
+.skin b {
+  font-size: 17px;
+}
+.skin span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 15px;
+  color: var(--gold);
+}
+.skin.own span,
+.skin.worn span {
+  color: var(--sea);
+}
+.pic {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5/4;
+  object-fit: contain;
+}
+.pic:not([src]) {
+  visibility: hidden;
+}
+#yard footer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px 14px;
+  align-items: center;
+  padding: 14px 20px max(20px, var(--edge-b)) max(20px, var(--edge-l));
+  background: var(--slate);
+}
+#yard h3 {
+  font-size: 25px;
+  line-height: 1.1;
+}
+#skinTip {
+  min-height: 2.8em;
+  font-size: 15px;
+  color: var(--dim);
+}
+#skinGo {
+  min-width: 170px;
+  font-size: 21px;
+}
+#skinShip {
+  grid-column: 1 / -1;
+}
+
+/* Less room: the top 10 and the goals move behind a button. */
+@media (max-width: 1060px), (max-height: 610px) {
+  #title {
+    grid-template-columns: minmax(0, 400px) 1fr 0;
+  }
+  #toBoards {
+    display: flex;
+  }
+  #boards {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    align-self: stretch;
+    display: none;
+    align-content: safe center;
+    justify-content: center;
+    grid-template-columns: minmax(0, 340px);
+    padding: 16px;
+    overflow: auto;
+    background: #04191fdb;
+  }
+  #boards.open {
+    display: grid;
+  }
+  #boards section {
+    background: var(--slate);
+  }
+  #boardsX {
+    display: block;
+  }
+}
+@media (max-height: 610px) {
+  #boards.open {
+    grid-template-columns: repeat(2, minmax(0, 330px));
+    align-items: start;
+  }
+  #boardsX {
+    grid-column: 1 / -1;
+  }
+  #topList li {
+    padding: 0;
+  }
+  #papers {
+    padding: 12px 16px 14px;
+  }
+  #flags button {
+    height: 36px;
+  }
+  #modes {
+    margin-top: 6px;
+  }
+  #modes button {
+    min-height: 64px;
+    font-size: 15px;
+  }
+  #modes svg {
+    height: 24px;
+  }
+  #modeTip {
+    min-height: 0;
+    margin: 6px 2px 8px;
+    font-size: 14px;
+  }
+  #play {
+    min-height: 54px;
+    font-size: 26px;
+  }
+  .more {
+    margin-top: 13px;
+  }
+}
+
+/* Upright phones: the ship sails between the logo and the papers. */
+/* The logo shares its row with four buttons. */
+@media (max-width: 1060px) {
+  #logo {
+    font-size: clamp(46px, min(18vw - 90px, 19vh), 104px);
+  }
+}
+/* Phones and tablets held upright. */
+@media (max-width: 1060px) and (orientation: portrait) {
+  #title {
+    grid-template: auto auto 1fr auto / minmax(0, 1fr);
+    gap: 0;
+    padding: var(--edge-t) 14px max(18px, var(--edge-b));
+    background: linear-gradient(#03191fd0, #03191f00 34%);
+  }
+  #logo {
+    grid-area: 1 / 1;
+    justify-self: center;
+    font-size: min(16.6vw, 130px);
+  }
+  #top {
+    grid-area: 2 / 1;
+    justify-self: center;
+    width: min(100%, 460px);
+    margin-top: 8px;
+    gap: 6px;
+  }
+  #top button {
+    flex: 1 1 auto;
+    justify-content: center;
+    height: 44px;
+    padding: 0 9px;
+    font-size: 15px;
+  }
+  #top .purse span {
+    display: none;
+  }
+  #papers {
+    grid-area: 4 / 1;
+    justify-self: center;
+    width: min(100%, 460px);
+    padding: 14px 14px 16px;
+  }
+  #modes button {
+    min-height: 78px;
+    font-size: 15px;
+  }
+  #modes svg {
+    height: 30px;
+  }
+  #modeTip {
+    margin: 7px 2px 8px;
+    font-size: 14px;
+  }
+  #papers .alt {
+    font-size: 15px;
+  }
+  #yard {
+    inset: auto 0 0;
+    width: auto;
+    height: 58%;
+    box-shadow: 0 -10px 40px #0008;
+    border-radius: 22px 22px 0 0;
+  }
+  #yard header {
+    padding: 14px 14px 8px;
+  }
+  #yard h2 {
+    font-size: 28px;
+  }
+  #skins {
+    grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+    gap: 7px;
+    padding: 4px 14px 12px;
+  }
+  .skin b {
+    font-size: 15px;
+  }
+  #yard footer {
+    gap: 6px 10px;
+    padding: 10px 14px max(14px, var(--edge-b));
+  }
+  #skinTip {
+    min-height: 0;
+    font-size: 14px;
+  }
+  #skinGo {
+    min-width: 0;
+    padding: 0 16px;
+  }
+}
+@media (max-width: 720px) and (orientation: portrait) and (max-height: 700px) {
+  #flags button {
+    height: 38px;
+  }
+  #modes button {
+    min-height: 60px;
+  }
+  #modes svg {
+    height: 22px;
+  }
+  #modeTip {
+    min-height: 0;
+  }
+  #play {
+    min-height: 54px;
+    font-size: 27px;
+  }
+  .more {
+    margin-top: 13px;
+  }
+}
+
+/* Phones on their side. */
+@media (max-height: 480px) {
+  #title {
+    grid-template-columns: minmax(0, 372px) 1fr 0;
+    padding-top: var(--edge-t);
+    padding-bottom: 14px;
+  }
+  #logo {
+    font-size: 46px;
+  }
+  .chip,
+  .purse {
+    height: 44px;
+    padding: 0 12px;
+  }
+  .who {
+    grid-template-columns: 1fr 1fr;
+  }
+  .who label {
+    display: none;
+  }
+  #name {
+    height: 42px;
+    font-size: 19px;
+  }
+  #flags {
+    grid-column: 2;
+  }
+  #flags button {
+    height: 42px;
+    padding: 10px 1px;
+  }
+  #modes button {
+    grid-auto-flow: column;
+    align-items: center;
+    min-height: 46px;
+    font-size: 15px;
+  }
+  #modes svg {
+    height: 24px;
+  }
+  #yard h2 {
+    font-size: 27px;
+  }
+  #yard header,
+  #yard footer {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  #skinTip {
+    min-height: 0;
+    font-size: 14px;
+  }
+  #skinShip {
+    display: none;
+  }
+}
+@media (max-height: 360px) {
+  #modeTip {
+    display: none;
+  }
+  #modes {
+    margin-bottom: 8px;
+  }
+  #logo {
+    font-size: 36px;
+  }
+}
+@media (max-width: 720px) and (max-height: 480px) and (orientation: landscape) {
+  #top .purse span,
+  #toGuide {
+    display: none;
+  }
+}

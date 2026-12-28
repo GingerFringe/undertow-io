@@ -1,0 +1,46 @@
+// Builds the page into dist/. "npm run dev" keeps rebuilding while you work.
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { build } from 'esbuild';
+import { HEADERS } from '../server/web.js';
+
+// Shared links only show the cover picture when the page gives its full address: "homepage" in package.json.
+const { homepage } = JSON.parse(readFileSync('package.json', 'utf8')),
+  home = homepage ? homepage.replace(/\/*$/, '/') : '';
+
+export async function buildSite({ out = 'dist', minify = true } = {}) {
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(`${out}/assets`, { recursive: true });
+  const done = await build({
+    entryPoints: { game: 'client/main.js', style: 'client/styles/main.css' },
+    bundle: true,
+    minify,
+    splitting: true,
+    format: 'esm',
+    target: ['es2022', 'safari16.4'],
+    outdir: `${out}/assets`,
+    entryNames: '[name]-[hash]',
+    chunkNames: '[name]-[hash]',
+    assetNames: '[name]-[hash]',
+    loader: { '.woff2': 'file', '.png': 'file' },
+    legalComments: 'none',
+    metafile: true,
+    logLevel: 'warning',
+  });
+  const files = Object.entries(done.metafile.outputs),
+    named = (entry, ext) => files.find(([f, o]) => o.entryPoint === entry && f.endsWith(ext))[0].slice(out.length + 1),
+    page = readFileSync('client/index.html', 'utf8')
+      .replace('styles/main.css', named('client/styles/main.css', '.css'))
+      .replace('main.js', named('client/main.js', '.js'))
+      .replace('content="cover.jpg"', `content="${home}cover.jpg"`);
+  writeFileSync(`${out}/index.html`, page);
+  cpSync('client/public', out, { recursive: true });
+  const lines = Object.entries(HEADERS).map(([k, v]) => `  ${k}: ${v}`);
+  writeFileSync(
+    `${out}/_headers`,
+    `/*\n${lines.join('\n')}\n/assets/*\n  cache-control: public, max-age=31536000, immutable\n`,
+  );
+  return files.map(([f, o]) => ({ file: f, kb: Math.round(o.bytes / 1024) }));
+}
+
+if (process.argv[1].endsWith('build.js'))
+  for (const f of await buildSite()) console.log(String(f.kb).padStart(5), 'KB', f.file);

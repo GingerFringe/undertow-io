@@ -1,0 +1,545 @@
+// Starts everything and runs the loop. One App: the title page with a sea behind it, or a voyage.
+import { clamp } from '../shared/math.js';
+import { MODES } from '../shared/modes.js';
+import { STATS } from '../shared/rules.js';
+import { SHIPS } from '../shared/ships.js';
+import { Sim } from '../shared/sim/index.js';
+import { shipModel } from './models/ship.js';
+import { Input } from './input.js';
+import { Profile } from './profile.js';
+import { Reporter } from './reporter.js';
+import { OnlineSea } from './sea/online.js';
+import { PracticeSea } from './sea/practice.js';
+import { Sharpness } from './sharpness.js';
+import { Sound } from './sound.js';
+import { load, save } from './store.js';
+import { Choose } from './ui/choose.js';
+import { Crew } from './ui/crew.js';
+import { $, button, num, openDialog, show, text } from './ui/dom.js';
+import { Guide } from './ui/guide.js';
+import { Hud } from './ui/hud.js';
+import { Results } from './ui/results.js';
+import { Settings } from './ui/settings.js';
+import { ABILITY, KINDS_SHOWN, Studio } from './ui/ships.js';
+import { Speech } from './ui/speech.js';
+import { Title } from './ui/title.js';
+import { Yard } from './ui/yard.js';
+import { View } from './view/index.js';
+
+const DEFAULTS = {
+    volume: 70,
+    music: 45,
+    quality: 'auto',
+    shake: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    tips: true,
+    auto: false,
+    meter: false,
+  },
+  TIER = { low: 0, medium: 1, high: 2 },
+  LEAST_FRAME = 10.5, // milliseconds. Screens faster than 90 Hz draw every second frame: as smooth, half the power
+  STILL = 250, // a paused sea only needs a new picture this often
+  LAST_LOOK = { kraken: 4.6, other: 2.7, win: 4 }; // seconds between the end of a voyage and its results
+
+const WHY = {
+  old: ['There is a newer version', 'Reload the page to get it.'],
+  badcode: ['The harbor does not know you', 'Reload the page and try again.'],
+  twice: ['You are sailing somewhere else', 'This captain just joined from another window or device.'],
+  idle: ['Your ship drifted off', 'You were away for a while, so someone else got your place.'],
+  flood: ['The harbor cut the line', 'Your browser sent too much at once. Reload the page.'],
+  restart: ['The harbor is being updated', 'Give it a few seconds, then set sail again.'],
+  lost: ['The connection is gone', 'Your ship could not be reached any more.'],
+  error: ['This sea ran into trouble', 'Set sail again to find another one.'],
+};
+
+class App {
+  constructor() {
+    this.options = { ...DEFAULTS, ...load('options', {}) };
+    this.phase = 'title'; // title, join, play, dead, won, watch, again
+    this.sea = null; // OnlineSea or PracticeSea while you play
+    this.watching = null;
+    this.demo = new Sim({ mode: 'ffa' }); // the battle behind the title page
+    this.profile = new Profile();
+    this.sound = new Sound();
+    this.view = new View($('sea'), this.demo, this.tier, (name, x, z) => this.noise(name, x, z));
+    this.view.stage.on = true;
+    this.studio = new Studio(this.view.renderer);
+    this.sharp = new Sharpness(this.view);
+    this.input = new Input(this);
+    this.reporter = new Reporter(this);
+    this.speech = new Speech(this);
+    this.hud = new Hud(this);
+    this.choose = new Choose(this);
+    this.results = new Results(this);
+    this.guide = new Guide(this);
+    this.settings = new Settings(this);
+    this.crew = new Crew(this);
+    this.yard = new Yard(this);
+    this.title = new Title(this);
+    this.listen();
+    this.apply();
+  }
+
+  /** The sea on screen. */
+  get sim() {
+    return this.sea?.sim || this.demo;
+  }
+  get tier() {
+    return TIER[this.options.quality] ?? (matchMedia('(pointer: coarse)').matches ? 1 : 2);
+  }
+  get look() {
+    return { color: this.profile.color, skin: this.profile.me.skin };
+  }
+  /** You are at the wheel. */
+  get steering() {
+    return this.phase === 'play' && !!this.sim.player?.alive;
+  }
+  /** Voyages on public seas pay coins. */
+  get paid() {
+    return !!this.sea?.online && !this.sea.secret;
+  }
+  /** Practice waits while you read something. An online sea never does. */
+  get paused() {
+    return !!this.sea && !this.sea.online && (!!document.querySelector('dialog[open]') || this.choose.isOpen);
+  }
+
+  listen() {
+    $('resume').onclick = () => $('pause').close();
+    $('quit').onclick = () => this.quit();
+    $('pauseSettings').onclick = () => this.settings.open();
+    $('pauseGuide').onclick = () => this.guide.open(this.sim.player?.kind || 'rowboat');
+    $('invite').onclick = async () => text($('invite'), (await this.crew.invite(this.sea.code)) || 'Invite friends');
+    addEventListener('resize', () => {
+      this.view.resize();
+      this.choose.fit();
+      if (this.phase === 'title') this.title.place();
+    });
+    document.addEventListener('visibilitychange', () => (document.hidden ? this.sleep() : this.wakeUp()));
+    addEventListener('pagehide', () => this.sea?.close());
+  }
+
+  /* ---------- Settings ---------- */
+
+  set(key, value) {
+    this.options[key] = value;
+    save('options', this.options);
+    if (key === 'tips' && value) this.hud.tips.again();
+    this.apply(key);
+  }
+
+  apply(key) {
+    const o = this.options;
+    if (!key || key === 'volume' || key === 'music') this.sound.setVolume(o.volume / 100, o.music / 100);
+    if (key === 'volume') {
+      this.sound.start();
+      this.sound.play('pick', 1);
+    }
+    if (key === 'quality') {
+      this.view.quality(this.tier);
+      this.sharp.reset();
+    }
+    if (key === 'auto') this.input.setAuto(o.auto);
+    this.view.rig.calm = !o.shake;
+    show('meter', o.meter);
+  }
+
+  /* ---------- Setting sail ---------- */
+
+  /** Find a sea with other people. */
+  async sail(mode, { secret = false, tries = 3 } = {}) {
+    this.sound.start();
+    this.leave();
+    this.phase = 'join';
+    const ticket = (this.ticket = {}), // changes when you cancel
+      stop = () => this.quit();
+    this.notice(secret ? 'Opening a private sea' : 'Looking for a sea', MODES[mode].name, [['Cancel', stop]]);
+    try {
+      const sea = await this.profile.ask('match', { mode, secret });
+      if (this.ticket !== ticket) return;
+      if (sea.error) throw new Error(sea.error);
+      this.board(sea, () => this.sail(mode, { secret, tries: tries - 1 }), tries);
+    } catch (err) {
+      console.warn('No sea:', err);
+      if (this.ticket === ticket) this.noServer(mode);
+    }
+  }
+
+  /** Go aboard a sea with this code. retry: what to do when somebody else took the last place. */
+  board({ code, mode }, retry, tries = 1) {
+    this.leave();
+    this.phase = 'join';
+    this.sound.start();
+    this.notice('Going aboard', MODES[mode].name, [['Cancel', () => this.quit()]]);
+    const url = new URL(`play/${code}`, location.href);
+    url.protocol = url.protocol.replace('http', 'ws');
+    url.hash = '';
+    const { token, captain, color } = this.profile;
+    this.sea = new OnlineSea(
+      url.href,
+      { token, name: captain, color },
+      this.hooks({
+        no: why => {
+          if (why === 'full' && retry && tries > 1) return retry();
+          if (why === 'connect') return this.noServer(mode);
+          this.quit();
+          const [head, words] =
+            why === 'full'
+              ? ['This sea is full', 'Or its match has already started. Try again in a minute.']
+              : WHY[why] || WHY.error;
+          this.notice(head, words, [['All right', () => $('notice').close()]]);
+        },
+        lost: () =>
+          this.notice('Reconnecting', 'A bot is looking after your ship.', [['Quit to title', () => this.quit()]]),
+        back: () => $('notice').close(),
+        coins: m => this.reporter.coins(m),
+      }),
+    );
+  }
+
+  practice(mode) {
+    this.sound.start();
+    this.leave();
+    this.sea = new PracticeSea(mode, { name: this.profile.captain, ...this.look }, this.hooks());
+    // The sea calls back while it is being made, so this.sea was still empty then.
+    this.enter(this.sea.sim, true);
+  }
+
+  hooks(more) {
+    return {
+      sea: (sim, fresh) => this.sea && this.enter(sim, fresh),
+      over: over => (this.over = over),
+      watch: m => this.watchShip(this.sim.ships.find(s => s.id === m.id)),
+      ...more,
+    };
+  }
+
+  /** Your ship is on the water. fresh: it is another sea than before. */
+  enter(sim, fresh) {
+    const first = this.phase === 'join' || this.phase === 'title';
+    if (first) $('notice').close();
+    // Nobody can get hurt while a royale warms up, so there is time to finish reading what the last one paid.
+    if (sim.storm?.state === 'lobby') show('resWatch', false);
+    else this.results.close();
+    if (fresh) this.view.show(sim);
+    this.phase = 'play';
+    this.over = this.watching = null;
+    this.view.stage.on = false;
+    this.view.focus = sim.player;
+    this.view.rig.reset();
+    show('title', false);
+    show('hud', true);
+    this.choose.reset();
+    this.speech.toggle(false);
+    this.input.reset();
+    this.hud.reset();
+    this.reporter.reset();
+    if (this.sea.secret) history.replaceState(null, '', '#' + this.sea.code);
+    if (!this.results.isOpen) $('sea').focus({ preventScroll: true });
+    this.greet(sim, first);
+  }
+
+  greet(sim, first) {
+    const { sea } = this,
+      p = sim.player;
+    if (sim.storm?.state === 'lobby') this.hud.news('Warm up', 'The match starts soon. Nobody can get hurt yet.', 5);
+    else if (sim.storm)
+      return; // the start of the match says enough
+    else if (sim.team)
+      this.hud.news(
+        `You sail for ${p.team === 1 ? 'Red' : 'Blue'}`,
+        'All the gold you earn counts for your team.',
+        4.5,
+      );
+    else if (first) this.hud.news('Set sail!', 'Break things to earn gold. Gold makes your ship grow.');
+    else this.hud.news('Back at sea', p.level > 1 ? `Your last voyage gave you a head start: level ${p.level}.` : '');
+    if (first && sea.secret) this.hud.log(`Private sea ${sea.code}. Invite friends from the menu.`);
+  }
+
+  /** The end of your ship. how: guns, kraken or storm. */
+  sunk(how) {
+    if (this.phase !== 'play') return;
+    this.phase = 'dead';
+    this.left = how === 'kraken' ? LAST_LOOK.kraken : LAST_LOOK.other;
+    this.endVoyage();
+  }
+  won() {
+    this.phase = 'won';
+    this.left = LAST_LOOK.win;
+    this.endVoyage();
+  }
+  endVoyage() {
+    this.choose.close();
+    this.speech.toggle(false);
+    this.input.release();
+    this.input.setAuto(false);
+    for (const id of ['pause', 'guide', 'settings']) $(id).close();
+    this.hud.controls();
+  }
+
+  /** Watch the ship go down for a moment, then show what the voyage was worth. */
+  wait(sec) {
+    if (this.phase !== 'dead' && this.phase !== 'won') return;
+    if (this.results.isOpen || (this.left -= sec) > 0) return;
+    if (this.over) this.results.open(this.over);
+    else if (this.left < -5) this.quit(); // the server never answered
+  }
+
+  again() {
+    const { sim, sea } = this;
+    if (!sea) return;
+    this.results.close();
+    if (sim.storm && sea.online && this.phase !== 'play') {
+      // In a private sea, or right after a match, the next one starts by itself.
+      if (sea.secret || sim.storm.state === 'over') return this.watch();
+      return this.sail(sea.mode);
+    }
+    if (this.phase === 'play') return; // already in the next match
+    this.phase = 'again';
+    sea.again();
+  }
+
+  /** Stay and see how the match ends. */
+  watch() {
+    this.results.close();
+    this.phase = 'watch';
+    this.hud.controls();
+    if (this.sim.storm.state === 'fight') this.sea.watchNext();
+    else this.watching = null;
+  }
+  watchShip(s) {
+    if (this.phase !== 'watch' || !s) return;
+    this.watching = this.view.focus = s;
+    this.view.rig.reset();
+  }
+  /** Online, the server picks someone else to watch. */
+  watchedSunk() {
+    if (this.phase === 'watch' && !this.sea.online) this.nextWatch = 1.5;
+  }
+
+  /** Close the sea without touching the page. */
+  leave() {
+    this.sea?.close();
+    this.sea = null;
+    this.ticket = null;
+  }
+
+  quit() {
+    this.leave();
+    this.phase = 'title';
+    this.watching = null;
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
+    show('hud', false);
+    show('touch', false);
+    this.input.release();
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    this.view.show(this.demo);
+    this.view.stage.on = true;
+    this.title.open();
+  }
+
+  /* ---------- What the captain does ---------- */
+
+  ability() {
+    if (!this.steering) return;
+    const { sim } = this,
+      p = sim.player;
+    if (!SHIPS[p.kind].ability || p.cd > 0) return;
+    if (!this.sea.ability()) this.hud.news('', sim.locked(p) ? 'Leave the harbor first.' : 'No ship in reach.', 1.6);
+  }
+  upgrade(i) {
+    if (this.steering && this.sim.player.points > 0 && i < STATS.length) this.sea.upgrade(i);
+  }
+  /** Number keys mean different things depending on what is open. */
+  digit(i) {
+    if (this.speech.isOpen) this.speech.say(i);
+    else if (this.choose.isOpen) this.choose.key(i);
+    else this.upgrade(i);
+  }
+  /** Escape closes the topmost thing, or opens the menu. */
+  back() {
+    if (this.speech.isOpen) this.speech.toggle(false);
+    else if (this.choose.isOpen) this.choose.close();
+    else this.pause();
+  }
+
+  pause() {
+    if (!this.sea || this.results.isOpen) return;
+    const { online, secret, code } = this.sea;
+    this.input.release();
+    text($('pauseHead'), online ? 'Menu' : 'Paused');
+    text($('pauseNote'), online ? 'The sea does not wait: your ship sails straight on.' : '');
+    show('invite', !!secret);
+    if (secret) text($('invite'), `Invite friends to ${code}`);
+    openDialog('pause', () => $('sea').focus({ preventScroll: true }));
+  }
+
+  /** New ship. */
+  became() {
+    const S = SHIPS[this.sim.player.kind],
+      { touch } = this.input;
+    this.sound.play('bank', 1);
+    this.hud.controls();
+    this.hud.news(
+      S.name + '!',
+      !S.ability
+        ? S.tip
+        : touch
+          ? `New button: ${ABILITY[S.ability]}.`
+          : `Press E for ${ABILITY[S.ability].toLowerCase()}.`,
+    );
+  }
+
+  /* ---------- Messages ---------- */
+
+  notice(head, words, buttons) {
+    text($('noticeHead'), head);
+    text($('noticeText'), words);
+    $('noticeRow').replaceChildren(...buttons.map(([label, go], i) => button(i ? 'alt' : 'main', label, go)));
+    const d = openDialog('notice');
+    d.oncancel = e => e.preventDefault();
+  }
+
+  noServer(mode) {
+    this.quit();
+    const close = () => $('notice').close();
+    this.notice('The online seas cannot be reached', 'Check your connection, or sail with bots meanwhile.', [
+      ['Try again', () => (close(), this.sail(mode))],
+      ['Practice with bots', () => (close(), this.practice(mode))],
+      ['Back', close],
+    ]);
+  }
+
+  /** The tab is hidden: nothing is drawn, so let go of the wheel. */
+  sleep() {
+    this.input.release();
+    if (!this.sea) return;
+    if (this.sea.online) this.sea.drift();
+    else if (this.steering) this.pause();
+  }
+  wakeUp() {
+    this.last = 0;
+    if (this.sea?.online) this.sea.wakeUp();
+  }
+
+  /** Noises the picture asks for. */
+  noise(name, x, z) {
+    if (this.phase === 'title' && name !== 'thunder') return;
+    const f = this.view.focus,
+      v = name === 'thunder' || !f ? 0.35 : clamp(1.15 - Math.hypot(x - f.x, z - f.z) / 230, 0, 1);
+    if (name === 'crack' && f && f === this.sim.player && !f.alive) this.reporter.inked();
+    else this.sound.play(name, v);
+  }
+
+  /* ---------- Every frame ---------- */
+
+  start() {
+    this.last = this.drawn = 0;
+    this.dt = 0.016;
+    this.title.open();
+    $('load').classList.add('gone');
+    setTimeout(() => $('load').remove(), 700);
+    const code = /^#([A-Za-z]{5})$/.exec(location.hash)?.[1];
+    if (code) this.crew.open(code.toUpperCase());
+    requestAnimationFrame(now => this.frame(now));
+    this.prepare();
+  }
+
+  /** Build every ship while nothing else is going on, so a new kind never causes a hitch in a fight. */
+  prepare() {
+    const kinds = [...KINDS_SHOWN, 'trader'],
+      idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 1500 }) : f => setTimeout(f, 120),
+      next = () => {
+        const kind = kinds.shift();
+        if (!kind) return;
+        shipModel(kind);
+        idle(next);
+      };
+    setTimeout(() => idle(next), 1200);
+  }
+
+  frame(now) {
+    requestAnimationFrame(t => this.frame(t));
+    if (this.last && now - this.last < LEAST_FRAME) return;
+    const took = this.last ? now - this.last : 16,
+      began = performance.now();
+    this.last = now;
+    if (this.options.quality === 'auto') this.sharp.frame(took, now);
+    // Smooth out small differences between frames, so motion looks even.
+    const real = Math.min(0.12, took / 1000);
+    this.dt += (real - this.dt) * (Math.abs(real - this.dt) > 0.02 ? 1 : 0.2);
+    this.studio.work();
+    if (this.paused) {
+      if (now - this.drawn > STILL) this.draw(now, 0, 0);
+    } else {
+      this.advance(this.dt, Math.min(took, 500) / 1000);
+      this.draw(now, this.dt, Math.min(took, 500) / 1000);
+    }
+    this.sharp.work += (performance.now() - began - this.sharp.work) * 0.06;
+  }
+
+  /** Move the sea on. sec: real seconds, also when the game cannot keep up. */
+  advance(dt, sec) {
+    const { sea } = this;
+    if (sea?.sim) {
+      if (this.steering) {
+        sea.steer(this.input.want());
+        this.input.frame(dt);
+      }
+      sea.step(dt);
+      this.wait(sec);
+      if (this.nextWatch > 0 && (this.nextWatch -= sec) <= 0) sea.watchNext();
+    } else {
+      this.demo.step(Math.min(dt, 0.05));
+      this.title.frame(dt);
+    }
+    const { sim } = this,
+      events = sim.events.splice(0);
+    for (const e of events) {
+      this.view.event(e);
+      if (this.phase !== 'title' && this.phase !== 'join') this.reporter.tell(e);
+    }
+  }
+
+  draw(now, dt, sec) {
+    this.drawn = now;
+    this.view.frame(dt);
+    const { sim } = this,
+      p = this.view.focus;
+    if (p && !this.view.stage.on) this.hud.frame(sim, p, sec);
+    this.hum(sim, dt ? p : null);
+    if (this.options.meter) this.meter();
+  }
+
+  /** Waves, wind, the roar of the hole, and music. */
+  hum(sim, p) {
+    this.sound.bed(
+      p && !this.view.stage.on
+        ? {
+            danger: clamp(1 - (Math.hypot(p.x, p.z) - 60) / 420, 0, 1) ** 1.8,
+            speed: (p.fwd || 0) / 30,
+            storm: clamp(1 + sim.stormDepth(p.x, p.z) / 120, 0, 1),
+            fight: sim.kraken.state === 'awake' ? 1 : clamp(1.4 - (p.sinceHit ?? 99) / 8, 0, 1),
+          }
+        : { danger: 0.1, title: true },
+    );
+  }
+
+  meter() {
+    const { sea, sharp } = this;
+    text($('meter'), `${Math.round(1000 / sharp.avg)} fps${sea?.online ? `, ${num(sea.ping)} ms` : ''}`);
+  }
+}
+
+function fail(big, small) {
+  text($('loadBig'), big);
+  text($('loadSmall'), small);
+}
+
+try {
+  await document.fonts.load('400 20px "Lilita One"').catch(() => {});
+  const app = new App();
+  app.start();
+  if (new URLSearchParams(location.search).has('debug')) window.undertow = app;
+} catch (err) {
+  console.error(err);
+  fail('The game could not start', `${err.message} Try another browser, or update this one.`);
+}

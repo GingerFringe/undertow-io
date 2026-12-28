@@ -1,0 +1,99 @@
+// Picking your next ship. The cards stay out of the way of steering, and always all fit on the screen.
+import { SHIPS, next } from '../../shared/ships.js';
+import { $, button, el, show, text } from './dom.js';
+import { bars } from './ships.js';
+
+const LAYOUTS = [
+  // style, narrowest and widest card. Roomiest first.
+  ['tall', 170, 230],
+  ['wide', 250, 380],
+  ['slim', 200, 380],
+  ['thin', 170, 380],
+  ['tiny', 118, 260],
+];
+
+export class Choose {
+  constructor(app) {
+    this.app = app;
+    this.offered = 0; // the ship tier already shown, so "decide later" is respected until the next one
+    $('later').onclick = () => this.close();
+    $('pick').onclick = () => this.open();
+    $('chooseGuide').onclick = () => app.guide.open(app.sim.player.kind);
+  }
+
+  get isOpen() {
+    return !$('choose').hidden;
+  }
+
+  reset() {
+    this.offered = 0;
+    this.close();
+  }
+
+  /** Offer by itself once per tier, and only when nobody is shooting at you. */
+  offer(p) {
+    show('pick', !!p.choose && p.alive && !this.isOpen);
+    if (p.choose) text($('pick'), this.app.input.touch ? 'New ship ready' : 'New ship ready (C)');
+    if (!p.choose || !p.alive) return this.close();
+    if (this.isOpen || this.offered > SHIPS[p.kind].tier || p.sinceHit < 4) return;
+    const { sim } = this.app,
+      near = o => Math.hypot(o.x - p.x, o.z - p.z) < 110,
+      foe = s => s !== p && s.alive && !s.npc && !sim.allies(s, p) && near(s);
+    if (!sim.ships.some(foe) && !sim.kraken.arms.some(near)) this.open();
+  }
+
+  open() {
+    const p = this.app.sim.player;
+    if (!p.choose) return;
+    this.at = performance.now();
+    this.offered = SHIPS[p.kind].tier + 1;
+    $('paths').replaceChildren(
+      ...next(p.kind).map((kind, i) => {
+        const S = SHIPS[kind],
+          b = button('', this.app.studio.picture(kind, this.app.look), () => this.take(kind));
+        b.append(el('b', '', this.app.input.touch ? '' : el('kbd', '', i + 1), S.name), el('p', '', S.tip), bars(kind));
+        return b;
+      }),
+    );
+    show('choose', true);
+    document.body.classList.add('choosing');
+    this.fit();
+  }
+
+  close() {
+    show('choose', false);
+    document.body.classList.remove('choosing');
+  }
+
+  take(kind) {
+    if (performance.now() - this.at < 350) return; // a click meant for the sea
+    this.app.sea.choose(kind);
+    this.close();
+  }
+
+  /** Number keys. */
+  key(n) {
+    $('paths').children[n]?.click();
+  }
+
+  /** Few rows first, then the roomiest cards, until every ship fits without scrolling. */
+  fit() {
+    if (!this.isOpen) return;
+    const box = $('choose'),
+      list = $('paths'),
+      n = list.children.length,
+      room = box.clientWidth - 24;
+    const ways = [];
+    for (let cols = n; cols > 0; cols--) for (const l of LAYOUTS) ways.push([cols, ...l]);
+    ways.sort((a, b) => (a[1] === 'tiny') - (b[1] === 'tiny')); // names alone are the last resort
+    for (const [cols, style, min, max] of ways) {
+      const w = Math.floor(Math.min(max, (room - 8 * (cols - 1)) / cols));
+      if (w < min) continue;
+      list.className = style;
+      list.style.setProperty('--w', w + 'px');
+      list.style.width = w * cols + 8 * (cols - 1) + 'px';
+      const cut = [...list.children].some(b => b.scrollWidth > b.clientWidth + 1);
+      if (!cut && box.scrollHeight <= box.clientHeight + 1) return;
+    }
+  }
+}

@@ -1,0 +1,141 @@
+// Cargo, small boats, mines and the leader's crown.
+import * as T from 'three';
+import { TAU, lerp } from '../../shared/math.js';
+import { Build, C, lit } from './build.js';
+import { hull } from './hull.js';
+import { BRASS, DARK, FLAG, IRON, LAMP, RED_LAMP, STEEL, WOOD } from './palette.js';
+
+const FLAT = [Math.PI / 2, 0, 0],
+  GOLD = lit(C('#ffc53d')),
+  COIN = lit(C('#ffd45e'));
+
+function chest(b, x, y, z, size, turn) {
+  b.box(2.6 * size, 1.3 * size, 1.8 * size, C('#8a4a24'), { at: [x, y, z], rot: [0, turn, 0] })
+    .cyl(0.9 * size, 0.9 * size, 2.6 * size, 16, C('#a5592b'), {
+      at: [x, y + 0.62 * size, z],
+      rot: [0, turn, Math.PI / 2],
+    })
+    .ball(0.42 * size, COIN, {
+      at: [x + Math.sin(turn) * 0.95 * size, y + 0.5 * size, z + Math.cos(turn) * 0.95 * size],
+    });
+}
+
+/** Cloth made of nu by nv squares between points at(u, v). */
+function cloth(b, at, nu, nv, col) {
+  for (let i = 0; i < nu; i++)
+    for (let j = 0; j < nv; j++)
+      b.quad(
+        at(i / nu, j / nv),
+        at((i + 1) / nu, j / nv),
+        at((i + 1) / nu, (j + 1) / nv),
+        at(i / nu, (j + 1) / nv),
+        col,
+      );
+}
+
+function barrelCargo() {
+  const b = new Build()
+    .cyl(0.85, 0.85, 2.3, 16, C('#a56a35'), { rot: FLAT })
+    .cyl(1, 1, 1.2, 16, C('#b27840'), { rot: FLAT });
+  for (const z of [-0.62, 0.62]) b.cyl(1.02, 1.02, 0.2, 16, BRASS, { at: [0, 0, z], rot: FLAT });
+  return b.done();
+}
+
+function raftOfCrates() {
+  const b = new Build();
+  for (let i = 0; i < 4; i++)
+    b.cyl(0.36, 0.36, 4.6, 10, C(i % 2 ? '#8f6236' : '#a37445'), { at: [(i - 1.5) * 1.05, 0, 0], rot: FLAT });
+  for (const [x, y, z, turn] of [
+    [-0.8, 1.15, -0.9, 0.2],
+    [0.9, 1.15, -0.5, -0.15],
+    [0, 1.15, 1.2, 0.5],
+    [0, 2.8, -0.5, 0.1],
+  ]) {
+    b.box(1.7, 1.6, 1.7, C('#c89452'), { at: [x, y, z], rot: [0, turn, 0] });
+    for (const d of [-0.72, 0.72]) b.box(1.8, 0.22, 1.8, DARK, { at: [x, y + d, z], rot: [0, turn, 0] });
+  }
+  return b.done();
+}
+
+function brokenBoat() {
+  const b = new Build();
+  hull(b, { L: 5, B: 2.7, H: 1.7, D: 1 }, { steps: 14, wood: C('#6d5a48') });
+  b.rod([0, 0.6, 0.6], [1.3, 5.4, 0.2], 0.28, DARK, 0.2, 10).rod([-0.6, 3.6, 0.4], [2.8, 4.3, 0.2], 0.13, DARK);
+  cloth(
+    b,
+    (u, v) => [
+      lerp(-0.4, 2.6, u),
+      lerp(1.6, 4, v) + u * 0.5 - (v < 0.01 ? Math.sin(u * 9) * 0.5 : 0),
+      0.3 + Math.sin(u * 3.1) * 0.6,
+    ],
+    5,
+    4,
+    C('#cdbfa2'),
+  );
+  chest(b, -0.6, 1.9, -2.2, 0.85, 0.4);
+  return b.done();
+}
+
+function treasureHulk() {
+  const b = new Build();
+  hull(b, { L: 8.6, B: 5, H: 3.4, D: 1.6 }, { steps: 20, wood: C('#4d4038') });
+  b.box(5.6, 2.6, 3.6, C('#5a4a3e'), { at: [0, 4.6, -6] }).box(6.2, 0.4, 4, DARK, { at: [0, 6, -6] });
+  for (const x of [-1.7, 0, 1.7]) b.box(0.9, 1, 0.2, LAMP, { at: [x, 4.6, -7.9] });
+  b.rod([0, 2, 2.5], [-0.8, 9.5, 2], 0.45, DARK, 0.32, 12)
+    .rod([0, 2, -2], [1.4, 6.5, -2], 0.42, DARK, 0.36, 12)
+    .ball(2.3, GOLD, { at: [0, 2.6, 0.4], scale: [1.35, 0.62, 1.5] });
+  chest(b, 2.4, 3.2, 3, 1, 0.8);
+  chest(b, -2.3, 3.2, -1.6, 1, -0.7);
+  return b.done();
+}
+
+const relic = () =>
+  new Build()
+    .ball(1.15, lit(C('#ffb52e')), { at: [0, 2.1, 0], scale: [0.85, 1.25, 0.85] })
+    .add(new T.TorusGeometry(1.75, 0.16, 10, 36), lit(C('#ffe19a')), { at: [0, 2.1, 0], rot: [Math.PI / 2.3, 0, 0] })
+    .cone(0.55, 0.9, 12, COIN, { at: [0, 3.8, 0] })
+    .cyl(1.3, 1.7, 0.7, 20, STEEL, { at: [0, 0.2, 0] })
+    .done();
+
+/** One model per kind of cargo, in the order of LOOT in shared/rules.js. */
+export const cargoModels = () => [barrelCargo(), raftOfCrates(), brokenBoat(), treasureHulk(), relic()];
+
+/** An attack boat, or a ghost boat. Its sail takes its owner's color. */
+export function skiffModel() {
+  const b = new Build();
+  hull(b, { L: 2.1, B: 0.85, H: 0.75, D: 0.5 }, { steps: 12, wood: WOOD });
+  b.rod([0, 0.4, 0.2], [0, 3.6, 0.2], 0.07, DARK);
+  cloth(
+    b,
+    (u, v) => [
+      (u - 0.5) * lerp(2.1, 1.3, v),
+      lerp(1, 3.3, v),
+      0.3 + Math.sin(u * Math.PI) * Math.sin(v * 2.6 + 0.3) * 0.5,
+    ],
+    6,
+    5,
+    FLAG,
+  );
+  return b.done();
+}
+
+export function mineModel() {
+  const b = new Build().ball(1.35, IRON);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
+    b.cone(0.24, 0.8, 9, STEEL, { at: [Math.cos(a) * 1.55, 0.25, Math.sin(a) * 1.55], rot: [0, -a, -Math.PI / 2] });
+  }
+  return b.ball(0.42, RED_LAMP, { at: [0, 1.4, 0] }).done();
+}
+
+export function crownModel() {
+  const RUBY = lit(C('#ff7a5c')),
+    b = new Build().cyl(1.55, 1.35, 0.8, 24, GOLD);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU,
+      x = Math.cos(a) * 1.2,
+      z = Math.sin(a) * 1.2;
+    b.cone(0.42, 1.5, 10, GOLD, { at: [x, 0.95, z] }).ball(0.22, RUBY, { at: [x, 1.8, z] });
+  }
+  return b.done();
+}

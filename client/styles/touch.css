@@ -1,0 +1,322 @@
+/* Thumb controls, and the same panels moved out of the thumbs' way. */
+#touch {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#stick {
+  position: absolute;
+  left: calc(var(--edge-l) + 84px);
+  bottom: calc(var(--edge-b) + 22px);
+  width: 128px;
+  height: 128px;
+  margin: -64px 0 0 -64px;
+  border: 3px solid #ffffff55;
+  border-radius: 50%;
+  background: #ffffff14;
+}
+#stick i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px;
+  border-radius: 50%;
+  background: #ffffffb0;
+}
+#touch button {
+  position: absolute;
+  padding: 0;
+  border: 3px solid #ffffff40;
+  border-radius: 50%;
+  background: #07303ad9;
+  font: 400 17px/1 var(--display);
+  pointer-events: auto;
+  touch-action: none;
+  overflow: hidden;
+}
+#touch button.on {
+  filter: brightness(1.6);
+}
+#touch button i {
+  position: absolute;
+  inset: 0;
+  background: #000a;
+  transform-origin: 50% 100%;
+}
+#touch #tFire {
+  right: calc(var(--edge-r) + 6px);
+  bottom: calc(var(--edge-b) + 12px);
+  width: 104px;
+  height: 104px;
+  background: #d9391dd9;
+  font-size: 24px;
+}
+#touch #tBoost {
+  right: calc(var(--edge-r) + 120px);
+  bottom: calc(var(--edge-b) + 6px);
+  width: 76px;
+  height: 76px;
+}
+#touch #tAbility {
+  right: calc(var(--edge-r) + 100px);
+  bottom: calc(var(--edge-b) + 92px);
+  width: 72px;
+  height: 72px;
+}
+#touch #tAuto {
+  right: calc(var(--edge-r) + 20px);
+  bottom: calc(var(--edge-b) + 126px);
+  width: 62px;
+  height: 62px;
+  font-size: 15px;
+}
+#touch #tAuto[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+#touch #tSpeak {
+  right: calc(var(--edge-r) + 20px);
+  bottom: calc(var(--edge-b) + 198px);
+  width: 48px;
+  height: 48px;
+  font-size: 15px;
+}
+
+.touch #map {
+  top: var(--edge-t);
+  bottom: auto;
+  width: 116px;
+  height: 116px;
+}
+.touch #mood {
+  top: calc(var(--edge-t) + 172px);
+  bottom: auto;
+  max-width: 170px;
+}
+.touch #menuB {
+  top: calc(var(--edge-t) + 122px);
+  right: var(--edge-r);
+}
+.touch #board {
+  right: calc(var(--edge-r) + 126px);
+  width: 164px;
+  padding: 8px 11px;
+}
+.touch #board li:nth-child(n + 4):not(.me),
+.touch #feed,
+.touch #ability {
+  display: none;
+}
+.touch #purse {
+  min-width: 0;
+  padding: 6px 13px 7px;
+}
+.touch #purse b {
+  font-size: 28px;
+}
+.touch #status {
+  top: calc(var(--edge-t) + 68px);
+  bottom: auto;
+  width: 176px;
+  padding: 6px 11px 9px;
+}
+.touch #hpText {
+  font-size: 16px;
+}
+.touch #wind {
+  margin-top: 5px;
+}
+.touch #levels {
+  left: var(--edge-l);
+  top: calc(var(--edge-t) + 134px);
+  bottom: auto;
+  width: 176px;
+  transform: none;
+  text-align: left;
+}
+.touch #levels b {
+  font-size: 18px;
+}
+.touch #level {
+  height: 11px;
+}
+.touch #relics {
+  position: absolute;
+  left: 184px;
+  top: 14px;
+}
+.touch #left {
+  top: calc(var(--edge-t) + 184px);
+  bottom: auto;
+  width: min(330px, calc(100vw - 24px));
+}
+.touch #pick {
+  width: 176px;
+}
+.touch #upHead {
+  min-height: 44px;
+}
+.touch #upList {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.touch #upHead[aria-expanded='false'] + #upList {
+  display: none;
+}
+.touch #upList button {
+  grid-template-columns: 1fr;
+  gap: 3px;
+  align-content: center;
+  height: 44px;
+  margin: 0;
+  padding: 4px 8px;
+  line-height: 1.1;
+}
+.touch #upList kbd,
+.touch #speak kbd {
+  display: none;
+}
+.touch #upList em i {
+  flex: 1;
+  height: 6px;
+}
+.touch #news {
+  top: 36%;
+}
+.touch #tip {
+  top: max(42%, var(--edge-t) + 334px);
+  max-width: min(86vw, 420px);
+}
+.touch #alarm {
+  top: auto;
+  bottom: calc(var(--edge-b) + 268px);
+}
+.touch #meter {
+  left: 196px;
+  top: calc(var(--edge-t) + 66px);
+}
+.touch #speak {
+  bottom: calc(var(--edge-b) + 180px);
+  grid-template-columns: repeat(2, 1fr);
+}
+.touch #match {
+  top: var(--edge-t);
+}
+
+/* While you pick a ship the cards have the bottom of the screen to themselves. */
+.touch #choose {
+  max-height: 58vh;
+}
+.choosing #touch,
+.choosing #left,
+.choosing #tip,
+.choosing #meter {
+  visibility: hidden;
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  #choose h2 {
+    width: 100%;
+    margin: 0;
+    text-align: center;
+  }
+  .touch #board {
+    display: none;
+  }
+  .touch #match {
+    left: auto;
+    right: calc(var(--edge-r) + 124px);
+    top: calc(var(--edge-t) + 4px);
+    transform: none;
+    padding: 5px 10px 7px;
+    font-size: 14px;
+  }
+  .touch #match:not(:has(.tug)) .sides {
+    display: grid;
+    justify-items: end;
+    gap: 0;
+    white-space: nowrap;
+  }
+  .touch .sides b {
+    font-size: 19px;
+  }
+  .touch .tug {
+    width: 116px;
+  }
+  #stick {
+    width: 112px;
+    height: 112px;
+  }
+  #watch {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+    padding: 8px 12px 10px;
+  }
+}
+@media (max-height: 480px) {
+  .touch #board {
+    display: none;
+  }
+  .touch #left {
+    left: calc(var(--edge-l) + 188px);
+    top: var(--edge-t);
+    width: min(320px, calc(100vw - 470px));
+  }
+  .touch #upList {
+    gap: 4px;
+  }
+  .touch #upList button {
+    height: 40px;
+    padding: 3px 6px;
+  }
+  .touch #news {
+    top: 40%;
+  }
+  .touch #tip {
+    top: auto;
+    bottom: 14px;
+    max-width: 40vw;
+  }
+  .touch #match {
+    left: auto;
+    right: calc(var(--edge-r) + 128px);
+    transform: none;
+  }
+  .touch .tug {
+    width: 150px;
+  }
+  .touch #alarm {
+    bottom: 74px;
+  }
+  .touch #stick {
+    width: 112px;
+    height: 112px;
+    left: calc(var(--edge-l) + 74px);
+    bottom: calc(var(--edge-b) + 4px);
+  }
+  .touch #relics {
+    left: 0;
+    top: 38px;
+  }
+  .touch #speak {
+    bottom: 14px;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .touch #meter {
+    left: calc(var(--edge-l) + 128px);
+    top: calc(var(--edge-t) + 8px);
+  }
+  #touch #tSpeak {
+    right: calc(var(--edge-r) + 184px);
+    bottom: calc(var(--edge-b) + 100px);
+  }
+  .touch #choose {
+    max-height: 68vh;
+    padding: 6px 10px 8px;
+    gap: 6px;
+  }
+}
