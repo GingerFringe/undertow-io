@@ -4,6 +4,8 @@ import { EMOTES } from '../../shared/protocol.js';
 import { $, cls, css, el, num, text } from './dom.js';
 
 const POP = 0.95; // seconds a number stays up
+const WALLS = '#purse, #match, #board, #menuB, #map, #status, #levels, #left, #touch button'; // no names on top of these
+const MARK = { side: 68, tall: 42, gap: 6 }; // room a name with a distance takes
 const make = {
   tag: () => el('div', 'tag', el('q'), el('span'), el('u', '', el('i'))),
   foe: () => el('div', 'foe'),
@@ -18,6 +20,8 @@ export class Signs {
     this.used = { tag: 0, foe: 0, mark: 0 };
     this.pops = [];
     this.at = {}; // screen point, reused
+    this.walls = [];
+    this.looked = 0; // when the walls were last measured
   }
 
   clear() {
@@ -133,18 +137,42 @@ export class Signs {
 
   /** A name with the distance: on the spot when you can see it, else at the edge. */
   mark(p, to, name, style = 'mark') {
-    const { view, input } = this.app;
-    const seen = this.onScreen(to.x, 9, to.z);
+    const { view } = this.app,
+      seen = this.onScreen(to.x, 9, to.z);
     let { x, y } = this.at;
-    if (!seen || this.at.x < 70 || this.at.x > view.w - 70 || this.at.y < 60) {
-      [x, y] = this.edge(p, to, 84, 110);
-      if (!input.touch && x > view.w - 260 && y > view.h - 230) y = view.h - 230; // not on top of the map
-      if (input.touch && x > view.w - 200 && y < 215) y = 215;
-    }
+    if (!seen || this.at.x < 70 || this.at.x > view.w - 70 || this.at.y < 60) [x, y] = this.edge(p, to, 84, 110);
+    [x, y] = this.dodge(x, y);
     const e = this.take('mark');
     cls(e, style);
     text(e, `${name} ${Math.round(Math.hypot(to.x - p.x, to.z - p.z) / 10) * 10} m`);
     css(e, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`);
+  }
+
+  /** The nearest place for a name that no box covers. */
+  dodge(x, y) {
+    const { w, h } = this.app.view,
+      { side, tall, gap } = MARK,
+      now = performance.now();
+    if (now - this.looked > 400) {
+      this.looked = now;
+      this.walls = [...document.querySelectorAll(WALLS)].map(e => e.getBoundingClientRect()).filter(b => b.width);
+    }
+    const free = (X, Y) =>
+      !this.walls.some(b => X + side > b.left && X - side < b.right && Y + tall > b.top && Y < b.bottom);
+    if (free(x, y)) return [x, y];
+    // The best spot is right next to some box, or level with where the name wanted to be.
+    const across = [x, ...this.walls.flatMap(b => [b.left - side - gap, b.right + side + gap])],
+      down = [y, ...this.walls.flatMap(b => [b.top - tall - gap, b.bottom + gap])];
+    let best = [x, y],
+      least = Infinity;
+    for (const X of across)
+      for (const Y of down) {
+        const far = Math.hypot(X - x, Y - y);
+        if (far >= least || X < side || X > w - side || Y < 0 || Y > h - tall || !free(X, Y)) continue;
+        least = far;
+        best = [X, Y];
+      }
+    return best;
   }
 
   /** The way to the nearest harbor, only when you have a reason to go. */
