@@ -84,6 +84,7 @@ const middle = list => (list.length ? list.sort((x, y) => x - y)[list.length >> 
 
 function report({ kinds, ends, levels, royale, tides, broken }) {
   const rows = Object.entries(kinds)
+    .filter(([, k]) => k.min > 0)
     .map(([kind, k]) => ({ kind, tier: SHIPS[kind].tier, ...k, score: (k.sinks + 3) / (k.sunk + 3) }))
     .sort((a, b) => a.tier - b.tier || b.score - a.score);
   for (const r of rows)

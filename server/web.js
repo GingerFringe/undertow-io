@@ -106,7 +106,7 @@ export function allow(ip, max, seconds) {
 }
 
 // Game sites that may show the game, and where their copies of it run.
-const PORTALS = ['crazygames.com', 'itch.io', 'itch.zone', 'newgrounds.com', 'ungrounded.net', 'iogames.space'],
+const PORTALS = ['crazygames.com', 'itch.io', 'itch.zone', 'iogames.space'],
   WITH_ADS = ['crazygames.com'];
 
 /** True for a page on one of these sites. */

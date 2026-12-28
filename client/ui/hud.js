@@ -49,7 +49,7 @@ export class Hud {
       p = app.sim?.player,
       own = !!app.sea && app.phase === 'play' && !!p?.alive,
       S = p && SHIPS[p.kind];
-    for (const id of ['purse', 'status', 'levels', 'left']) show(id, own);
+    for (const id of ['strip', 'left']) show(id, own);
     show('ability', own && !!S.ability);
     show('watch', app.phase === 'watch');
     if (own && S.ability) {

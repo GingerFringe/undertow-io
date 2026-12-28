@@ -432,7 +432,7 @@
   .touch #upList {
     left: calc(100% + 8px);
     top: 44px;
-    width: min(400px, calc(100vw - 368px));
+    width: min(400px, calc(100vw - 266px - var(--edge-l) - var(--edge-r)));
   }
   .touch #upList button {
     height: 44px;
@@ -456,12 +456,5 @@
   }
   .touch #chooseTip {
     min-height: 1.25em;
-  }
-}
-@media (max-height: 480px) and (max-width: 640px) {
-  .touch #upList {
-    left: 0;
-    top: calc(100% + 6px);
-    width: 300px;
   }
 }

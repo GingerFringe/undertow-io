@@ -79,10 +79,10 @@ pages then ask people to reload.
 
 ## Copies on game sites
 
-| Site                | What to upload                                                                                             |
-| ------------------- | ---------------------------------------------------------------------------------------------------------- |
-| itch.io, Newgrounds | The folder `portals/frame` as a zip. It only shows the real page, so it never needs an update.             |
-| CrazyGames          | `npm run build -- --portal crazygames`, then the contents of `dist-crazygames` as a zip. It has their ads. |
+| Site       | What to upload                                                                                             |
+| ---------- | ---------------------------------------------------------------------------------------------------------- |
+| itch.io    | The folder `portals/frame` as a zip. It only shows the real page, so it never needs an update.             |
+| CrazyGames | `npm run build -- --portal crazygames`, then the contents of `dist-crazygames` as a zip. It has their ads. |
 
 Such a copy talks to the server at the `homepage` in `package.json`. The sites that may do that are listed at `PORTALS`
 in `server/web.js`. The game's own page has no ads: `client/ads.js` only wakes up in a copy made for a site with ads.
