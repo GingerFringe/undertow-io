@@ -221,6 +221,9 @@ test('game sites may show the game, strangers may not', async () => {
     assert.ok(!onPortal(bad), String(bad));
   assert.ok(showsAds('https://www.crazygames.com') && !showsAds('https://x.itch.zone'));
   assert.ok(HEADERS['content-security-policy'].includes('https://*.itch.zone'));
+  // A list that only shows the page gets no say over the game itself.
+  assert.ok(HEADERS['content-security-policy'].includes('https://gamesbyai.win'));
+  assert.ok(!onPortal('https://www.gamesbyai.win'));
   const ask = origin => answer(new Request('http://x/api/top', { headers: { origin } }), harborAt(), origin);
   assert.equal(
     (await ask('https://a.crazygames.com')).headers.get('access-control-allow-origin'),

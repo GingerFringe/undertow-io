@@ -107,7 +107,8 @@ export function allow(ip, max, seconds) {
 
 // Game sites that may show the game, and where their copies of it run.
 const PORTALS = ['crazygames.com', 'itch.io', 'itch.zone', 'iogames.space'],
-  WITH_ADS = ['crazygames.com'];
+  WITH_ADS = ['crazygames.com'],
+  FRAMES = [...PORTALS, 'gamesbyai.win']; // these may show the game's own page inside theirs
 
 /** True for a page on one of these sites. */
 export function onPortal(origin, sites = PORTALS) {
@@ -136,7 +137,7 @@ export const HEADERS = {
     "img-src 'self' data: blob:",
     "style-src 'self' 'unsafe-inline'",
     "connect-src 'self' ws: wss:",
-    `frame-ancestors 'self' ${PORTALS.flatMap(s => [`https://${s}`, `https://*.${s}`]).join(' ')}`,
+    `frame-ancestors 'self' ${FRAMES.flatMap(s => [`https://${s}`, `https://*.${s}`]).join(' ')}`,
   ].join('; '),
   'referrer-policy': 'no-referrer',
   'x-content-type-options': 'nosniff',
