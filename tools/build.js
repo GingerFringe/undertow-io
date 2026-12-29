@@ -18,7 +18,7 @@ function howToPlay() {
       const all = Object.values(SHIPS).filter(s => s.tier === tier && s !== SHIPS.trader);
       return `<h3>${tier ? `From level ${level}` : 'Where you start'}</h3>\n${list(all, ' class="ships"')}`;
     });
-  return readFileSync('client/how-to-play.html', 'utf8')
+  return readFileSync('client/search/how-to-play.html', 'utf8')
     .replace('<!-- modes -->', list(Object.values(MODES)))
     .replace('<!-- ships -->', ships.join('\n'));
 }
@@ -53,7 +53,10 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
       .replace('</title>', home && !portal ? `</title>\n    <link rel="canonical" href="${home}" />` : '</title>');
   writeFileSync(`${out}/index.html`, page);
   cpSync('client/public', out, { recursive: true });
-  if (!portal) writeFileSync(`${out}/how-to-play.html`, howToPlay());
+  if (!portal) {
+    cpSync('client/search', out, { recursive: true });
+    writeFileSync(`${out}/how-to-play.html`, howToPlay());
+  }
   // An older address has to be able to ask whether the real one answers.
   const lines = Object.entries(HEADERS).map(([k, v]) => `  ${k}: ${v.replace("connect-src 'self'", `$& ${home}`)}`);
   writeFileSync(

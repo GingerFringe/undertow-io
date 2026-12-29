@@ -85,7 +85,8 @@ blocks the new address: see `client/moving.js`.
 
 ## Copies on game sites
 
-The files are ready in `portals/uploads`, together with the covers and pictures these sites ask for.
+The files are ready in `portals/uploads`, together with the covers, trailers and short clips for these sites and for
+social media.
 
 | Site       | What to upload                                                                                                      |
 | ---------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -98,9 +99,9 @@ in `server/web.js`, and `FRAMES` adds the lists that only show the real page. Th
 
 ## Being found
 
-`client/how-to-play.html` is a public guide at `/how-to-play`. The build fills in the modes and every ship. Search engines
-find both pages through `client/public/sitemap.xml`. The text file with the long name next to it proves to IndexNow (Bing
-and others) that a "this page changed" message really comes from this site.
+`client/search` only goes to the game's own address. `how-to-play.html` is a public guide, and the build fills in the modes
+and every ship. Search engines find both pages through `sitemap.xml`. The text file with the long name proves to IndexNow
+(Bing and others) that a "this page changed" message really comes from this site.
 
 ## How online play works
 
