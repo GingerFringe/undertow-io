@@ -94,6 +94,7 @@ social media.
 | CrazyGames | `undertow-crazygames.zip`, with their ads. It is `npm run build -- --portal crazygames`, zipped without `_headers`.                     |
 | Y8         | `undertow-y8.zip`, with their ads: `npm run build -- --portal y8`, zipped the same way. Pictures and video beside it.                   |
 | GamePix    | `undertow-gamepix.zip`, with their ads and invites: `npm run build -- --portal gamepix`, zipped the same way. Icon and cover beside it. |
+| Kongregate | `undertow-kongregate.zip`, without ads, links or codes for other devices: `npm run build -- --portal kongregate`, zipped the same way.  |
 
 Such a copy talks to the server at the `homepage` in `package.json`. The sites that may do that are listed at `PORTALS`
 in `server/web.js`, and `FRAMES` adds the lists that only show the real page. The game's own page has no ads:

@@ -75,7 +75,7 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
   writeFileSync(`${out}/index.html`, portal ? copy : page);
   cpSync('client/public', out, { recursive: true });
   if (portal) rmSync(`${out}/cover.jpg`);
-  if (portal === 'gamepix') rmSync(`${out}/privacy.html`); // see STRICT in client/where.js
+  if (portal === 'gamepix' || portal === 'kongregate') rmSync(`${out}/privacy.html`); // see LINKS in client/where.js
   if (!portal) {
     cpSync('client/site', out, { recursive: true });
     writeFileSync(`${out}/how-to-play.html`, howToPlay());

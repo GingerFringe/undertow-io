@@ -1,6 +1,6 @@
 // Playing with friends: make a private sea, or type the code of one.
+/* global PORTAL */
 import { MODES } from '../../shared/modes.js';
-import { STRICT } from '../where.js';
 import { $, copy, openDialog, show, text } from './dom.js';
 
 export class Crew {
@@ -56,7 +56,7 @@ export class Crew {
     if (await portal.invite()) return 'Pick your friends';
     const url = await portal.link(code),
       words = `Play Undertow.io with me! ${url || `Press "Play with friends" and type ${code}.`}`;
-    if (url && !STRICT && navigator.share && matchMedia('(pointer: coarse)').matches)
+    if (url && !PORTAL && navigator.share && matchMedia('(pointer: coarse)').matches)
       try {
         await navigator.share({ title: 'Undertow.io', text: 'Play Undertow.io with me!', url });
         return 'Shared';

@@ -30,7 +30,7 @@ import { Speech } from './ui/speech.js';
 import { Title } from './ui/title.js';
 import { Yard } from './ui/yard.js';
 import { View } from './view/index.js';
-import { SERVER, STRICT } from './where.js';
+import { SERVER } from './where.js';
 
 const THUMBS = matchMedia('(pointer: coarse)').matches,
   DEFAULTS = {
@@ -137,8 +137,8 @@ class App {
       if (this.phase === 'title') this.title.place();
     });
     document.addEventListener('visibilitychange', () => (document.hidden ? this.sleep() : this.wakeUp()));
-    if (PORTAL && !STRICT) {
-      // The page around the game is not ours. Someone who clicks there is not steering any more.
+    if (PORTAL && PORTAL !== 'gamepix') {
+      // The page around the game is not ours. Someone who clicks there is not steering any more. (GamePix wants it to go on.)
       addEventListener('blur', () => this.sleep());
       for (const back of ['focus', 'pointerdown']) addEventListener(back, () => this.asleep && this.wakeUp(), true);
     }
@@ -640,7 +640,7 @@ async function start() {
   await Promise.all([document.fonts.load('400 20px "Lilita One"').catch(() => {}), moveIn()]);
   const app = new App();
   app.start();
-  if (!STRICT) announce(app.profile);
+  if (PORTAL !== 'gamepix') announce(app.profile); // they allow nobody else to count visitors
   if (new URLSearchParams(location.search).has('debug')) window.undertow = app;
 }
 

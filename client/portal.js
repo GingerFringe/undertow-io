@@ -33,7 +33,7 @@ export class Portal {
 
   /** The page is ready to be shown. */
   open() {
-    if (PORTAL) this.load().catch(err => console.warn('No portal:', err));
+    if (connect) this.load().catch(err => console.warn('No portal:', err));
   }
 
   async load() {

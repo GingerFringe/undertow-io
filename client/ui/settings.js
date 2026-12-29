@@ -1,6 +1,6 @@
 // The settings page.
 /* global PORTAL */
-import { STRICT } from '../where.js';
+import { LINKS } from '../where.js';
 import { $, button, copy, el, openDialog, text } from './dom.js';
 
 const KEYS = [
@@ -84,9 +84,9 @@ export class Settings {
       this.group(
         'About',
         el('p', 'dim', 'Made with three.js. Lettering: Lilita One and Rubik. Name filter: obscenity. '),
-        STRICT
-          ? 'The game server keeps your captain name, coins, skins and scores, but nothing about who you are.'
-          : Object.assign(el('a', '', 'Licenses'), { href: 'licenses.txt', target: '_blank', rel: 'noopener' }),
+        LINKS
+          ? Object.assign(el('a', '', 'Licenses'), { href: 'licenses.txt', target: '_blank', rel: 'noopener' })
+          : 'The game server keeps your captain name, coins, skins and scores, but nothing about who you are.',
       ),
     );
   }
@@ -153,6 +153,11 @@ export class Settings {
 
   /** The private code that carries coins and skins to another device. */
   captain() {
+    if (PORTAL === 'kongregate') {
+      // They allow no accounts but their own, and this code works like one.
+      const say = el('p', 'dim', 'Your coins and skins stay on this device.');
+      return this.group('Your captain', say, this.app.sea ? null : this.eraser(say));
+    }
     const { profile, title } = this.app,
       shown = el('output', 'secret', '••••• ••••• ••••• •••••'),
       note = el(
@@ -205,7 +210,7 @@ export class Settings {
         'div',
         'line',
         PORTAL ? null : Object.assign(el('a', '', 'How to play'), { href: 'how-to-play', target: '_blank' }),
-        STRICT ? null : Object.assign(el('a', '', 'Privacy'), { href: 'privacy.html', target: '_blank' }),
+        LINKS ? Object.assign(el('a', '', 'Privacy'), { href: 'privacy.html', target: '_blank' }) : null,
         this.app.sea ? null : this.eraser(note),
       ),
     );
