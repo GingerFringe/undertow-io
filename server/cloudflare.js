@@ -55,7 +55,7 @@ export class SeaObject extends DurableObject {
     this.empty = 0; // someone is on the way in
     const [mine, theirs] = Object.values(new WebSocketPair());
     mine.accept();
-    connect(mine, () => this.room, showsAds(request.headers.get('origin')));
+    connect(mine, () => this.room, showsAds(request.headers.get('origin'), new URL(request.url)));
     this.sail();
     return new Response(null, { status: 101, webSocket: theirs });
   }

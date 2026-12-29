@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import { TICK } from '../shared/protocol.js';
 import { Harbor } from './harbor.js';
 import { Room } from './room.js';
-import { HEADERS, answer, connect, roomCode, sameSite, showsAds } from './web.js';
+import { HEADERS, NOT_GAMEPIX, answer, connect, roomCode, sameSite, showsAds } from './web.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -35,7 +35,7 @@ function readSite(dir) {
       zip: f.name.endsWith('.woff2') ? null : gzipSync(body),
     };
   }
-  files['/'] = files['/index.html'];
+  for (const f of Object.keys(files)) if (f.endsWith('/index.html')) files[f.slice(0, -10)] = files[f];
   return files;
 }
 
@@ -84,10 +84,12 @@ export function startServer({ port = 8080, host = '0.0.0.0', data = 'data/harbor
       res.writeHead(404, HEADERS).end('Not found');
       return;
     }
+    const headers = { ...HEADERS };
+    if (url.pathname.startsWith('/gamepix/')) for (const h of NOT_GAMEPIX) delete headers[h];
     const zip = f.zip && /\bgzip\b/.test(req.headers['accept-encoding'] || ''),
-      keep = url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
+      keep = url.pathname.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
     res.writeHead(200, {
-      ...HEADERS,
+      ...headers,
       'content-type': f.type,
       'cache-control': keep,
       ...(zip && { 'content-encoding': 'gzip' }),
@@ -97,10 +99,11 @@ export function startServer({ port = 8080, host = '0.0.0.0', data = 'data/harbor
 
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 2048 });
   server.on('upgrade', (req, socket, head) => {
-    const code = roomCode(new URL(req.url, 'http://localhost').pathname),
+    const url = new URL(req.url, 'http://localhost'),
+      code = roomCode(url.pathname),
       room = code && sameSite(req.headers.origin, req.headers.host) && openRoom(code);
     if (!room) return socket.destroy();
-    sockets.handleUpgrade(req, socket, head, ws => connect(ws, () => room, showsAds(req.headers.origin)));
+    sockets.handleUpgrade(req, socket, head, ws => connect(ws, () => room, showsAds(req.headers.origin, url)));
   });
 
   const stop = () => {

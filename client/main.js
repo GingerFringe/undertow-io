@@ -201,7 +201,7 @@ class App {
     this.phase = 'join';
     this.sound.start();
     this.notice('Going aboard', MODES[mode].name, [['Cancel', () => this.quit()]]);
-    const url = new URL(`play/${code}`, SERVER);
+    const url = new URL(`play/${code}${PORTAL === 'gamepix' ? '?on=gamepix' : ''}`, SERVER);
     url.protocol = url.protocol.replace('http', 'ws');
     const { token, captain, color } = this.profile;
     this.sea = new OnlineSea(

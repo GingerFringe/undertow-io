@@ -278,10 +278,12 @@ test('game sites may show the game, strangers may not', async () => {
   assert.ok(onPortal('https://undertow.game-files.crazygames.com') && onPortal('https://html-classic.itch.zone'));
   for (const bad of [null, 'null', 'https://crazygames.com.evil.net', 'https://evilitch.io', 'http://x.itch.io'])
     assert.ok(!onPortal(bad), String(bad));
-  assert.ok(
-    ['www.crazygames.com', 'storage.y8.com', 'games.builds.gamepix.com'].every(s => showsAds('https://' + s)) &&
-      !showsAds('https://x.itch.zone'),
-  );
+  const own = new URL('https://undertowio.com/play/ABCDE'),
+    copy = new URL('https://undertowio.com/play/ABCDE?on=gamepix');
+  for (const s of ['www.crazygames.com', 'storage.y8.com', 'games.builds.gamepix.com'])
+    assert.ok(showsAds('https://' + s, own), s);
+  assert.ok(!showsAds('https://x.itch.zone', own) && !showsAds('https://undertowio.com', own));
+  assert.ok(showsAds('https://undertowio.com', copy), "GamePix's copy at our own address");
   assert.ok(HEADERS['content-security-policy'].includes('https://*.itch.zone'));
   // A list that only shows the page gets no say over the game itself.
   assert.ok(HEADERS['content-security-policy'].includes('https://gamesbyai.win'));

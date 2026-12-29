@@ -125,7 +125,8 @@ export function onPortal(origin, sites = PORTALS) {
   const { hostname } = new URL(origin);
   return sites.some(s => hostname.endsWith('.' + s));
 }
-export const showsAds = origin => onPortal(origin, WITH_ADS);
+/** The copy for GamePix that runs at /gamepix/ comes from our own address, so it has to say what it is. */
+export const showsAds = (origin, url) => onPortal(origin, WITH_ADS) || url.searchParams.get('on') === 'gamepix';
 
 /** Only pages from this very site or a game site above may open a game connection. */
 export function sameSite(origin, host) {
@@ -154,3 +155,5 @@ export const HEADERS = {
   'cross-origin-embedder-policy': 'require-corp',
   'cross-origin-resource-policy': 'cross-origin',
 };
+/** Not sent with the copy at /gamepix/: it needs GamePix's own code, and all of their partner sites may show it. */
+export const NOT_GAMEPIX = ['content-security-policy', 'referrer-policy', 'cross-origin-embedder-policy'];

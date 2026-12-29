@@ -2,7 +2,7 @@
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { build } from 'esbuild';
-import { HEADERS } from '../server/web.js';
+import { HEADERS, NOT_GAMEPIX } from '../server/web.js';
 import { MODES } from '../shared/modes.js';
 import { SHIPS, TIERS } from '../shared/ships.js';
 
@@ -78,6 +78,7 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
   if (portal === 'gamepix' || portal === 'kongregate') rmSync(`${out}/privacy.html`); // see LINKS in client/where.js
   if (!portal) {
     cpSync('client/site', out, { recursive: true });
+    cpSync('portals/gamepix', `${out}/gamepix`, { recursive: true }); // finished: it only changes after GamePix's review
     writeFileSync(`${out}/how-to-play.html`, howToPlay());
     writeFileSync(`${out}/ads.txt`, `google.com, ${ADSENSE}, DIRECT, f08c47fec0942fa0\n`);
   }
@@ -85,7 +86,15 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
   const lines = Object.entries(HEADERS).map(([k, v]) => `  ${k}: ${v.replace("connect-src 'self'", `$& ${home}`)}`);
   writeFileSync(
     `${out}/_headers`,
-    `/*\n${lines.join('\n')}\n/assets/*\n  cache-control: public, max-age=31536000, immutable\n`,
+    [
+      '/*',
+      ...lines,
+      '/gamepix/*',
+      ...NOT_GAMEPIX.map(h => `  ! ${h}`),
+      '  x-robots-tag: noindex',
+      ...['/assets/*', '/gamepix/assets/*'].flatMap(p => [p, '  cache-control: public, max-age=31536000, immutable']),
+      '',
+    ].join('\n'),
   );
   return files.map(([f, o]) => ({ file: f, kb: Math.round(o.bytes / 1024) }));
 }
