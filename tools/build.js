@@ -51,7 +51,8 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
       .replace('main.js', named('client/main.js', '.js'))
       .replace('content="cover.jpg"', `content="${home}cover.jpg"`)
       .replace('</title>', home && !portal ? `</title>\n    <link rel="canonical" href="${home}" />` : '</title>');
-  writeFileSync(`${out}/index.html`, page);
+  // Game sites do not want links that lead away from them.
+  writeFileSync(`${out}/index.html`, portal ? page.replace(/<nav id="pages".*?<\/nav>/s, '') : page);
   cpSync('client/public', out, { recursive: true });
   if (!portal) {
     cpSync('client/site', out, { recursive: true });
