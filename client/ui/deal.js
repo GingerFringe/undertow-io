@@ -17,13 +17,12 @@ export class Deal {
 
   /** d: { price, gold, seconds, how, by, ad }. Practice has no time limit, and only the server offers an ad. */
   open(d) {
-    const { ads } = this.app;
     this.d = d;
     text($('dealHead'), reason(d));
     text($('dealText'), `You carry ${num(d.gold)} gold. Sail on with your ship, level and upgrades?`);
     text($('dealPay').lastChild, `${num(d.price)} gold`);
     show('dealPay', d.price > 0);
-    show('dealAd', d.ad && ads.ready);
+    show('dealAd', d.ad && this.app.portal.hasAds);
     show('dealLeft', !!d.seconds);
     $('dealPay').disabled = $('dealNo').disabled = $('dealAd').disabled = false;
     openDialog('deal');
@@ -40,10 +39,10 @@ export class Deal {
   }
 
   async watchAd() {
-    const { ads, sea } = this.app;
+    const { portal, sea } = this.app;
     $('dealAd').disabled = true;
     sea.say('ad'); // the clock waits for it
-    const seen = await ads.reward();
+    const seen = await portal.reward();
     if (seen) sea.say('ad raise');
     else $('dealAd').hidden = true;
   }

@@ -1,9 +1,6 @@
 // Playing with friends: make a private sea, or type the code of one.
 import { MODES } from '../../shared/modes.js';
-import { SERVER } from '../where.js';
 import { $, copy, openDialog, show, text } from './dom.js';
-
-const linkTo = code => `${SERVER}#${code}`;
 
 export class Crew {
   constructor(app) {
@@ -52,7 +49,7 @@ export class Crew {
 
   /** Copy or share the way into this sea. */
   async invite(code) {
-    const url = linkTo(code),
+    const url = this.app.portal.link(code),
       words = `Play Undertow.io with me! ${url}`;
     if (navigator.share && matchMedia('(pointer: coarse)').matches)
       try {

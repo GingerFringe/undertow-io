@@ -5,9 +5,9 @@ import { STATS } from '../shared/rules.js';
 import { SHIPS } from '../shared/ships.js';
 import { Sim } from '../shared/sim/index.js';
 import { shipModel } from './models/ship.js';
-import { Ads } from './ads.js';
 import { Input } from './input.js';
 import { moveIn, moveOut } from './moving.js';
+import { Portal } from './portal.js';
 import { Profile } from './profile.js';
 import { Reporter } from './reporter.js';
 import { OnlineSea } from './sea/online.js';
@@ -82,7 +82,7 @@ class App {
     this.choose = new Choose(this);
     this.results = new Results(this);
     this.deal = new Deal(this);
-    this.ads = new Ads(this);
+    this.portal = new Portal(this);
     this.guide = new Guide(this);
     this.settings = new Settings(this);
     this.crew = new Crew(this);
@@ -233,7 +233,7 @@ class App {
         this.grudge = over.by?.i;
       },
       deal: d => {
-        if (!d.price && !(d.ad && this.ads.ready)) return this.sea.raise(false); // too poor, and no ads here
+        if (!d.price && !(d.ad && this.portal.hasAds)) return this.sea.raise(false); // too poor, and no ads here
         this.offer = { ...d, until: performance.now() + (d.seconds || 0) * 1000 };
         this.sunk(d.how); // already told, unless the connection was gone at the time
       },
@@ -251,7 +251,7 @@ class App {
     else this.results.close();
     if (fresh) this.view.show(sim);
     this.phase = 'play';
-    this.ads.playing(true);
+    this.portal.playing(true);
     this.over = this.offer = this.watching = null;
     this.deal.close();
     this.view.stage.on = false;
@@ -264,6 +264,7 @@ class App {
     this.input.reset();
     this.hud.reset();
     this.reporter.reset();
+    this.portal.room();
     if (this.sea.secret) history.replaceState(null, '', '#' + this.sea.code);
     if (!this.results.isOpen) $('sea').focus({ preventScroll: true });
     this.greet(sim, first);
@@ -299,7 +300,7 @@ class App {
     this.endVoyage();
   }
   endVoyage() {
-    this.ads.playing(false);
+    this.portal.playing(false);
     this.choose.close();
     this.speech.toggle(false);
     this.input.release();
@@ -325,7 +326,7 @@ class App {
     this.deal.close();
     this.phase = 'play';
     this.grudge = by?.i;
-    this.ads.playing(true);
+    this.portal.playing(true);
     this.view.focus = this.sim.player;
     this.view.rig.reset();
     this.input.reset();
@@ -339,7 +340,7 @@ class App {
     const { sim, sea } = this;
     if (!sea) return;
     this.results.close();
-    await this.ads.between();
+    await this.portal.between();
     if (sea !== this.sea) return; // left meanwhile
     if (sim.storm && sea.online && this.phase !== 'play') {
       // In a private sea, or right after a match, the next one starts by itself.
@@ -371,9 +372,10 @@ class App {
 
   /** Close the sea without touching the page. */
   leave() {
-    this.ads.playing(false);
+    this.portal.playing(false);
     this.sea?.close();
     this.sea = null;
+    this.portal.room();
     this.ticket = null;
   }
 

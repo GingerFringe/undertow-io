@@ -58,7 +58,8 @@ export class Settings {
         this.choice('Sharpness', 'quality', { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' }),
         this.toggle('Camera shake', 'shake'),
         this.toggle('Show frame rate and ping', 'meter'),
-        document.fullscreenEnabled &&
+        !PORTAL && // game sites have their own button
+          document.fullscreenEnabled &&
           this.line(
             'Full screen',
             button('alt', document.fullscreenElement ? 'Leave' : 'Enter', () => this.fullscreen()),

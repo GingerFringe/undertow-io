@@ -14,6 +14,7 @@ const GAP = {
   splash: 0.07,
   pick: 0.04,
 };
+const LOUD = 0.8; // room for a whole fleet firing at once
 const off = (f, by = 0.07) => f * (1 + (Math.random() * 2 - 1) * by); // never exactly the same twice
 
 // name: (sound, loudness, size) => what it is made of. b: a burst of noise. t: a tone.
@@ -204,10 +205,10 @@ export class Sound {
     }
     const A = (this.ctx = new AudioContext()),
       soft = A.createDynamicsCompressor(),
-      last = A.createGain(),
+      all = (this.all = A.createGain()),
       seconds = 3;
-    last.gain.value = 0.8; // room for a whole fleet firing at once
-    soft.connect(last).connect(A.destination);
+    all.gain.value = this.silent ? 0 : LOUD;
+    soft.connect(all).connect(A.destination);
     this.out = A.createGain();
     this.out.connect(soft);
     this.tune = A.createGain();
@@ -231,6 +232,12 @@ export class Sound {
     if (!this.ctx) return;
     this.out.gain.setTargetAtTime(volume, this.ctx.currentTime, 0.05);
     this.tune.gain.setTargetAtTime(music * 0.8, this.ctx.currentTime, 0.1);
+  }
+
+  /** No sound at all for a while, whatever the volume is. */
+  hush(on) {
+    this.silent = on;
+    this.all?.gain.setTargetAtTime(on ? 0 : LOUD, this.ctx.currentTime, 0.05);
   }
 
   loop(freq, q, type) {
