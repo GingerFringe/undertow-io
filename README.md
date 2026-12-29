@@ -88,11 +88,11 @@ blocks the new address: see `client/moving.js`.
 The files are ready in `portals/uploads`, together with the covers, trailers and short clips for these sites and for
 social media.
 
-| Site       | What to upload                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------- |
-| itch.io    | `undertow-itch.zip`, made from `portals/frame`. It only shows the real page, so it never needs an update.           |
-| CrazyGames | `undertow-crazygames.zip`, with their ads. It is `npm run build -- --portal crazygames`, zipped without `_headers`. |
-| Y8         | `undertow-y8.zip`, with their ads: `npm run build -- --portal y8`, zipped the same way.                             |
+| Site       | What to upload                                                                                                        |
+| ---------- | --------------------------------------------------------------------------------------------------------------------- |
+| itch.io    | `undertow-itch.zip`, made from `portals/frame`. It only shows the real page, so it never needs an update.             |
+| CrazyGames | `undertow-crazygames.zip`, with their ads. It is `npm run build -- --portal crazygames`, zipped without `_headers`.   |
+| Y8         | `undertow-y8.zip`, with their ads: `npm run build -- --portal y8`, zipped the same way. Pictures and video beside it. |
 
 Such a copy talks to the server at the `homepage` in `package.json`. The sites that may do that are listed at `PORTALS`
 in `server/web.js`, and `FRAMES` adds the lists that only show the real page. The game's own page has no ads:
