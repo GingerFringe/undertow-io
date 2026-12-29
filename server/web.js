@@ -106,8 +106,8 @@ export function allow(ip, max, seconds) {
 }
 
 // Game sites that may show the game, and where their copies of it run.
-const PORTALS = ['crazygames.com', 'itch.io', 'itch.zone', 'iogames.space'],
-  WITH_ADS = ['crazygames.com'],
+const PORTALS = ['crazygames.com', 'y8.com', 'itch.io', 'itch.zone', 'iogames.space'],
+  WITH_ADS = ['crazygames.com', 'y8.com'],
   FRAMES = [...PORTALS, 'gamesbyai.win']; // these may show the game's own page inside theirs
 
 /** True for a page on one of these sites. */

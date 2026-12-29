@@ -1,4 +1,5 @@
 // Starts everything and runs the loop. One App: the title page with a sea behind it, or a voyage.
+/* global PORTAL */
 import { clamp } from '../shared/math.js';
 import { MODES } from '../shared/modes.js';
 import { STATS } from '../shared/rules.js';
@@ -132,6 +133,11 @@ class App {
       if (this.phase === 'title') this.title.place();
     });
     document.addEventListener('visibilitychange', () => (document.hidden ? this.sleep() : this.wakeUp()));
+    if (PORTAL) {
+      // The page around the game is not ours. Someone who clicks there is not steering any more.
+      addEventListener('blur', () => this.sleep());
+      for (const back of ['focus', 'pointerdown']) addEventListener(back, () => this.asleep && this.wakeUp(), true);
+    }
     addEventListener('pagehide', () => this.sea?.close());
   }
 
@@ -487,16 +493,26 @@ class App {
 
   /** The tab is hidden: nothing is drawn, so let go of the wheel. */
   sleep() {
+    if (this.asleep) return;
+    this.asleep = true;
     this.input.release();
     this.sound.sleep(true);
     if (!this.sea) return;
-    if (this.sea.online) this.sea.drift();
-    else if (this.steering) this.pause();
+    if (!this.sea.online) return this.steering && this.pause();
+    this.sea.drift();
+    if (this.steering && !document.hidden) this.hud.news('Click to sail on', 'Your ship drifts while you are away.', 5);
   }
   wakeUp() {
+    this.asleep = false;
     this.last = 0;
     this.sound.sleep(false);
     if (this.sea?.online) this.sea.wakeUp();
+  }
+
+  takeFocus() {
+    focus();
+    $('sea').focus({ preventScroll: true });
+    if (document.hasFocus()) this.wakeUp();
   }
 
   /** Noises the picture asks for. */
@@ -560,7 +576,7 @@ class App {
     const { sea } = this;
     if (sea?.sim) {
       if (this.steering) {
-        sea.steer(this.input.want());
+        if (!this.asleep) sea.steer(this.input.want());
         this.input.frame(dt);
       }
       sea.step(dt);

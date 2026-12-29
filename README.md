@@ -92,10 +92,11 @@ social media.
 | ---------- | ------------------------------------------------------------------------------------------------------------------- |
 | itch.io    | `undertow-itch.zip`, made from `portals/frame`. It only shows the real page, so it never needs an update.           |
 | CrazyGames | `undertow-crazygames.zip`, with their ads. It is `npm run build -- --portal crazygames`, zipped without `_headers`. |
+| Y8         | `undertow-y8.zip`, with their ads: `npm run build -- --portal y8`, zipped the same way.                             |
 
 Such a copy talks to the server at the `homepage` in `package.json`. The sites that may do that are listed at `PORTALS`
 in `server/web.js`, and `FRAMES` adds the lists that only show the real page. The game's own page has no ads:
-`client/portal.js` only wakes up in a copy made for a site with ads.
+`client/portal.js` only wakes up in a copy made for a site with ads. What each site can do is listed at `SITES` there.
 
 ## Google AdSense
 

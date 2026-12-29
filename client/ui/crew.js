@@ -23,7 +23,9 @@ export class Crew {
     text($('crewHead'), code ? 'Your friend is waiting' : 'Play with friends');
     text(
       $('crewText'),
-      code ? 'Type a name and jump in.' : 'Start a private sea and send your friends the link. They need no account.',
+      code
+        ? 'Type a name and jump in.'
+        : 'Start a private sea, then invite your friends from its menu. They need no account.',
     );
     show('crewNew', !code);
     $('crewName').value = this.app.profile.name;
@@ -50,14 +52,14 @@ export class Crew {
   /** Copy or share the way into this sea. */
   async invite(code) {
     const url = this.app.portal.link(code),
-      words = `Play Undertow.io with me! ${url}`;
-    if (navigator.share && matchMedia('(pointer: coarse)').matches)
+      words = `Play Undertow.io with me! ${url || `Press "Play with friends" and type ${code}.`}`;
+    if (url && navigator.share && matchMedia('(pointer: coarse)').matches)
       try {
         await navigator.share({ title: 'Undertow.io', text: 'Play Undertow.io with me!', url });
         return 'Shared';
       } catch {
         return '';
       }
-    return (await copy(words)) ? 'Link copied' : `The code is ${code}`;
+    return url && (await copy(words)) ? 'Link copied' : `The code is ${code}`;
   }
 }
