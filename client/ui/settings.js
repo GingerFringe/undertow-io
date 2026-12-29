@@ -1,4 +1,5 @@
 // The settings page.
+/* global PORTAL */
 import { $, button, copy, el, openDialog, text } from './dom.js';
 
 const KEYS = [
@@ -199,6 +200,7 @@ export class Settings {
       el(
         'div',
         'line',
+        PORTAL ? null : Object.assign(el('a', '', 'How to play'), { href: 'how-to-play', target: '_blank' }),
         Object.assign(el('a', '', 'Privacy'), { href: 'privacy.html', target: '_blank' }),
         this.app.sea ? null : this.eraser(note),
       ),

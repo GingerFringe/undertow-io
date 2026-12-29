@@ -3,11 +3,25 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util';
 import { build } from 'esbuild';
 import { HEADERS } from '../server/web.js';
+import { MODES } from '../shared/modes.js';
+import { SHIPS, TIERS } from '../shared/ships.js';
 
 // "homepage" in package.json is the game's real address. Shared links only show the cover picture with the full address,
 // copies on game sites play on the server there, and visitors of older addresses are sent there.
 const { homepage } = JSON.parse(readFileSync('package.json', 'utf8')),
   home = homepage ? homepage.replace(/\/*$/, '/') : '';
+
+/** The public guide, which also helps people find the game in a search. Modes and ships come from the game itself. */
+function howToPlay() {
+  const list = (all, css = '') => `<ul${css}>${all.map(q => `<li><b>${q.name}</b>: ${q.tip}</li>`).join('\n')}</ul>`,
+    ships = TIERS.map((level, tier) => {
+      const all = Object.values(SHIPS).filter(s => s.tier === tier && s !== SHIPS.trader);
+      return `<h3>${tier ? `From level ${level}` : 'Where you start'}</h3>\n${list(all, ' class="ships"')}`;
+    });
+  return readFileSync('client/how-to-play.html', 'utf8')
+    .replace('<!-- modes -->', list(Object.values(MODES)))
+    .replace('<!-- ships -->', ships.join('\n'));
+}
 
 /** portal: make a copy for a game site with its own ads. It talks to the real server from there. */
 export async function buildSite({ out = 'dist', minify = true, portal = '' } = {}) {
@@ -39,6 +53,7 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
       .replace('</title>', home && !portal ? `</title>\n    <link rel="canonical" href="${home}" />` : '</title>');
   writeFileSync(`${out}/index.html`, page);
   cpSync('client/public', out, { recursive: true });
+  if (!portal) writeFileSync(`${out}/how-to-play.html`, howToPlay());
   // An older address has to be able to ask whether the real one answers.
   const lines = Object.entries(HEADERS).map(([k, v]) => `  ${k}: ${v.replace("connect-src 'self'", `$& ${home}`)}`);
   writeFileSync(

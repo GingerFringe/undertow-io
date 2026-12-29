@@ -96,6 +96,12 @@ Such a copy talks to the server at the `homepage` in `package.json`. The sites t
 in `server/web.js`, and `FRAMES` adds the lists that only show the real page. The game's own page has no ads:
 `client/ads.js` only wakes up in a copy made for a site with ads.
 
+## Being found
+
+`client/how-to-play.html` is a public guide at `/how-to-play`. The build fills in the modes and every ship. Search engines
+find both pages through `client/public/sitemap.xml`. The text file with the long name next to it proves to IndexNow (Bing
+and others) that a "this page changed" message really comes from this site.
+
 ## How online play works
 
 The server runs every match for real, 20 steps a second, and tells each browser what is near its ship 10 times a second.
