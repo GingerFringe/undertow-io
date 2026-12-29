@@ -97,6 +97,11 @@ Such a copy talks to the server at the `homepage` in `package.json`. The sites t
 in `server/web.js`, and `FRAMES` adds the lists that only show the real page. The game's own page has no ads:
 `client/portal.js` only wakes up in a copy made for a site with ads.
 
+## Google AdSense
+
+`ADSENSE` in `tools/build.js` is the publisher number. The build puts it in the page and in `ads.txt`, which tells Google
+whose site this is. That alone shows no ads.
+
 ## Being found
 
 `client/site` only goes to the game's own address. `how-to-play.html` is a public guide, and the build fills in the modes
