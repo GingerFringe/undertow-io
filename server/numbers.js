@@ -1,0 +1,77 @@
+// How many people visit and play, for the owner's private page. Only counts are kept: no names and no addresses.
+const GONE = 90e3, // an open page says so once a minute (client/presence.js)
+  NIGHT = 6; // a day begins at 6:00 UTC, when it is night in America
+
+// The page opens with a private key. This is only its fingerprint, so everyone may see it.
+export const OWNER = '9f6a0211f00dce898641d186cbc8d911';
+
+export class Numbers {
+  constructor(sql, now) {
+    this.sql = sql;
+    this.now = now;
+    sql(
+      'CREATE TABLE IF NOT EXISTS days (day INTEGER PRIMARY KEY, visitors INTEGER DEFAULT 0, players INTEGER DEFAULT 0, fresh INTEGER DEFAULT 0)',
+    );
+    sql('CREATE TABLE IF NOT EXISTS pages (page TEXT PRIMARY KEY, at INTEGER) WITHOUT ROWID');
+    // Day 0 holds everyone who played before there were daily counts.
+    if (!sql('SELECT 1 FROM days LIMIT 1').length)
+      sql(
+        "INSERT INTO days (day, fresh) SELECT 0, COUNT(*) FROM captains WHERE json_extract(data, '$.stats.voyages') > 0",
+      );
+  }
+
+  get day() {
+    return Math.floor((this.now() / 36e5 - NIGHT) / 24);
+  }
+
+  add(what) {
+    this.sql(
+      `INSERT INTO days (day, ${what}) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET ${what} = ${what} + 1`,
+      this.day,
+    );
+  }
+
+  /**
+   * Someone is looking at a page, or has just left it (gone). last: the day this device was here before, which is all it
+   * takes to count people only once.
+   */
+  here({ page, last, gone }) {
+    if (typeof page !== 'string' || !/^[0-9a-z]{4,12}$/.test(page)) return { error: 'bad' };
+    if (gone) {
+      this.sql('DELETE FROM pages WHERE page = ?', page);
+      return { gone: true };
+    }
+    this.sql(
+      'INSERT INTO pages (page, at) VALUES (?, ?) ON CONFLICT (page) DO UPDATE SET at = excluded.at',
+      page,
+      this.now(),
+    );
+    const { day } = this;
+    if (last !== day) this.add('visitors');
+    return { day };
+  }
+
+  /** Someone sets sail. Returns whether it is their first time today, and remembers that in their profile. */
+  sails(p) {
+    const { day } = this;
+    if (p.last === day) return false;
+    this.add('players');
+    if (!p.last && !p.stats.voyages) this.add('fresh');
+    p.last = day;
+    return true;
+  }
+
+  /** Everything on the page. sailing: people on the seas right now. */
+  all(sailing) {
+    this.sql('DELETE FROM pages WHERE at < ?', this.now() - GONE);
+    const [open] = this.sql('SELECT COUNT(*) AS n FROM pages'),
+      [ever] = this.sql('SELECT SUM(fresh) AS n FROM days');
+    return {
+      here: Math.max(open.n, sailing), // someone at sea may be looking at another tab
+      sailing,
+      ever: ever.n,
+      today: this.day,
+      days: this.sql('SELECT day, visitors, players, fresh FROM days WHERE day > 0 ORDER BY day DESC LIMIT 30'),
+    };
+  }
+}

@@ -18,12 +18,13 @@ import {
 } from '../shared/rewards.js';
 import { SKIN, ownsSkin } from '../shared/skins.js';
 import { cleanName } from './names.js';
+import { Numbers, OWNER } from './numbers.js';
 
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, so codes never spell anything
 const STALE = 50e3; // a sea that has not reported for this long is gone
 const TOKEN = /^[0-9A-Z]{20}$/;
 
-// stamps: days sailed on the seven-day card, and the last of them. sailed: the logbook.
+// stamps: days sailed on the seven-day card, and the last of them. sailed: the logbook. last: see numbers.js.
 const newProfile = () => ({
   name: '',
   coins: 0,
@@ -36,12 +37,14 @@ const newProfile = () => ({
   stamps: { n: 0, day: 0 },
   sailed: [],
   streak: 0,
+  last: 0,
 });
 
 export class Harbor {
-  constructor(sql, now = Date.now) {
+  constructor(sql, now = Date.now, owner = OWNER) {
     this.sql = sql;
     this.now = now;
+    this.owner = owner;
     this.top = this.week = null;
     sql(
       'CREATE TABLE IF NOT EXISTS captains (id TEXT PRIMARY KEY, name TEXT, best INTEGER, data TEXT, seen INTEGER) WITHOUT ROWID',
@@ -53,6 +56,7 @@ export class Harbor {
     sql(
       'CREATE TABLE IF NOT EXISTS seas (code TEXT PRIMARY KEY, mode TEXT, secret INTEGER, people INTEGER, open INTEGER, at INTEGER) WITHOUT ROWID',
     );
+    this.numbers = new Numbers(sql, now);
   }
 
   /* ---------- Captains ---------- */
@@ -124,6 +128,10 @@ export class Harbor {
     const id = await this.idFor(token);
     if (!id) return null;
     const p = this.load(id);
+    if (this.numbers.sails(p)) {
+      p.name ||= cleanName(name);
+      this.save(id, p);
+    }
     return { id, name: cleanName(name), skin: ownsSkin(p, p.skin) ? p.skin : '' };
   }
 
@@ -254,8 +262,18 @@ export class Harbor {
         now,
         list: this.sql('SELECT name, best AS gold FROM weeks WHERE week = ? ORDER BY best DESC LIMIT 10', now),
       };
+    return { top: this.top, week: this.week.list, online: this.sailing() };
+  }
+
+  /** People on all seas together, right now. */
+  sailing() {
     const [n] = this.sql('SELECT SUM(people) AS people FROM seas WHERE at > ?', this.now() - STALE);
-    return { top: this.top, week: this.week.list, online: n.people || 0 };
+    return n.people || 0;
+  }
+
+  /** How many people visit and play. Only for the owner. */
+  async stats(key) {
+    return (await this.idFor(key)) === this.owner ? this.numbers.all(this.sailing()) : { error: 'locked' };
   }
 
   /* ---------- Seas ---------- */
@@ -301,11 +319,13 @@ export class Harbor {
     this.sql('UPDATE seas SET people = ?, open = ?, at = ? WHERE code = ?', people, +open, this.now(), code);
   }
 
-  /* ---------- Requests from the title page ---------- */
+  /* ---------- Requests from pages ---------- */
 
   async api(path, body) {
     if (path === 'top') return this.best10();
+    if (path === 'here') return this.numbers.here(body);
     if (path === 'me') return this.me(body.token);
+    if (path === 'stats') return this.stats(body.key);
     if (path === 'forget') return this.forget(body.token);
     if (path === 'skin') return this.wear(body.token, body.skin, body.buy === true);
     if (path === 'match')

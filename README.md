@@ -95,13 +95,20 @@ social media.
 
 Such a copy talks to the server at the `homepage` in `package.json`. The sites that may do that are listed at `PORTALS`
 in `server/web.js`, and `FRAMES` adds the lists that only show the real page. The game's own page has no ads:
-`client/ads.js` only wakes up in a copy made for a site with ads.
+`client/portal.js` only wakes up in a copy made for a site with ads.
 
 ## Being found
 
-`client/search` only goes to the game's own address. `how-to-play.html` is a public guide, and the build fills in the modes
+`client/site` only goes to the game's own address. `how-to-play.html` is a public guide, and the build fills in the modes
 and every ship. Search engines find both pages through `sitemap.xml`. The text file with the long name proves to IndexNow
 (Bing and others) that a "this page changed" message really comes from this site.
+
+## Who is playing
+
+`/stats` on the game's address shows how many people are on the website and at sea right now, how many visited and played
+each day, and how many have played in all. It only opens with a private key at the end of the link (`/stats#THEKEY`).
+`server/numbers.js` does the counting and holds a fingerprint of the key. For a new key, make up 20 letters and digits
+and put the first 32 characters of the SHA-256 of `undertow:THEKEY` at `OWNER`. Only totals are kept, never who it was.
 
 ## How online play works
 

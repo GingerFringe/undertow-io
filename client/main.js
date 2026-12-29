@@ -8,6 +8,7 @@ import { shipModel } from './models/ship.js';
 import { Input } from './input.js';
 import { moveIn, moveOut } from './moving.js';
 import { Portal } from './portal.js';
+import { announce } from './presence.js';
 import { Profile } from './profile.js';
 import { Reporter } from './reporter.js';
 import { OnlineSea } from './sea/online.js';
@@ -618,6 +619,7 @@ async function start() {
   await Promise.all([document.fonts.load('400 20px "Lilita One"').catch(() => {}), moveIn()]);
   const app = new App();
   app.start();
+  announce(app.profile);
   if (new URLSearchParams(location.search).has('debug')) window.undertow = app;
 }
 

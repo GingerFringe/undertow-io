@@ -14,11 +14,11 @@ import { HEADERS, allow, answer, onPortal, sameSite, showsAds } from '../server/
 const token = n => String(n).padStart(20, 'A').toUpperCase();
 const later = () => new Promise(done => setTimeout(done, 5));
 
-function harborAt(clock = { now: 1.8e12 }) {
-  const db = new DatabaseSync(':memory:');
+function harborAt(clock = { now: 1.8e12 }, db = new DatabaseSync(':memory:'), owner) {
   return new Harbor(
     (q, ...a) => db.prepare(q).all(...a),
     () => clock.now,
+    owner,
   );
 }
 /** A room with its own clock, and people made of memory. */
@@ -456,4 +456,62 @@ test('only this site may connect, and nobody too often', () => {
   assert.equal(sameSite('nonsense', 'a.example'), false);
   for (let i = 0; i < 5; i++) assert.equal(allow('1.2.3.4', 5, 60), true);
   assert.equal(allow('1.2.3.4', 5, 60), false);
+});
+
+test('the owner sees how many people visit and play, and nobody else does', async () => {
+  const clock = { now: Date.UTC(2027, 0, 5, 18) },
+    db = new DatabaseSync(':memory:'),
+    owner = await harborAt().idFor(token(99)),
+    harbor = harborAt(clock, db, owner),
+    stats = () => harbor.api('stats', { key: token(99) }),
+    { day } = await harbor.api('here', { page: 'aaaa', last: 0 });
+  assert.deepEqual(await harbor.api('stats', { key: token(1) }), { error: 'locked' });
+  assert.deepEqual(await harbor.api('stats', {}), { error: 'locked' });
+  assert.deepEqual(await harbor.api('here', { page: '<b>', last: 0 }), { error: 'bad' });
+
+  // The same device again, on the same page and in another tab, is still one visitor.
+  await harbor.api('here', { page: 'aaaa', last: day });
+  await harbor.api('here', { page: 'bbbb', last: day });
+  await harbor.api('here', { page: 'cccc', last: day - 1 });
+  await harbor.enter(token(1), 'Ada');
+  await harbor.enter(token(1), 'Ada');
+  await harbor.enter(token(2), 'Bo');
+  let s = await stats();
+  assert.deepEqual([s.here, s.sailing, s.ever, s.today], [3, 0, 2, day]);
+  assert.deepEqual({ ...s.days[0] }, { day, visitors: 2, players: 2, fresh: 2 });
+
+  await harbor.api('here', { page: 'cccc', gone: true });
+  assert.equal((await stats()).here, 2);
+
+  // Pages that stopped answering are gone. People at sea are here, whatever their page says.
+  clock.now += 91e3;
+  assert.equal((await stats()).here, 0);
+  const { code } = harbor.match('ffa');
+  harbor.report(code, 4, true);
+  assert.deepEqual([(await stats()).here, (await stats()).sailing], [4, 4]);
+
+  // The next day Ada is a player again, but not a new one.
+  clock.now += 864e5;
+  harbor.finish(await harbor.idFor(token(1)), voyage({ gold: 50, total: 50 }));
+  await harbor.enter(token(1), 'Ada');
+  s = await stats();
+  assert.equal(s.ever, 2);
+  assert.deepEqual({ ...s.days[0] }, { day: day + 1, visitors: 0, players: 1, fresh: 0 });
+});
+
+test('captains from before the counting are part of the total', async () => {
+  const db = new DatabaseSync(':memory:'),
+    clock = { now: 1.8e12 },
+    old = harborAt(clock, db),
+    owner = await old.idFor(token(99));
+  for (const n of [1, 2, 3]) old.finish(await old.idFor(token(n)), voyage());
+  await old.api('skin', { token: token(4), skin: '' }); // looked at the skins, never sailed
+  db.exec('DROP TABLE days');
+  const harbor = harborAt(clock, db, owner);
+  await harbor.enter(token(1), 'Ada');
+  assert.equal((await harbor.api('stats', { key: token(99) })).ever, 3);
+  await harbor.enter(token(5), 'Eve');
+  const s = await harborAt(clock, db, owner).api('stats', { key: token(99) });
+  assert.equal(s.ever, 4);
+  assert.deepEqual({ ...s.days[0] }, { day: s.today, visitors: 0, players: 2, fresh: 1 });
 });
