@@ -1,7 +1,7 @@
 // The rules of the game, played by bots.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COLORS, PEARL_WORTH, gives, need, ransom, relicGold, statCap } from '../shared/rules.js';
+import { COLORS, PEARL_WORTH, gives, grown, need, ransom, relicGold, statCap } from '../shared/rules.js';
 import { SHIPS, TIERS, next } from '../shared/ships.js';
 import { KRAKEN } from '../shared/sim/kraken.js';
 import { Sim } from '../shared/sim/index.js';
@@ -136,9 +136,12 @@ test('levels never end, but points come slower and slower', () => {
     return n;
   };
   assert.ok(points(1, 28) === 27 && points(28, 45) < 17);
-  assert.equal(points(60, 90), 10);
+  assert.equal(points(45, 70), 8);
   assert.equal(points(90, 140), 10);
-  for (let l = 1; l < 400; l++) assert.ok(need(l + 1) > need(l));
+  for (let l = 1; l < 400; l++)
+    assert.ok(need(l + 1) - need(l) > (l > 5 ? need(l) - need(l - 1) : 0), 'dearer each time');
+  assert.ok(points(1, 200) < 72, 'even a legend cannot have every upgrade');
+  assert.ok(grown(9999) < 65, 'health and pay level off');
   const sim = new Sim({ mode: 'ffa' }),
     me = sim.addCaptain('Climber', look);
   sim.gain(me, need(150) + 5);
@@ -147,6 +150,23 @@ test('levels never end, but points come slower and slower', () => {
   for (let i = 0; i < 40; i++) sim.upgrade(me, 'power');
   assert.equal(me.stats.power, statCap(150));
   assert.ok(sane(sim));
+});
+
+test('small ships hit giants harder, and giants earn little from small ones', () => {
+  const sim = new Sim({ mode: 'ffa' }),
+    [small, giant] = ['Small', 'Giant'].map(n => sim.addCaptain(n, look));
+  sim.gain(small, need(20) + 1);
+  sim.gain(giant, need(90) + 1);
+  assert.equal(sim.underdog(small, giant), 1.5);
+  assert.equal(sim.underdog(giant, small), 1);
+  giant.shield = 0;
+  const { hp } = giant;
+  sim.hurt(giant, 10, small);
+  assert.equal(Math.round(hp - giant.hp), 15);
+  const before = giant.xp;
+  sim.leader = null;
+  sim.payKill(giant, small);
+  assert.ok(giant.xp - before < (25 + small.xp * 0.3) * sim.rules.goldRate * 0.6);
 });
 
 test('a rich captain can buy the ship back, and each time it costs more', () => {

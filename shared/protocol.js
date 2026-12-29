@@ -3,7 +3,7 @@
 import { clamp } from './math.js';
 import { KINDS } from './ships.js';
 
-export const VERSION = 2; // raise when old pages can no longer talk to the server
+export const VERSION = 3; // raise when old pages can no longer talk to the server
 export const TICK = 0.05; // seconds the server moves the sea at a time
 export const SEND_EVERY = 2; // steps between messages
 

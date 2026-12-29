@@ -25,16 +25,23 @@ const VETERAN = 45; // from here on upgrade points come slowly
 export const RELICS = 3; // the most one ship can carry
 export const PEARL_WORTH = 3; // the Kraken's Pearl pays this many relics
 
-/** Gold needed to reach a level. There is no last level. */
-export const need = level => Math.round(30 * Math.pow(level - 1, 1.72) + 25 * Math.min(4, level - 1)); // the first ship has to be earned
+const STEEP = 28; // up to here every level gives a point; after it levels cost more and more
+/** Gold needed to reach a level. There is no last level, but nobody gets far past 100 quickly. */
+export const need = level => {
+  const easy = 30 * Math.pow(level - 1, 1.72) + 25 * Math.min(4, level - 1); // the first ship has to be earned
+  return Math.round(easy * (1 + Math.pow(Math.max(0, level - STEEP) / 30, 1.6)));
+};
 /** Upgrade points a level gives: one each at first, then one every 2, 3 and at last 5 levels. */
 export const gives = level => {
-  if (level <= 28) return level > 1 ? 1 : 0;
-  const every = level <= 60 ? 2 : level <= 90 ? 3 : 5;
+  if (level <= STEEP) return level > 1 ? 1 : 0;
+  const every = level <= VETERAN ? 2 : level <= 70 ? 3 : 5;
   return level % every === 0 ? 1 : 0;
 };
-/** Health and pay keep growing after that, only more gently. */
-export const grown = level => Math.min(level, VETERAN) + 0.3 * Math.max(0, level - VETERAN);
+/** Health and pay level off after that: no level is worth more than 20 above a veteran's. */
+export const grown = level => {
+  const more = Math.max(0, level - VETERAN);
+  return Math.min(level, VETERAN) + (20 * more) / (more + 60);
+};
 /** How far one upgrade can go. */
 export const statCap = level => (level > VETERAN ? 10 : 7);
 export const relicGold = level => Math.round(140 + 24 * grown(level));

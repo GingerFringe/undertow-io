@@ -47,6 +47,11 @@ const TIPS = [
     say: () => "The Kraken's Pearl is worth three relics, but everyone can see who carries it.",
   },
   {
+    id: 'giant',
+    when: p => p.level > 9,
+    say: () => 'Small ships hit giants harder: up to half as much damage again. Gang up on the leader.',
+  },
+  {
     id: 'bolt',
     when: (p, sim) => sim.sky.kind === 'thunder',
     say: () => 'Lightning strikes where the water glows. Steer off the ring in time.',

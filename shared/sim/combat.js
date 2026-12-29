@@ -1,5 +1,5 @@
 // Who can be hurt, what happens when they are, and what a win pays.
-import { rnd } from '../math.js';
+import { clamp, rnd } from '../math.js';
 import { RELIC, WORLD, need } from '../rules.js';
 import { SHIPS } from '../ships.js';
 import { pointGap } from './hulls.js';
@@ -33,6 +33,7 @@ export const combat = {
     }
     // Stray shots from giants go easy on small captains.
     if (by && by.bot && by.bot.foe !== e && this.minor(by, e)) dmg *= 0.25;
+    if (by) dmg *= this.underdog(by, e);
     e.hp -= dmg;
     if (by && by !== e) {
       e.lastBy = by;
@@ -46,6 +47,11 @@ export const combat = {
     }
     if (e.hp <= 0) this.sink(e, how);
     return true;
+  },
+
+  /** Small ships hit giants harder: nothing extra up to 1.5 times their level, half as much again from 3 times. */
+  underdog(by, e) {
+    return by.npc || e.npc ? 1 : 1 + 0.5 * clamp((e.level / by.level - 1.5) / 1.5, 0, 1);
   },
 
   /** Big bots shrug off a scratch from a much smaller person, so a stray shot is not a death sentence. */
@@ -81,12 +87,16 @@ export const combat = {
     e.respawn = e.npc ? 14 : rnd(4, 9);
   },
 
-  /** One kill is worth four levels at most. The richest captain, and whoever sank you last, pay half as much again. */
+  /**
+   * One kill is worth four levels at most, and less if the other ship was far smaller.
+   * The richest captain, and whoever sank you last, pay half as much again.
+   */
   payKill(by, e) {
     by.kills++;
     by.log[e.isPlayer ? 'people' : 'bots']++;
     const cap = need(by.level + 4) - need(by.level),
-      base = e.npc ? 90 : Math.min(25 + e.xp * 0.3, 5000, cap),
+      fair = clamp((1.5 * (e.level + 10)) / by.level, 0.25, 1),
+      base = e.npc ? 90 : Math.min(25 + e.xp * 0.3, 5000, cap) * fair,
       bounty = e === this.leader && !e.npc ? Math.round(base * 0.5) : 0,
       revenge = e === by.grudge ? Math.round(base * 0.5) : 0,
       n = base + bounty + revenge;
