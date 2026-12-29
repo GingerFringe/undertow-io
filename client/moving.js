@@ -7,10 +7,18 @@ import { SERVER } from './where.js';
 const FIRST = 'undertow-io.undertowgame.workers.dev',
   KEEP = ['token', 'name', 'color', 'mode', 'options', 'seen'];
 
+/** Some routers and school networks block addresses that are still new. Then the old one simply keeps working. */
+const reachable = () =>
+  fetch(HOME + 'whirl.svg', { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(5000) }).then(
+    () => true,
+    () => false,
+  );
+
 /** At an old address: go to the real one and take everything along. Returns whether we are leaving. */
-export function moveOut() {
+export async function moveOut() {
   const home = HOME && new URL(HOME).host;
   if (PORTAL || !home || home === location.host || ![FIRST, 'www.' + home].includes(location.host)) return false;
+  if (!(await reachable())) return false;
   const things = load('token', '') ? Object.fromEntries(KEEP.map(k => [k, load(k, null)])) : null,
     sea = /^#([A-Za-z]{5})$/.exec(location.hash)?.[1] || '',
     note = sea + (things ? '/' + encodeURIComponent(JSON.stringify(things)) : '');

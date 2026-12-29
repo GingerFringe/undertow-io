@@ -600,7 +600,7 @@ async function start() {
 }
 
 try {
-  if (!moveOut()) await start();
+  if (!(await moveOut())) await start();
 } catch (err) {
   console.error(err);
   fail('The game could not start', `${err.message} Try another browser, or update this one.`);

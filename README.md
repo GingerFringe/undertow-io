@@ -80,7 +80,8 @@ pages then ask people to reload.
 ## The address
 
 The game lives at https://undertowio.com. That name is listed at `routes` in `wrangler.jsonc`, and as `homepage` in
-`package.json`. Visitors of the first address and of www are sent there with their captain: see `client/moving.js`.
+`package.json`. Visitors of the first address and of www are sent there with their captain, unless their network
+blocks the new address: see `client/moving.js`.
 
 ## Copies on game sites
 

@@ -39,7 +39,8 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
       .replace('</title>', home && !portal ? `</title>\n    <link rel="canonical" href="${home}" />` : '</title>');
   writeFileSync(`${out}/index.html`, page);
   cpSync('client/public', out, { recursive: true });
-  const lines = Object.entries(HEADERS).map(([k, v]) => `  ${k}: ${v}`);
+  // An older address has to be able to ask whether the real one answers.
+  const lines = Object.entries(HEADERS).map(([k, v]) => `  ${k}: ${v.replace("connect-src 'self'", `$& ${home}`)}`);
   writeFileSync(
     `${out}/_headers`,
     `/*\n${lines.join('\n')}\n/assets/*\n  cache-control: public, max-age=31536000, immutable\n`,
