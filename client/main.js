@@ -30,7 +30,7 @@ import { Speech } from './ui/speech.js';
 import { Title } from './ui/title.js';
 import { Yard } from './ui/yard.js';
 import { View } from './view/index.js';
-import { SERVER } from './where.js';
+import { SERVER, STRICT } from './where.js';
 
 const THUMBS = matchMedia('(pointer: coarse)').matches,
   DEFAULTS = {
@@ -114,7 +114,11 @@ class App {
   }
   /** Practice waits while you read something. An online sea never does. */
   get paused() {
-    return !!this.sea && !this.sea.online && (!!document.querySelector('dialog[open]') || this.choose.isOpen);
+    return (
+      !!this.sea &&
+      !this.sea.online &&
+      (this.portal.held || !!document.querySelector('dialog[open]') || this.choose.isOpen)
+    );
   }
 
   listen() {
@@ -133,7 +137,7 @@ class App {
       if (this.phase === 'title') this.title.place();
     });
     document.addEventListener('visibilitychange', () => (document.hidden ? this.sleep() : this.wakeUp()));
-    if (PORTAL) {
+    if (PORTAL && !STRICT) {
       // The page around the game is not ours. Someone who clicks there is not steering any more.
       addEventListener('blur', () => this.sleep());
       for (const back of ['focus', 'pointerdown']) addEventListener(back, () => this.asleep && this.wakeUp(), true);
@@ -532,6 +536,7 @@ class App {
     this.title.open();
     $('load').classList.add('gone');
     setTimeout(() => $('load').remove(), 700);
+    this.portal.open();
     const code = /^#([A-Za-z]{5})$/.exec(location.hash)?.[1];
     if (code) this.crew.open(code.toUpperCase());
     requestAnimationFrame(now => this.frame(now));
@@ -576,7 +581,7 @@ class App {
     const { sea } = this;
     if (sea?.sim) {
       if (this.steering) {
-        if (!this.asleep) sea.steer(this.input.want());
+        if (!this.asleep && !this.portal.held) sea.steer(this.input.want());
         this.input.frame(dt);
       }
       sea.step(dt);
@@ -635,7 +640,7 @@ async function start() {
   await Promise.all([document.fonts.load('400 20px "Lilita One"').catch(() => {}), moveIn()]);
   const app = new App();
   app.start();
-  announce(app.profile);
+  if (!STRICT) announce(app.profile);
   if (new URLSearchParams(location.search).has('debug')) window.undertow = app;
 }
 

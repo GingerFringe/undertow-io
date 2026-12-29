@@ -1,5 +1,6 @@
 // The settings page.
 /* global PORTAL */
+import { STRICT } from '../where.js';
 import { $, button, copy, el, openDialog, text } from './dom.js';
 
 const KEYS = [
@@ -83,7 +84,9 @@ export class Settings {
       this.group(
         'About',
         el('p', 'dim', 'Made with three.js. Lettering: Lilita One and Rubik. Name filter: obscenity. '),
-        Object.assign(el('a', '', 'Licenses'), { href: 'licenses.txt', target: '_blank', rel: 'noopener' }),
+        STRICT
+          ? 'The game server keeps your captain name, coins, skins and scores, but nothing about who you are.'
+          : Object.assign(el('a', '', 'Licenses'), { href: 'licenses.txt', target: '_blank', rel: 'noopener' }),
       ),
     );
   }
@@ -202,7 +205,7 @@ export class Settings {
         'div',
         'line',
         PORTAL ? null : Object.assign(el('a', '', 'How to play'), { href: 'how-to-play', target: '_blank' }),
-        Object.assign(el('a', '', 'Privacy'), { href: 'privacy.html', target: '_blank' }),
+        STRICT ? null : Object.assign(el('a', '', 'Privacy'), { href: 'privacy.html', target: '_blank' }),
         this.app.sea ? null : this.eraser(note),
       ),
     );

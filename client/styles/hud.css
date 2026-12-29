@@ -394,6 +394,12 @@
   border-radius: 14px;
   background: var(--panel);
   font-size: 15px;
+  animation: tip 0.25s 0.35s backwards; /* the news needs that long to fade */
+}
+@keyframes tip {
+  from {
+    opacity: 0;
+  }
 }
 #tipX {
   flex: none;
@@ -783,6 +789,9 @@
   }
   body:not(.touch) #menuB {
     right: calc(var(--edge-r) + 186px);
+  }
+  body:not(.touch) :is(#news, #tip) {
+    max-width: calc(100vw - 2 * (var(--edge-r) + 186px));
   }
   body:not(.touch) #mood {
     bottom: 262px;

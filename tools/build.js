@@ -14,6 +14,14 @@ const { homepage } = JSON.parse(readFileSync('package.json', 'utf8')),
 // Shows Google AdSense whose site this is. Every page with Google ads has this number in it, so it is no secret.
 const ADSENSE = 'pub-8566512851566994';
 
+// Code that a game site wants in the page before anything of the game.
+const FIRST = {
+  gamepix: `<script>
+      window.GamePixConfig = { lifecycle: 'manual' };
+    </script>
+    <script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"></script>`,
+};
+
 /** The public guide, which also helps people find the game in a search. Modes and ships come from the game itself. */
 function howToPlay() {
   const list = (all, css = '') => `<ul${css}>${all.map(q => `<li><b>${q.name}</b>: ${q.tip}</li>`).join('\n')}</ul>`,
@@ -59,9 +67,15 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
           ? `</title>\n    <link rel="canonical" href="${home}" />\n    <meta name="google-adsense-account" content="ca-${ADSENSE}" />`
           : '</title>',
       );
-  // Game sites do not want links that lead away from them.
-  writeFileSync(`${out}/index.html`, portal ? page.replace(/<nav id="pages".*?<\/nav>/s, '') : page);
+  // Game sites do not want links that lead away from them, and what search engines and chats read belongs to the real page.
+  const copy = page
+    .replace(/<nav id="pages".*?<\/nav>/s, '')
+    .replace(/ *<meta\s+(property="og|name="twitter)[^>]*>\n/g, '')
+    .replace(/<script type="application\/ld\+json">.*?<\/script>/s, FIRST[portal] || '');
+  writeFileSync(`${out}/index.html`, portal ? copy : page);
   cpSync('client/public', out, { recursive: true });
+  if (portal) rmSync(`${out}/cover.jpg`);
+  if (portal === 'gamepix') rmSync(`${out}/privacy.html`); // see STRICT in client/where.js
   if (!portal) {
     cpSync('client/site', out, { recursive: true });
     writeFileSync(`${out}/how-to-play.html`, howToPlay());

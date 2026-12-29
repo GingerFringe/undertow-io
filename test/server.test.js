@@ -279,7 +279,8 @@ test('game sites may show the game, strangers may not', async () => {
   for (const bad of [null, 'null', 'https://crazygames.com.evil.net', 'https://evilitch.io', 'http://x.itch.io'])
     assert.ok(!onPortal(bad), String(bad));
   assert.ok(
-    showsAds('https://www.crazygames.com') && showsAds('https://storage.y8.com') && !showsAds('https://x.itch.zone'),
+    ['www.crazygames.com', 'storage.y8.com', 'games.builds.gamepix.com'].every(s => showsAds('https://' + s)) &&
+      !showsAds('https://x.itch.zone'),
   );
   assert.ok(HEADERS['content-security-policy'].includes('https://*.itch.zone'));
   // A list that only shows the page gets no say over the game itself.
