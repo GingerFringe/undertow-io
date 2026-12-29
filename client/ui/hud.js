@@ -130,6 +130,7 @@ export class Hud {
     this.hurt = Math.max(0, this.hurt - sec * 1.4);
     show('hurt', this.hurt > 0);
     css($('hurt'), 'opacity', this.hurt.toFixed(2));
+    this.ink = Math.max(0, this.ink - sec);
     show('ink', this.ink > 0);
     css($('ink'), 'opacity', Math.min(1, this.ink).toFixed(2));
     this.lines = this.lines.filter(l => (l.t -= sec) > 0 || l.e.remove());
