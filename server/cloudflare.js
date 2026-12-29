@@ -52,6 +52,7 @@ export class SeaObject extends DurableObject {
         },
       });
     }
+    this.empty = 0; // someone is on the way in
     const [mine, theirs] = Object.values(new WebSocketPair());
     mine.accept();
     connect(mine, () => this.room, showsAds(request.headers.get('origin')));
@@ -62,10 +63,9 @@ export class SeaObject extends DurableObject {
   /** Keep the sea moving while anyone is there. Without people it costs nothing. */
   sail() {
     if (this.timer) return;
-    let empty = 0;
     this.timer = setInterval(() => {
-      empty = this.room.tick() ? 0 : empty + 1;
-      if (empty < 15 / TICK) return;
+      this.empty = this.room.tick() ? 0 : this.empty + 1;
+      if (this.empty < 15 / TICK) return;
       clearInterval(this.timer);
       this.timer = null;
       this.room = null;

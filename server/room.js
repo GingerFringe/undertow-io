@@ -8,7 +8,7 @@ import { newBrain } from '../shared/sim/bots.js';
 import { Sim } from '../shared/sim/index.js';
 import { Broadcast, describe } from './broadcast.js';
 
-const AWAY = 20e3, // a lost connection has this long to come back to its ship
+const AWAY = 45e3, // a lost connection has this long to come back to its ship
   IDLE = 240e3, // someone who touches nothing for this long makes room for others
   LOBBY = 15, // seconds before a battle royale starts
   ENCORE = 11, // seconds to enjoy the end of one
@@ -37,6 +37,7 @@ export class Room {
     this.quiet = 0;
     this.troubles = 0;
     this.radio = new Broadcast(this);
+    this.radio.reset(); // whoever comes aboard first is told about these ships, so also when one leaves
   }
 
   get people() {
@@ -93,6 +94,7 @@ export class Room {
     return seat;
   }
 
+  /** A sunk captain finds the deal or the results waiting. */
   comeBack(seat, socket) {
     if (seat.socket && seat.socket !== socket) seat.socket.close();
     seat.socket = socket;
@@ -100,7 +102,8 @@ export class Room {
     seat.active = this.now();
     if (seat.ship) seat.ship.bot = null;
     this.welcome(seat);
-    if (seat.deal) this.say(seat, seat.deal.words);
+    const news = seat.deal ? seat.deal.words : seat.result;
+    if (news) this.say(seat, news);
     this.report();
     return seat;
   }
@@ -112,9 +115,11 @@ export class Room {
       team = sim.team ? sim.teamForPerson() : 0;
     seat.ship = sim.addCaptain(seat.name, { color: seat.color, skin: seat.skin }, xp, { team });
     if (last?.killer) seat.ship.grudge = last.killer;
+    if (last) sim.drop(last);
+    if (!seat.socket) this.mind(seat.ship);
     seat.sheet = '';
     seat.over = false;
-    seat.deal = null;
+    seat.deal = seat.result = null;
     if (!this.rules.oneLife) sim.balanceBots();
   }
 
@@ -169,9 +174,13 @@ export class Room {
     if (!this.seats.includes(seat)) return;
     seat.socket = null;
     seat.lost = this.now();
-    if (seat.ship && seat.ship.alive) seat.ship.bot = { ...newBrain(), calm: 20, nerve: 0.2 };
-    else this.remove(seat);
+    if (seat.ship?.alive) this.mind(seat.ship);
     this.report();
+  }
+
+  /** A careful bot takes the wheel until its captain is back. */
+  mind(ship) {
+    ship.bot = { ...newBrain(), calm: 20, nerve: 0.2 };
   }
 
   /** Someone is gone for good. Their voyage counts, and their ship sails on as a bot. */
@@ -180,7 +189,10 @@ export class Room {
     if (i < 0) return;
     this.seats.splice(i, 1);
     const s = seat.ship;
-    if (s && !s.alive) this.finish(seat);
+    if (s && !s.alive) {
+      this.finish(seat);
+      s.isPlayer = false; // nobody will raise it any more, so a new bot may take its place
+    }
     if (s && s.alive) {
       if (this.sim.storm) s.place = this.sim.afloat();
       this.finish(seat);
@@ -314,6 +326,7 @@ export class Room {
     const now = this.now();
     for (const seat of [...this.seats]) {
       seat.budget = Math.min(PER_SECOND, seat.budget + PER_SECOND);
+      if (this.rules.oneLife && !seat.ship?.alive) seat.active = now; // watching the rest of the battle is not sleeping
       if (seat.deal && now > seat.deal.until) this.finish(seat);
       if (!seat.socket && now - seat.lost > AWAY) this.remove(seat);
       else if (seat.socket && now - seat.active > IDLE) this.remove(seat, 'idle');
@@ -330,8 +343,7 @@ export class Room {
         const seat = this.seats.find(q => q.ship === e.s);
         if (!seat) continue;
         seat.watch = e.by && e.by.alive ? e.by : null;
-        if (!seat.socket) this.remove(seat);
-        else if (!this.offer(seat)) this.finish(seat);
+        if (!this.offer(seat)) this.finish(seat);
       }
       if (e.t === 'win' && e.s) {
         const seat = this.seats.find(q => q.ship === e.s);
@@ -391,8 +403,11 @@ export class Room {
       field: sim.field || 0,
       rivals: this.rivals,
     };
-    const say = more =>
-      this.say(seat, { t: 'over', voyage: v, how: s.how, by: s.killer ? describe(s.killer) : null, ...more });
+    const say = more => {
+      const words = { t: 'over', voyage: v, how: s.how, by: s.killer ? describe(s.killer) : null, ...more };
+      if (seat.ship === s) seat.result = words;
+      this.say(seat, words);
+    };
     if (this.secret) return say({ pay: null });
     try {
       say({ pay: await this.harbor.finish(seat.id, v) });

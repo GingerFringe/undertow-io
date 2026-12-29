@@ -5,11 +5,14 @@ import { ARM_STATES, C, E, HOW, Reader, S, STEER_STEPS, VERSION } from '../../sh
 import { STATS } from '../../shared/rules.js';
 import { KINDS } from '../../shared/ships.js';
 import { Sim } from '../../shared/sim/index.js';
+import { KRAKEN } from '../../shared/sim/kraken.js';
 import { BOLT } from '../../shared/sim/weather.js';
 
+const OWN_FATE = new Set(['sink', 'raise', 'win']); // what a captain must hear about, even after a nap
 const MESSAGE_MS = 100, // how often the server sends
   SILENT = 1700, // a ship we have not heard about for this long has sailed out of range
-  RETRY = [200, 700, 1500, 2500, 3500, 4500, 5000]; // waits between tries after losing the connection
+  DEAF = 7000, // a server that says nothing for this long is gone, even if the browser has not noticed
+  RETRY = [200, 700, 1500, 2500, 3500, 4500, 5000, 6000, 8000, 8000]; // waits between tries after losing the connection
 
 export class OnlineSea {
   /** on: { sea, deal, over, coins, no, lost, back, watch } are called when those things happen. */
@@ -35,6 +38,7 @@ export class OnlineSea {
     this.lastInput = { steer: 0, flags: 0 };
     this.offset = null; // your clock minus the server's
     this.turn = -1;
+    this.told = Infinity; // when the server last said something
     ws.onopen = () => ws.send(JSON.stringify({ t: 'join', v: VERSION, key: this.key, ...this.hello }));
     ws.onmessage = e => (typeof e.data === 'string' ? this.text(JSON.parse(e.data)) : this.binary(e.data));
     ws.onclose = () => this.dropped(ws);
@@ -94,7 +98,8 @@ export class OnlineSea {
   /** The page was asleep. Take the server's word for where everything is, and skip the noise of what was missed. */
   wakeUp() {
     this.fresh = true;
-    if (this.sim) this.sim.events.length = 0;
+    if (this.told < Infinity) this.told = performance.now();
+    if (this.sim) this.sim.events = this.sim.events.filter(e => OWN_FATE.has(e.t) && e.s === this.sim.player);
   }
 
   ability() {
@@ -139,6 +144,16 @@ export class OnlineSea {
       while (this.track.length > 2 && now - this.track[0].at > 1500) this.track.shift();
     }
     for (const s of sim.ships) if (s !== p && s.alive && !s.away && now - s.heard > SILENT) this.sendAway(s);
+    if (now - this.told > DEAF) this.hangUp();
+  }
+
+  /** The line is dead. Do not wait minutes for the browser to say so. */
+  hangUp() {
+    const { ws } = this;
+    ws.onmessage = ws.onclose = null;
+    ws.close();
+    this.told = Infinity;
+    this.dropped(ws);
   }
 
   /** Out of range: parked far off the map, where nothing can touch or see it. */
@@ -152,15 +167,17 @@ export class OnlineSea {
 
   text(m) {
     switch (m.t) {
-      case 'welcome':
+      case 'welcome': {
+        const late = !!this.key && this.key !== m.key; // the old seat was gone, so this is a new voyage
         this.key = m.key;
         this.code = m.code;
         this.mode = m.mode;
         this.secret = m.secret;
         this.newSea(m);
-        if (this.tries) this.on.back();
+        if (this.tries) this.on.back(late);
         this.tries = 0;
         break;
+      }
       case 'sea':
         this.newSea(m);
         break;
@@ -174,7 +191,7 @@ export class OnlineSea {
         break;
       case 'news':
         this.setWeather(m.now);
-        if (m.e === 'rename') this.ships.get(m.id).name = m.name;
+        if (m.e === 'rename' && this.ships.has(m.id)) this.ships.get(m.id).name = m.name;
         if (m.e === 'raise') this.raised(m.id);
         this.sim.ev(m.e, { ...m, t: m.e, s: this.ships.get(m.id) });
         break;
@@ -217,10 +234,12 @@ export class OnlineSea {
       xp: d.x,
       isPlayer: !!d.p,
       npc: !!d.npc,
+      alive: !d.sunk,
       shield: 0,
       heard: 0,
     });
     this.sendAway(s);
+    if (d.sunk) [s.x, s.z] = d.sunk;
     this.ships.set(d.i, s);
   }
 
@@ -276,7 +295,7 @@ export class OnlineSea {
   binary(data) {
     if (!this.sim) return;
     const r = new Reader(data),
-      now = performance.now(),
+      now = (this.told = performance.now()),
       turn = r.u16(),
       ack = r.u8(),
       age = r.u16();
@@ -284,7 +303,7 @@ export class OnlineSea {
     // Work out which moment of yours this message describes: the time your last input left, plus how long
     // the server had been using it. Averaged, because single messages arrive a little early or late.
     const server = this.turn * MESSAGE_MS;
-    if (this.sent[ack]) {
+    if (this.sent[ack] && age < 60e3) {
       const sample = this.sent[ack] + age - server;
       if (this.offset === null || Math.abs(sample - this.offset) > 250) this.offset = sample;
       else if (ack !== this.acked) this.offset += (sample - this.offset) * 0.12;
@@ -521,10 +540,7 @@ export class OnlineSea {
       if (had.get(a.id) === a.s) continue;
       if (a.s === 'windup') this.sim.ev('windup', { a });
       if (a.s === 'slam') this.sim.ev('slam', { x: a.x, z: a.z, h: a.h });
-      if (a.s === 'cut') {
-        K.cut++;
-        this.sim.ev('cut', { a, x: a.x, z: a.z });
-      }
+      if (a.s === 'cut') this.sim.ev('cut', { a, x: a.x, z: a.z, left: KRAKEN.arms - K.cut });
     }
   }
 

@@ -25,6 +25,7 @@ export const describe = s => ({
   x: Math.round(s.xp),
   p: +s.isPlayer,
   npc: +s.npc,
+  sunk: s.alive ? undefined : [Math.round(s.x), Math.round(s.z)], // where it went down
 });
 
 export class Broadcast {
@@ -69,6 +70,7 @@ export class Broadcast {
   news() {
     const { sim } = this.room;
     for (const e of sim.events) {
+      if (e.t === 'cut') this.room.tell({ t: 'news', e: 'armcut', now: this.room.weather() }); // so everyone counts right
       if (!NEWS.has(e.t)) continue;
       const { t, s, ...rest } = e;
       this.room.tell({ t: 'news', e: t, id: s?.id, name: s?.name, ...rest, now: this.room.weather() });

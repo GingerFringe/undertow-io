@@ -133,6 +133,65 @@ test('someone who stays away loses the seat, and the voyage still counts', async
   assert.ok((await harbor.me(token(1))).best >= 900);
 });
 
+test('sinking again and again never empties the sea', async () => {
+  for (const mode of ['ffa', 'teams']) {
+    const { room, join, pass } = seaport(mode),
+      a = await join(1),
+      { sim } = room,
+      bots = () => sim.ships.filter(s => !s.isPlayer && !s.npc).length,
+      before = bots();
+    for (let i = 0; i < 8; i++) {
+      sim.sink(a.seat.ship, 'guns');
+      pass(1);
+      room.receive(a.seat, '{"t":"again"}');
+      pass(12);
+      assert.ok(a.seat.ship.alive);
+    }
+    assert.equal(bots(), before, mode);
+    assert.equal(sim.ships.filter(s => s.isPlayer).length, 1);
+    sim.sink(a.seat.ship, 'guns');
+    room.receive(a.seat, '{"t":"leave"}');
+    pass(12);
+    assert.ok(!sim.ships.some(s => s.isPlayer), 'nobody is left behind');
+    assert.equal(bots(), before + 1, 'a bot takes the place');
+  }
+});
+
+test('coming back to a sunk ship: the results are waiting, and nobody steers a ghost', async () => {
+  const { room, join, pass } = seaport(),
+    a = await join(1),
+    { key } = a.got('welcome')[0];
+  room.sim.sink(a.seat.ship, 'guns');
+  pass(1);
+  await later();
+  room.lose(a.seat);
+  pass(5);
+  const b = await join(1, { key }),
+    [hello] = b.got('welcome');
+  assert.equal(b.seat, a.seat);
+  assert.ok(hello.ships.find(s => s.i === hello.you).sunk);
+  assert.equal(b.got('over').length, 1);
+  assert.deepEqual(b.got('over')[0], a.got('over')[0], 'the same results, not paid twice');
+  room.receive(b.seat, '{"t":"again"}');
+  assert.ok(b.seat.ship.alive);
+  const c = await join(2);
+  assert.ok(!c.got('welcome')[0].ships.some(s => s.p && s.sunk), 'the old wreck is gone');
+});
+
+test('sinking while the connection is down', async () => {
+  const { room, join, pass } = seaport(),
+    a = await join(1),
+    { key } = a.got('welcome')[0];
+  room.sim.gain(a.seat.ship, 6000);
+  room.lose(a.seat);
+  room.sim.sink(a.seat.ship, 'guns');
+  pass(4);
+  const b = await join(1, { key });
+  assert.equal(b.got('deal').length, 1, 'there is still time to buy it back');
+  room.receive(b.seat, '{"t":"raise"}');
+  assert.ok(b.seat.ship.alive);
+});
+
 test('the same captain twice: the newer one stays', async () => {
   const { room, join } = seaport(),
     a = await join(1),

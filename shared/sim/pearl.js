@@ -43,6 +43,7 @@ export const pearl = {
   losePearl(s) {
     if (!s.pearl) return;
     s.pearl = false;
+    if (this.replica) return; // the server says where it is now
     if (Math.hypot(s.x, s.z) < WORLD.core + 40) this.endPearl('pearlgone');
     else this.floatPearl(s.x, s.z, 'pearldrop');
   },

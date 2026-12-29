@@ -225,6 +225,11 @@ export class Sound {
     this.setVolume(this.volume, this.music);
   }
 
+  /** Quiet while nobody is looking at the page. */
+  sleep(on) {
+    if (this.ctx) this.ctx[on ? 'suspend' : 'resume']().catch(() => {});
+  }
+
   /** Both from 0 to 1. */
   setVolume(volume, music) {
     this.volume = volume;

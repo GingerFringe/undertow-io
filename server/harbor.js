@@ -115,6 +115,7 @@ export class Harbor {
     }
     p.skin = skin;
     this.save(id, p);
+    this.top = null; // the list shows skins
     return p;
   }
 
@@ -149,6 +150,7 @@ export class Harbor {
         top5: royale && v.place <= 5 ? 1 : 0,
         teamGold: v.mode === 'teams' ? v.gold : 0,
       };
+    const renamed = p.name !== v.name;
     p.name = v.name;
     for (const k in add) p.stats[k] = Math.round(((p.stats[k] || 0) + add[k]) * 10) / 10;
     const stamp = this.stampCard(p, v, parts),
@@ -168,7 +170,7 @@ export class Harbor {
       coins = parts.reduce((n, q) => n + q[1], 0);
     p.coins += coins;
     this.save(id, p);
-    if (record) this.top = null;
+    if (record || renamed) this.top = null;
     if (!royale) this.keepWeek(id, v);
     return { coins, parts, record, goals, medals, fame, stamp, ships, me: p };
   }

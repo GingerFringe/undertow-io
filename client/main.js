@@ -209,7 +209,10 @@ class App {
         },
         lost: () =>
           this.notice('Reconnecting', 'A bot is looking after your ship.', [['Quit to title', () => this.quit()]]),
-        back: () => $('notice').close(),
+        back: late => {
+          $('notice').close();
+          if (late) this.hud.news('You were gone too long', 'Your last voyage was counted. This is a new ship.', 5);
+        },
         coins: m => this.reporter.coins(m),
       }),
     );
@@ -231,6 +234,7 @@ class App {
         this.offer = null;
         this.deal.close();
         this.grudge = over.by?.i;
+        if (!this.sim.player?.alive) this.sunk(over.how); // already told, unless the connection was gone at the time
       },
       deal: d => {
         if (!d.price && !(d.ad && this.portal.hasAds)) return this.sea.raise(false); // too poor, and no ads here
@@ -246,6 +250,7 @@ class App {
   enter(sim, fresh) {
     const first = this.phase === 'join' || this.phase === 'title';
     if (first) $('notice').close();
+    if (sim.player && !sim.player.alive) return this.enterSunk(sim);
     // Nobody can get hurt while a royale warms up, so there is time to finish reading what the last one paid.
     if (sim.storm?.state === 'lobby') show('resWatch', false);
     else this.results.close();
@@ -268,6 +273,15 @@ class App {
     if (this.sea.secret) history.replaceState(null, '', '#' + this.sea.code);
     if (!this.results.isOpen) $('sea').focus({ preventScroll: true });
     this.greet(sim, first);
+  }
+
+  /** Back after a lost connection, and your ship is still at the bottom. The server says what comes next. */
+  enterSunk(sim) {
+    this.view.show(sim);
+    this.view.focus = sim.player;
+    this.watching = null;
+    if (this.phase === 'again') this.sea.again(); // the question got lost on the way
+    if (this.phase === 'watch' && sim.storm?.state === 'fight') this.sea.watchNext();
   }
 
   greet(sim, first) {
@@ -305,8 +319,11 @@ class App {
     this.speech.toggle(false);
     this.input.release();
     this.input.setAuto(false);
-    for (const id of ['pause', 'guide', 'settings']) $(id).close();
+    this.closeMenus();
     this.hud.controls();
+  }
+  closeMenus() {
+    for (const id of ['pause', 'guide', 'settings']) $(id).close();
   }
 
   /** Watch the ship go down for a moment, then show what the voyage was worth. */
@@ -314,6 +331,7 @@ class App {
     if (this.phase !== 'dead' && this.phase !== 'won') return;
     if (this.deal.isOpen) return this.deal.frame((this.offer.until - performance.now()) / 1000);
     if (this.results.isOpen || (this.left -= sec) > 0) return;
+    this.closeMenus(); // one may have been opened while the ship went down
     if (this.over) this.results.open(this.over);
     else if (this.offer) this.deal.open(this.offer);
     else if (this.left < -5) this.quit(); // the server never answered
@@ -469,12 +487,14 @@ class App {
   /** The tab is hidden: nothing is drawn, so let go of the wheel. */
   sleep() {
     this.input.release();
+    this.sound.sleep(true);
     if (!this.sea) return;
     if (this.sea.online) this.sea.drift();
     else if (this.steering) this.pause();
   }
   wakeUp() {
     this.last = 0;
+    this.sound.sleep(false);
     if (this.sea?.online) this.sea.wakeUp();
   }
 
