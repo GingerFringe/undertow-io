@@ -2,10 +2,11 @@
 import { SOURCES } from '../../shared/sources.js';
 
 const $ = id => document.getElementById(id),
+  spans = document.querySelectorAll('.spans button'),
   num = n => n.toLocaleString('en-US'),
   KEY = 'undertow.stats';
 let all = null, // the last answer
-  span = 7; // how many days of sources to show
+  span = 1; // how many days to add up, for the steps and the sources
 
 function remembered() {
   const given = location.hash.slice(1);
@@ -43,6 +44,45 @@ function showDays() {
   );
 }
 
+const STEP_NAMES = {
+  opened: 'Opened the page',
+  ready: 'Waited until the game was ready',
+  tapped: 'Pressed the play button',
+  sailed: 'Sailed online',
+};
+
+function showSteps() {
+  const sum = {};
+  for (const s of all.steps) {
+    if (s.day <= all.today - span) continue;
+    const t = (sum[s.step] ??= { n: 0, ms: 0 });
+    t.n += s.n;
+    t.ms += s.ms;
+  }
+  const n = step => sum[step]?.n || 0,
+    most = Math.max(1, n('opened'));
+  $('steps').replaceChildren(
+    ...Object.entries(STEP_NAMES).map(([step, name]) => {
+      const tr = document.createElement('tr'),
+        share = Math.min(100, Math.round((n(step) / most) * 100));
+      for (const value of [name, num(n(step)), `${share}%`]) tr.insertCell().textContent = value;
+      for (const cell of [...tr.cells].slice(1)) cell.className = 'n';
+      const bars = tr.insertCell();
+      bars.className = 'bars';
+      bars.ariaHidden = 'true';
+      bars.appendChild(document.createElement('i')).style.width = `${share}%`;
+      return tr;
+    }),
+  );
+  $('wait').textContent = [
+    n('ready') && `The game was ready after ${(sum.ready.ms / n('ready') / 1000).toFixed(1)} seconds on average.`,
+    n('practiced') && `${num(n('practiced'))} practiced with bots.`,
+    'Counted since the afternoon of December 30, 2026.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 function showSources() {
   const sums = {};
   for (const s of all.sources) {
@@ -59,7 +99,12 @@ function showSources() {
     ...list.map(([s, d]) => row(SOURCES[s] || s, [num(d.visitors), num(d.players), rate(d)], d, most)),
   );
   $('nobody').hidden = list.length > 0;
-  for (const b of $('spans').children) b.ariaPressed = String(+b.value === span);
+}
+
+function showSpan() {
+  showSteps();
+  showSources();
+  for (const b of spans) b.ariaPressed = String(+b.value === span);
 }
 
 function say(note) {
@@ -78,7 +123,7 @@ async function look() {
     all = answer;
     for (const k of ['here', 'sailing', 'ever']) $(k).textContent = num(all[k]);
     showDays();
-    showSources();
+    showSpan();
     document.querySelector('main').hidden = false;
     say('');
   } catch {
@@ -86,11 +131,11 @@ async function look() {
   }
 }
 
-$('spans').addEventListener('click', e => {
-  if (!e.target.value) return;
-  span = +e.target.value;
-  showSources();
-});
+for (const b of spans)
+  b.onclick = () => {
+    span = +b.value;
+    showSpan();
+  };
 look();
 setInterval(look, 20e3);
 document.addEventListener('visibilitychange', look);

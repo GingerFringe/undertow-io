@@ -15,6 +15,99 @@
   pointer-events: auto;
 }
 
+/* The page is there at once. Until the real sea is ready there is a picture of it, and only the big button works. */
+#still {
+  position: fixed;
+  inset: 0;
+  background: #0b4b58 url('../pictures/still-wide.webp') 50% 50% / cover;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.7s,
+    visibility 0.7s;
+}
+.wait #still {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+.wait :is(#top, .who, #modes, #modeTip, .more, #toAll, #boards, #pages) {
+  visibility: hidden;
+}
+.wait #papers {
+  background: none;
+  box-shadow: none;
+}
+@media (orientation: portrait) {
+  #still {
+    background-image: url('../pictures/still-tall.webp');
+  }
+}
+
+/* The first time: what the game is, and one button. */
+#pitch,
+#free,
+#toAll,
+.new :is(#top, .who, #modes, #modeTip, .more, #boards) {
+  display: none;
+}
+.new #papers {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+  text-align: center;
+}
+.new :is(#pitch, #free, #toAll) {
+  display: block;
+}
+.new #pitch {
+  margin: 0 auto 16px;
+  max-width: 24ch;
+  font: 400 clamp(22px, 3.1vh, 27px) / 1.2 var(--display);
+  text-shadow: 0 2px 10px #000a;
+  text-wrap: balance;
+}
+.new #play {
+  min-height: 84px;
+  border-radius: 24px;
+  font-size: 40px;
+  animation: beckon 2.4s ease-in-out infinite;
+}
+@keyframes beckon {
+  50% {
+    transform: scale(1.035);
+  }
+}
+.new #free {
+  margin: 20px 0 2px;
+  font-size: 15px;
+  text-shadow: 0 1px 6px #000c;
+}
+#toAll {
+  min-height: 44px;
+  margin: 0 auto;
+  padding: 0 14px;
+  background: none;
+  color: #fff;
+  font-size: 15px;
+  text-decoration: underline;
+  text-decoration-color: #fff8;
+  text-underline-offset: 4px;
+  text-shadow: 0 1px 6px #000c;
+}
+/* Tapped before the game had loaded. */
+.eager #play {
+  font-size: 29px;
+  animation: hold 1s ease-in-out infinite alternate;
+}
+@keyframes hold {
+  to {
+    filter: brightness(0.82);
+  }
+}
+
 /* Logo: letters filled with moving water, and the whirlpool for an O. */
 #logo {
   grid-area: 1 / 1 / 2 / 3;
@@ -609,6 +702,9 @@ li.done .pay {
     gap: 0;
     padding: var(--edge-t) 14px max(18px, var(--edge-b));
     background: linear-gradient(#03191fd0, #03191f00 34%);
+  }
+  .new #title {
+    background: linear-gradient(#03191fd0, #03191f00 30%), linear-gradient(0deg, #03191fd9 8%, #03191f00 52%);
   }
   #logo {
     grid-area: 1 / 1;

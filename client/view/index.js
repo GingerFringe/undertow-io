@@ -21,13 +21,24 @@ const SHADOW_HALF = 78, // half the width of the area with shadows
   PIXELS = [0.9e6, 1.6e6, 2.5e6], // at most this many, for low, medium and high
   SHADOW_MAP = [768, 1024, 1536];
 const point = new T.Vector3();
+const pause = ms => new Promise(done => setTimeout(done, ms));
 
 export class View {
-  /** sound(name, x, z) is called for noises only the picture knows about, like thunder. */
-  constructor(canvas, sim, tier, sound = () => {}) {
-    Object.assign(this, { canvas, sim, sound, t: 0, focus: null, share: 1 });
+  /** Takes a moment on a phone, so it happens in steps. In between, the page can answer a tap. */
+  static async open(canvas, sim, tier) {
+    const view = new View(canvas, sim);
+    for (const part = view.parts(tier); !part.next().done;) await pause(0);
+    await view.programs();
+    return view;
+  }
+
+  constructor(canvas, sim) {
+    Object.assign(this, { canvas, sim, t: 0, focus: null, share: 1 });
+    this.sound = () => {}; // (name, x, z) is called for noises only the picture knows about, like thunder
     const r = (this.renderer = new T.WebGLRenderer({ canvas, antialias: true, stencil: false }));
     if (!r.capabilities.isWebGL2) throw new Error('This game needs WebGL 2.');
+    // Asking after each program whether it is all right makes the page wait for it, dozens of times.
+    r.debug.checkShaderErrors = location.search.includes('debug');
     r.outputEncoding = T.sRGBEncoding;
     r.toneMapping = T.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.12;
@@ -39,21 +50,40 @@ export class View {
     this.eye = { x: 0, z: 0, sx: 0, cz: 1, wide: 2 };
     shared.uNoise.value = noiseTexture();
     this.buildLights();
-    this.sky = new Sky(r, this.scene);
-    this.water = new Water(this.scene, sim.ports, this.sky.mirror);
-    this.marks = new Marks(this.scene);
-    this.particles = new Particles(this.scene);
+  }
+
+  *parts(tier) {
+    const { renderer, scene, sim } = this;
+    this.sky = new Sky(renderer, scene);
+    yield;
+    this.water = new Water(scene, sim.ports, this.sky.mirror);
+    this.marks = new Marks(scene);
+    yield;
+    this.particles = new Particles(scene);
     this.effects = new Effects(this);
+    yield;
     this.land = new Land(this);
+    yield;
     this.fleet = new Fleet(this);
     this.cargo = new Cargo(this);
+    yield;
     this.kraken = new KrakenView(this);
     this.storm = new StormView(this);
     this.shield = this.buildShield();
     this.rig = new Rig(this);
     this.stage = new Stage(this);
     this.quality(tier);
+    yield;
     this.warmUp();
+  }
+
+  /** The graphics chip gets its programs ready by itself. Drawing before that would freeze the page. */
+  async programs() {
+    const gl = this.renderer.getContext(),
+      ext = gl.getExtension('KHR_parallel_shader_compile'),
+      busy = p => !gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR),
+      late = performance.now() + 9000;
+    while (ext && performance.now() < late && this.renderer.info.programs.some(busy)) await pause(20);
   }
 
   buildLights() {

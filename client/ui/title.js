@@ -2,6 +2,7 @@
 import { MODES } from '../../shared/modes.js';
 import { STAMPS, dayOf, rankOf } from '../../shared/rewards.js';
 import { COLORS, COLOR_NAMES } from '../../shared/rules.js';
+import { count } from '../presence.js';
 import { load, save } from '../store.js';
 import { $, button, el, num, show, text } from './dom.js';
 
@@ -21,7 +22,7 @@ export class Title {
     this.mode = load('mode', 'ffa');
     if (!MODES[this.mode]) this.mode = 'ffa';
     this.list = 'week';
-    this.shown = (Math.random() * PARADE.length) | 0;
+    this.shown = 0; // the ship in the picture that is there first, see #still
     this.build();
   }
 
@@ -51,7 +52,14 @@ export class Title {
     this.pick(this.mode);
     $('papers').onsubmit = e => {
       e.preventDefault();
+      count('tapped');
       app.sail(this.mode);
+    };
+    // The first time there is only one button, see client/start.js.
+    $('toAll').onclick = () => {
+      document.body.classList.remove('new');
+      this.label();
+      this.place();
     };
     for (const b of $('topWhich').children)
       b.onclick = () => {
@@ -98,7 +106,6 @@ export class Title {
   news() {
     const { profile } = this.app,
       { me, top } = profile,
-      offline = profile.reachable === false,
       r = rankOf(me.fame),
       n = top?.online || 0;
     text($('coins'), num(me.coins));
@@ -109,8 +116,13 @@ export class Title {
     show('goals', profile.goals.length > 0);
     $('goalList').replaceChildren(...profile.goals.map(goalRow));
     this.stamps(me.stamps);
-    text($('play'), offline ? 'Try to connect' : 'Set sail');
+    this.label();
     $('play').dataset.note = n > 1 ? `${num(n)} captains at sea` : '';
+  }
+
+  label() {
+    const first = document.body.classList.contains('new');
+    text($('play'), this.app.profile.reachable === false ? 'Try to connect' : first ? 'Play now' : 'Set sail');
   }
 
   topList() {
@@ -168,12 +180,13 @@ export class Title {
   place() {
     const { stage, w, h } = this.app.view,
       box = id => $(id).getBoundingClientRect(),
+      above = Math.max(box('logo').bottom, box('top').bottom), // the menu is not there the first time
       panel = box(this.app.yard.isOpen ? 'yard' : 'papers'),
       boards = box('boards'), // empty when it is hidden
       wide = panel.left + panel.right < w * 0.8; // the panel is on the left, not in the middle
     stage.middle = wide
       ? [(panel.right + (boards.width ? boards.left : w)) / 2 / w, 0.52]
-      : [0.5, (box('top').bottom + panel.top) / 2 / h];
+      : [0.5, (above + panel.top) / 2 / h];
   }
 }
 

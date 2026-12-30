@@ -102,6 +102,9 @@
         margin-top: 2px;
         background: var(--played);
       }
+      #steps tr:first-child td {
+        border-top: 0;
+      }
       #sources td:first-child {
         padding-right: 10px;
         white-space: normal;
@@ -192,6 +195,20 @@
           <dd id="ever"></dd>
         </div>
       </dl>
+      <div class="top">
+        <h2>How far people get</h2>
+        <div class="spans" role="group" aria-label="Days to add up">
+          <button value="1">Today</button>
+          <button value="7">7 days</button>
+          <button value="30">30 days</button>
+        </div>
+      </div>
+      <div class="table">
+        <table>
+          <tbody id="steps"></tbody>
+        </table>
+      </div>
+      <p id="wait"></p>
       <h2>Day by day</h2>
       <div class="table">
         <table>
@@ -214,7 +231,7 @@
       </p>
       <div class="top">
         <h2>Where they came from</h2>
-        <div id="spans" role="group" aria-label="Days to show">
+        <div class="spans" role="group" aria-label="Days to add up">
           <button value="1">Today</button>
           <button value="7">7 days</button>
           <button value="30">30 days</button>

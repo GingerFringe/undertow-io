@@ -10,7 +10,7 @@ import { Harbor } from '../server/harbor.js';
 import { cleanName } from '../server/names.js';
 import { Room } from '../server/room.js';
 import { HEADERS, aboard, allow, answer, onPortal, sameSite, showsAds } from '../server/web.js';
-import { isSource, plain, sourceOf } from '../shared/sources.js';
+import { countDay, isSource, plain, sourceOf } from '../shared/sources.js';
 
 const token = n => String(n).padStart(20, 'A').toUpperCase();
 const later = () => new Promise(done => setTimeout(done, 5));
@@ -528,6 +528,28 @@ test('the owner sees what sent people here', async () => {
   assert.equal((await harbor.api('here', { page: 'aaaa', last: first.day, from: 'typed' })).from, 'back');
   assert.equal((await harbor.api('here', { page: 'bbbb', last: first.day, from: 'reddit' })).from, 'reddit');
   assert.deepEqual(await sources(), { back: [1, 0], reddit: [1, 0] });
+});
+
+test('the owner sees how far people get, and how long they waited', async () => {
+  const clock = { now: Date.UTC(2027, 0, 5, 18) },
+    owner = await harborAt().idFor(token(99)),
+    harbor = harborAt(clock, undefined, owner),
+    steps = async () =>
+      (await harbor.api('stats', { key: token(99) })).steps.map(s => [s.day - countDay(clock.now), s.step, s.n, s.ms]);
+  assert.deepEqual(await harbor.api('here', { step: 'opened', from: 'tiktok-ad' }), { step: 'opened' });
+  await harbor.api('here', { step: 'opened', from: '<script>' });
+  await harbor.api('here', { step: 'ready', from: 'tiktok-ad', ms: 1800.4 });
+  await harbor.api('here', { step: 'ready', from: 'typed', ms: 9e9 }); // a phone that fell asleep meanwhile
+  await harbor.api('here', { step: 'ready', from: 'typed', ms: 'soon' });
+  assert.deepEqual(await harbor.api('here', { step: 'flew' }), { error: 'bad' });
+  assert.deepEqual(await steps(), [
+    [0, 'opened', 2, 0],
+    [0, 'ready', 3, 61800],
+  ]);
+  clock.now += 864e5;
+  await harbor.api('here', { step: 'sailed', from: 'back' });
+  assert.deepEqual((await steps()).pop(), [0, 'sailed', 1, 0]);
+  assert.equal((await harbor.api('stats', { key: token(99) })).here, 0, 'a step is not a page that stays open');
 });
 
 test('a copy on a game site is counted for that site', async () => {

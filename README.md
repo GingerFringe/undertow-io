@@ -105,6 +105,12 @@ in `server/web.js`, and `FRAMES` adds the lists that only show the real page. Th
 `ADSENSE` in `tools/build.js` is the publisher number. The build puts it in the page and in `ads.txt`, which tells Google
 whose site this is. That alone shows no ads.
 
+## The first seconds
+
+Many visitors leave while a game loads, so the title page is on screen before the game is. `client/start.js` is tiny and
+runs first. It makes the big button work at once and then loads everything else. Until the sea is ready there is a picture
+of it (`client/pictures`). Someone new only sees that button, and everyone else gets the whole title page.
+
 ## Being found
 
 `client/site` only goes to the game's own address. `how-to-play.html` is a public guide, and the build fills in the modes
@@ -117,6 +123,9 @@ and every ship. Search engines find both pages through `sitemap.xml`. The text f
 each day, and how many have played in all. It only opens with a private key at the end of the link (`/stats#THEKEY`).
 `server/numbers.js` does the counting and holds a fingerprint of the key. For a new key, make up 20 letters and digits
 and put the first 32 characters of the SHA-256 of `undertow:THEKEY` at `OWNER`. Only totals are kept, never who it was.
+
+The page counts how far people get too, once a day for each step in `STEPS` (`shared/sources.js`): page opened, game
+ready, play button pressed, sailing. A big drop between two steps shows where people leave.
 
 It also shows what sent people: `shared/sources.js` has every site, app and ad it knows. A link can say it itself, like
 `https://undertowio.com/?from=tiktok-ad`. Otherwise the page before it tells. Give a new ad its own word there.

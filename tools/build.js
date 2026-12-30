@@ -39,7 +39,7 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(`${out}/assets`, { recursive: true });
   const done = await build({
-    entryPoints: { game: 'client/main.js', style: 'client/styles/main.css' },
+    entryPoints: { start: 'client/start.js', style: 'client/styles/main.css' },
     bundle: true,
     minify,
     splitting: true,
@@ -50,16 +50,25 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
     entryNames: '[name]-[hash]',
     chunkNames: '[name]-[hash]',
     assetNames: '[name]-[hash]',
-    loader: { '.woff2': 'file', '.png': 'file' },
+    loader: { '.woff2': 'file', '.webp': 'file' },
     legalComments: 'none',
     metafile: true,
     logLevel: 'warning',
   });
   const files = Object.entries(done.metafile.outputs),
     named = (entry, ext) => files.find(([f, o]) => o.entryPoint === entry && f.endsWith(ext))[0].slice(out.length + 1),
+    // Fetched along with the page, instead of one after the other when the first code asks for them.
+    early = files
+      .map(([f]) => f.slice(out.length + 1))
+      .filter(f => f.endsWith('.js') && f !== named('client/start.js', '.js')),
     page = readFileSync('client/index.html', 'utf8')
       .replace('styles/main.css', named('client/styles/main.css', '.css'))
-      .replace('main.js', named('client/main.js', '.js'))
+      .replace('start.js', named('client/start.js', '.js'))
+      .replace(
+        '</head>',
+        `  ${early.map(f => `<link rel="modulepreload" href="${f}" />`).join('\n    ')}
+  </head>`,
+      )
       .replace('content="cover.jpg"', `content="${home}cover.jpg"`)
       .replace(
         '</title>',

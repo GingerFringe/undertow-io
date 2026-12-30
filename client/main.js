@@ -7,9 +7,8 @@ import { SHIPS } from '../shared/ships.js';
 import { Sim } from '../shared/sim/index.js';
 import { shipModel } from './models/ship.js';
 import { Input } from './input.js';
-import { moveIn, moveOut } from './moving.js';
 import { Portal } from './portal.js';
-import { announce } from './presence.js';
+import { announce, count } from './presence.js';
 import { Profile } from './profile.js';
 import { Reporter } from './reporter.js';
 import { OnlineSea } from './sea/online.js';
@@ -51,6 +50,7 @@ const THUMBS = matchMedia('(pointer: coarse)').matches,
   TIER = { low: 0, medium: 1, high: 2 },
   LEAST_FRAME = 10.5, // milliseconds. Screens faster than 90 Hz draw every second frame: as smooth, half the power
   STILL = 250, // a paused sea only needs a new picture this often
+  tierOf = options => TIER[options.quality] ?? (THUMBS ? 1 : 2),
   LAST_LOOK = { kraken: 4.6, other: 2.7, win: 4 }; // seconds between the end of a voyage and its results
 
 const WHY = {
@@ -65,15 +65,16 @@ const WHY = {
 };
 
 class App {
-  constructor() {
+  constructor(view, demo) {
     this.options = { ...DEFAULTS, ...load('options', {}) };
     this.phase = 'title'; // title, join, play, dead, won, watch, again
     this.sea = null; // OnlineSea or PracticeSea while you play
     this.watching = null;
-    this.demo = new Sim({ mode: 'ffa' }); // the battle behind the title page
+    this.demo = demo;
     this.profile = new Profile();
     this.sound = new Sound();
-    this.view = new View($('sea'), this.demo, this.tier, (name, x, z) => this.noise(name, x, z));
+    this.view = view;
+    this.view.sound = (name, x, z) => this.noise(name, x, z);
     this.view.stage.on = true;
     this.studio = new Studio(this.view.renderer);
     this.sharp = new Sharpness(this.view);
@@ -99,7 +100,7 @@ class App {
     return this.sea?.sim || this.demo;
   }
   get tier() {
-    return TIER[this.options.quality] ?? (THUMBS ? 1 : 2);
+    return tierOf(this.options);
   }
   get look() {
     return { color: this.profile.color, skin: this.profile.me.skin };
@@ -260,7 +261,11 @@ class App {
   /** Your ship is on the water. fresh: it is another sea than before. */
   enter(sim, fresh) {
     const first = this.phase === 'join' || this.phase === 'title';
-    if (first) $('notice').close();
+    if (first) {
+      $('notice').close();
+      document.body.classList.remove('new'); // from now on the title page shows everything
+      count(this.sea.online ? 'sailed' : 'practiced');
+    }
     if (sim.player && !sim.player.alive) return this.enterSunk(sim);
     // Nobody can get hurt while a royale warms up, so there is time to finish reading what the last one paid.
     if (sim.storm?.state === 'lobby') show('resWatch', false);
@@ -530,16 +535,21 @@ class App {
 
   /* ---------- Every frame ---------- */
 
-  start() {
+  start(eager) {
     this.last = this.drawn = 0;
     this.dt = 0.016;
     this.title.open();
-    $('load').classList.add('gone');
-    setTimeout(() => $('load').remove(), 700);
     this.portal.open();
-    const code = /^#([A-Za-z]{5})$/.exec(location.hash)?.[1];
-    if (code) this.crew.open(code.toUpperCase());
-    requestAnimationFrame(now => this.frame(now));
+    requestAnimationFrame(now => {
+      this.frame(now);
+      count('ready', performance.now());
+      document.body.classList.remove('wait', 'eager'); // the real sea takes over from the picture
+      const code = /^#([A-Za-z]{5})$/.exec(location.hash)?.[1]?.toUpperCase();
+      if (code) this.crew.open(code);
+      if (!eager()) return;
+      if (code) this.crew.join(code);
+      else this.sail(this.title.mode);
+    });
     this.prepare();
   }
 
@@ -631,22 +641,15 @@ class App {
   }
 }
 
-function fail(big, small) {
-  text($('loadBig'), big);
-  text($('loadSmall'), small);
-}
-
-async function start() {
-  await Promise.all([document.fonts.load('400 20px "Lilita One"').catch(() => {}), moveIn()]);
-  const app = new App();
-  app.start();
-  if (PORTAL !== 'gamepix') announce(app.profile); // they allow nobody else to count visitors
+/** Build the game behind the title page. eager(): whether somebody is already waiting to set sail. */
+export async function open(eager) {
+  const demo = new Sim({ mode: 'ffa' }), // the battle behind the title page
+    [view] = await Promise.all([
+      View.open($('sea'), demo, tierOf(load('options', {}))),
+      document.fonts.load('400 20px "Lilita One"').catch(() => {}),
+    ]),
+    app = new App(view, demo);
+  app.start(eager);
+  announce(app.profile);
   if (new URLSearchParams(location.search).has('debug')) window.undertow = app;
-}
-
-try {
-  if (!(await moveOut())) await start();
-} catch (err) {
-  console.error(err);
-  fail('The game could not start', `${err.message} Try another browser, or update this one.`);
 }

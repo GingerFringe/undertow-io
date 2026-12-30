@@ -34,6 +34,11 @@ export const SOURCES = {
   back: 'Came back',
 };
 
+/** How far somebody gets on one day. Each step counts once. */
+export const STEPS = ['opened', 'ready', 'tapped', 'sailed', 'practiced'];
+const NIGHT = 6; // a day begins at 6:00 UTC, when it is night in America
+export const countDay = ms => Math.floor((ms / 36e5 - NIGHT) / 24);
+
 export const isSource = word => typeof word === 'string' && Object.hasOwn(SOURCES, word);
 
 const SITES = {
