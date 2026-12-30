@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { TICK } from '../shared/protocol.js';
 import { Harbor } from './harbor.js';
 import { Room } from './room.js';
-import { aboard, answer, connect, roomCode, sameSite } from './web.js';
+import { HEADERS, aboard, answer, connect, roomCode, sameSite } from './web.js';
 
 export class HarborObject extends DurableObject {
   constructor(ctx, env) {
@@ -83,6 +83,10 @@ export default {
       if (!sameSite(request.headers.get('origin'), url.host)) return new Response('Not from here', { status: 403 });
       return env.SEA.get(env.SEA.idFromName(code)).fetch(request);
     }
-    return env.ASSETS.fetch(request);
+    const file = await env.ASSETS.fetch(request);
+    // Files in assets/ may be kept for a year. That must not go for "not found", which can happen during an update.
+    return file.status === 404
+      ? new Response('Not found', { status: 404, headers: { ...HEADERS, 'cache-control': 'no-store' } })
+      : file;
   },
 };
