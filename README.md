@@ -118,6 +118,9 @@ each day, and how many have played in all. It only opens with a private key at t
 `server/numbers.js` does the counting and holds a fingerprint of the key. For a new key, make up 20 letters and digits
 and put the first 32 characters of the SHA-256 of `undertow:THEKEY` at `OWNER`. Only totals are kept, never who it was.
 
+It also shows what sent people: `shared/sources.js` has every site, app and ad it knows. A link can say it itself, like
+`https://undertowio.com/?from=tiktok-ad`. Otherwise the page before it tells. Give a new ad its own word there.
+
 ## How online play works
 
 The server runs every match for real, 20 steps a second, and tells each browser what is near its ship 10 times a second.
