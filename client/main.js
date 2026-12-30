@@ -206,7 +206,7 @@ class App {
     const { token, captain, color } = this.profile;
     this.sea = new OnlineSea(
       url.href,
-      { token, name: captain, color },
+      { token, name: captain, color, from: load('from', '') },
       this.hooks({
         no: why => {
           if (why === 'full' && retry && tries > 1) return retry();

@@ -78,6 +78,13 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
   if (portal === 'gamepix' || portal === 'kongregate') rmSync(`${out}/privacy.html`); // see LINKS in client/where.js
   if (!portal) {
     cpSync('client/site', out, { recursive: true });
+    await build({
+      entryPoints: ['client/site/stats.js'],
+      bundle: true,
+      minify,
+      format: 'esm',
+      outfile: `${out}/stats.js`,
+    });
     cpSync('portals/gamepix', `${out}/gamepix`, { recursive: true }); // finished: it only changes after GamePix's review
     writeFileSync(`${out}/how-to-play.html`, howToPlay());
     writeFileSync(`${out}/ads.txt`, `google.com, ${ADSENSE}, DIRECT, f08c47fec0942fa0\n`);

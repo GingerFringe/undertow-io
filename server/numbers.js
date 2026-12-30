@@ -1,4 +1,7 @@
-// How many people visit and play, for the owner's private page. Only counts are kept: no names and no addresses.
+// How many people visit and play, and what sent them here, for the owner's private page. Only counts are kept: no names
+// and no addresses.
+import { isSource } from '../shared/sources.js';
+
 const GONE = 90e3, // an open page says so once a minute (client/presence.js)
   NIGHT = 6; // a day begins at 6:00 UTC, when it is night in America
 
@@ -11,6 +14,9 @@ export class Numbers {
     this.now = now;
     sql(
       'CREATE TABLE IF NOT EXISTS days (day INTEGER PRIMARY KEY, visitors INTEGER DEFAULT 0, players INTEGER DEFAULT 0, fresh INTEGER DEFAULT 0)',
+    );
+    sql(
+      'CREATE TABLE IF NOT EXISTS sources (day INTEGER, source TEXT, visitors INTEGER DEFAULT 0, players INTEGER DEFAULT 0, PRIMARY KEY (day, source)) WITHOUT ROWID',
     );
     sql('CREATE TABLE IF NOT EXISTS pages (page TEXT PRIMARY KEY, at INTEGER) WITHOUT ROWID');
     // Day 0 holds everyone who played before there were daily counts.
@@ -31,11 +37,20 @@ export class Numbers {
     );
   }
 
+  /** what: visitors or players. */
+  addFrom(source, what) {
+    this.sql(
+      `INSERT INTO sources (day, source, ${what}) VALUES (?, ?, 1) ON CONFLICT (day, source) DO UPDATE SET ${what} = ${what} + 1`,
+      this.day,
+      source,
+    );
+  }
+
   /**
    * Someone is looking at a page, or has just left it (gone). last: the day this device was here before, which is all it
-   * takes to count people only once.
+   * takes to count people only once. from: see shared/sources.js. The answer goes with them when they set sail.
    */
-  here({ page, last, gone }) {
+  here({ page, last, gone, from }) {
     if (typeof page !== 'string' || !/^[0-9a-z]{4,12}$/.test(page)) return { error: 'bad' };
     if (gone) {
       this.sql('DELETE FROM pages WHERE page = ?', page);
@@ -47,15 +62,21 @@ export class Numbers {
       this.now(),
     );
     const { day } = this;
-    if (last !== day) this.add('visitors');
-    return { day };
+    if (!isSource(from)) from = 'typed';
+    if (from === 'typed' && last > 0) from = 'back';
+    if (last !== day) {
+      this.add('visitors');
+      this.addFrom(from, 'visitors');
+    }
+    return { day, from };
   }
 
   /** Someone sets sail. Returns whether it is their first time today, and remembers that in their profile. */
-  sails(p) {
+  sails(p, from) {
     const { day } = this;
     if (p.last === day) return false;
     this.add('players');
+    this.addFrom(isSource(from) ? from : 'typed', 'players');
     if (!p.last && !p.stats.voyages) this.add('fresh');
     p.last = day;
     return true;
@@ -72,6 +93,7 @@ export class Numbers {
       ever: ever.n,
       today: this.day,
       days: this.sql('SELECT day, visitors, players, fresh FROM days WHERE day > 0 ORDER BY day DESC LIMIT 30'),
+      sources: this.sql('SELECT day, source, visitors, players FROM sources WHERE day > ?', this.day - 30),
     };
   }
 }

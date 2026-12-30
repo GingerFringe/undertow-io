@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import { TICK } from '../shared/protocol.js';
 import { Harbor } from './harbor.js';
 import { Room } from './room.js';
-import { HEADERS, NOT_GAMEPIX, answer, connect, roomCode, sameSite, showsAds } from './web.js';
+import { HEADERS, NOT_GAMEPIX, aboard, answer, connect, roomCode, sameSite } from './web.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -103,7 +103,7 @@ export function startServer({ port = 8080, host = '0.0.0.0', data = 'data/harbor
       code = roomCode(url.pathname),
       room = code && sameSite(req.headers.origin, req.headers.host) && openRoom(code);
     if (!room) return socket.destroy();
-    sockets.handleUpgrade(req, socket, head, ws => connect(ws, () => room, showsAds(req.headers.origin, url)));
+    sockets.handleUpgrade(req, socket, head, ws => connect(ws, () => room, aboard(req.headers.origin, url)));
   });
 
   const stop = () => {

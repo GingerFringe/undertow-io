@@ -102,6 +102,39 @@
         margin-top: 2px;
         background: var(--played);
       }
+      #sources td:first-child {
+        padding-right: 10px;
+        white-space: normal;
+      }
+      .top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 34px 0 10px;
+      }
+      .top h2 {
+        margin: 0;
+      }
+      button {
+        padding: 8px 14px;
+        border: 0;
+        border-radius: 99px;
+        background: var(--card);
+        color: var(--quiet);
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      button[aria-pressed='true'] {
+        background: #fff;
+        color: #07303a;
+      }
+      code {
+        color: #fff;
+        overflow-wrap: anywhere;
+      }
       .key::before {
         content: '';
         display: inline-block;
@@ -176,7 +209,37 @@
       </div>
       <p>
         "Played" means they sailed online. "New" is how many of those had never played before. Someone who uses two
-        devices counts as two people, and practice against bots only counts as a visit.
+        devices counts as two people, and practice against bots only counts as a visit. A day starts at midnight
+        Central.
+      </p>
+      <div class="top">
+        <h2>Where they came from</h2>
+        <div id="spans" role="group" aria-label="Days to show">
+          <button value="1">Today</button>
+          <button value="7">7 days</button>
+          <button value="30">30 days</button>
+        </div>
+      </div>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>From</th>
+              <th class="n"><span class="key" style="--color: var(--visited)">Visited</span></th>
+              <th class="n"><span class="key" style="--color: var(--played)">Played</span></th>
+              <th class="n">Share</th>
+              <th class="bars" aria-hidden="true"></th>
+            </tr>
+          </thead>
+          <tbody id="sources"></tbody>
+        </table>
+        <p id="nobody">Nobody yet.</p>
+      </div>
+      <p>Counted since December 30, 2026. Use these links in your ads, so they get their own line here:</p>
+      <p>
+        <code>https://undertowio.com/?from=tiktok-ad</code><br />
+        <code>https://undertowio.com/?from=instagram-ad</code><br />
+        <code>https://undertowio.com/?from=youtube-ad</code>
       </p>
     </main>
   </body>

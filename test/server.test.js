@@ -9,7 +9,8 @@ import { SKINS } from '../shared/skins.js';
 import { Harbor } from '../server/harbor.js';
 import { cleanName } from '../server/names.js';
 import { Room } from '../server/room.js';
-import { HEADERS, allow, answer, onPortal, sameSite, showsAds } from '../server/web.js';
+import { HEADERS, aboard, allow, answer, onPortal, sameSite, showsAds } from '../server/web.js';
+import { isSource, plain, sourceOf } from '../shared/sources.js';
 
 const token = n => String(n).padStart(20, 'A').toUpperCase();
 const later = () => new Promise(done => setTimeout(done, 5));
@@ -502,6 +503,86 @@ test('the owner sees how many people visit and play, and nobody else does', asyn
   s = await stats();
   assert.equal(s.ever, 2);
   assert.deepEqual({ ...s.days[0] }, { day: day + 1, visitors: 0, players: 1, fresh: 0 });
+});
+
+test('the owner sees what sent people here', async () => {
+  const clock = { now: Date.UTC(2027, 0, 5, 18) },
+    owner = await harborAt().idFor(token(99)),
+    harbor = harborAt(clock, undefined, owner),
+    sources = async () => {
+      const { sources, today } = await harbor.api('stats', { key: token(99) });
+      return Object.fromEntries(sources.filter(s => s.day === today).map(s => [s.source, [s.visitors, s.players]]));
+    },
+    first = await harbor.api('here', { page: 'aaaa', last: 0, from: 'tiktok-ad' });
+  assert.equal(first.from, 'tiktok-ad');
+  // Later the same day, by typing the address: still one visitor, and still from TikTok.
+  await harbor.api('here', { page: 'bbbb', last: first.day, from: 'typed' });
+  await harbor.enter(token(1), 'Ada', 'tiktok-ad');
+  await harbor.enter(token(1), 'Ada', 'tiktok-ad');
+  await harbor.api('here', { page: 'cccc', last: 0, from: '<script>' });
+  await harbor.api('here', { page: 'dddd', last: 0 }); // a copy of the game from before this was counted
+  await harbor.enter(token(2), 'Bo');
+  assert.deepEqual(await sources(), { 'tiktok-ad': [1, 1], typed: [2, 1] });
+
+  clock.now += 864e5;
+  assert.equal((await harbor.api('here', { page: 'aaaa', last: first.day, from: 'typed' })).from, 'back');
+  assert.equal((await harbor.api('here', { page: 'bbbb', last: first.day, from: 'reddit' })).from, 'reddit');
+  assert.deepEqual(await sources(), { back: [1, 0], reddit: [1, 0] });
+});
+
+test('a copy on a game site is counted for that site', async () => {
+  const asked = [],
+    ask = (origin, body) =>
+      answer(
+        new Request('https://undertowio.com/api/here', {
+          method: 'POST',
+          headers: { origin },
+          body: JSON.stringify(body),
+        }),
+        { api: (path, got) => asked.push(got.from) },
+        origin,
+      );
+  await ask('https://storage.y8.com', { page: 'aaaa' });
+  await ask('https://html5.gamepix.com', { page: 'aaaa', from: 'typed' });
+  await ask('https://undertowio.com', { page: 'aaaa', from: 'search' });
+  await ask('https://evil.example', { page: 'aaaa', from: 'y8' });
+  assert.deepEqual(asked, ['y8', 'gamepix', 'search', 'y8']);
+  const at = (origin, q = '') => aboard(origin, new URL('https://undertowio.com/play/BCDFG' + q));
+  assert.deepEqual(at('https://games.crazygames.com'), { ads: true, from: 'crazygames' });
+  assert.deepEqual(at('https://undertowio.com', '?on=gamepix'), { ads: true, from: 'gamepix' });
+  assert.equal(at('https://undertowio.com').from, false);
+});
+
+test('the page knows where someone came from', () => {
+  const at = (path, referrer, agent) => sourceOf({ url: 'https://undertowio.com/' + path, referrer, agent });
+  const cases = [
+    ['', '', '', 'typed'],
+    ['?from=tiktok-ad', 'https://www.google.com/', '', 'tiktok-ad'],
+    ['?from=nonsense', '', '', 'typed'],
+    ['?from=__proto__', '', '', 'typed'],
+    ['?ttclid=E.C.P.abc', 'https://www.tiktok.com/', '', 'tiktok-ad'],
+    ['?ref=vibegamer.io', '', '', 'vibegamer'],
+    ['?utm_source=some.site', '', '', 'other'],
+    ['#BCDFG', 'https://discord.com/', '', 'friend'],
+    ['', 'https://l.instagram.com/', '', 'instagram'],
+    ['?fbclid=abc', '', 'Mozilla/5.0 (iPhone) Instagram 400.0', 'instagram'],
+    ['', '', 'Mozilla/5.0 musical_ly_38 BytedanceWebview', 'tiktok'],
+    ['', 'https://www.google.com/', '', 'search'],
+    ['', 'android-app://com.google.android.googlequicksearchbox/', '', 'search'],
+    ['', 'https://html-classic.itch.zone/', '', 'itch'],
+    ['', 'https://notitch.io/', '', 'other'],
+    ['', 'https://undertowio.com/how-to-play', '', 'typed'],
+    ['', 'https://undertow-io.undertowgame.workers.dev/', '', 'typed'],
+  ];
+  for (const [path, referrer, agent, word] of cases) {
+    assert.equal(at(path, referrer, agent), word, `${path} ${referrer} ${agent}`);
+    assert.ok(isSource(word));
+  }
+  assert.equal(
+    plain('https://undertowio.com/?from=y8&debug&ttclid=1&utm_medium=x#BCDFG'),
+    'https://undertowio.com/?debug=#BCDFG',
+  );
+  assert.equal(plain('https://undertowio.com/'), 'https://undertowio.com/');
 });
 
 test('captains from before the counting are part of the total', async () => {

@@ -1,5 +1,7 @@
 // Tells the server while someone is looking at this page, so the owner knows how many people are here. It sends a random
-// number that is new every time the page loads, and the day this device was here last. Nothing about who you are.
+// number that is new every time the page loads, the day this device was here last, and what sent you here: TikTok, a game
+// site and so on. Nothing about who you are.
+import { FROM } from './source.js';
 import { load, save } from './store.js';
 import { SERVER } from './where.js';
 
@@ -8,8 +10,11 @@ export function announce(profile) {
   const stay = async () => {
     if (document.hidden) return;
     try {
-      const { day } = await profile.ask('here', { page, last: load('day', 0) });
-      if (day) save('day', day);
+      const last = load('day', 0),
+        { day, from } = await profile.ask('here', { page, last, from: FROM });
+      if (!day || day === last) return;
+      save('day', day);
+      save('from', from); // the first visit of a day counts, also for sailing
     } catch {
       // Without a connection there is nobody to tell.
     }

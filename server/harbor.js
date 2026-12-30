@@ -123,12 +123,12 @@ export class Harbor {
     return p;
   }
 
-  /** Called by a sea when someone comes aboard. */
-  async enter(token, name) {
+  /** Called by a sea when someone comes aboard. from: what sent them here, see shared/sources.js. */
+  async enter(token, name, from) {
     const id = await this.idFor(token);
     if (!id) return null;
     const p = this.load(id);
-    if (this.numbers.sails(p)) {
+    if (this.numbers.sails(p, from)) {
       p.name ||= cleanName(name);
       this.save(id, p);
     }

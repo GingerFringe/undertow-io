@@ -1,7 +1,8 @@
 // Pieces both hosts share: talking to a browser over a WebSocket, answering requests, and saying no to floods.
+import { siteOf } from '../shared/sources.js';
 
-/** Connect one WebSocket to a room. room is a function, because it may still be opening. ads: this page can show ads. */
-export function connect(ws, room, ads) {
+/** Connect one WebSocket to a room. room is a function, because it may still be opening. page: see aboard. */
+export function connect(ws, room, { ads, from }) {
   ws.binaryType = 'arraybuffer';
   const socket = {
     send(data) {
@@ -43,7 +44,7 @@ export function connect(ws, room, ads) {
     }
     if (hello?.t !== 'join') return socket.close();
     try {
-      const got = await room().join(socket, hello, ads);
+      const got = await room().join(socket, from ? { ...hello, from } : hello, ads);
       if (gone && got) room().lose(got);
       else seat = got;
     } catch (err) {
@@ -87,6 +88,7 @@ export async function answer(request, harbor, ip) {
     if (!body || typeof body !== 'object') return json({ error: 'bad' }, 400);
   } else if (path !== 'top') return json({ error: 'bad' }, 405);
   try {
+    if (path === 'here' && onPortal(origin)) body.from = siteOf(origin); // copies on game sites
     const data = await harbor.api(path, body);
     return data ? json(data) : json({ error: 'bad' }, 404);
   } catch (err) {
@@ -127,6 +129,11 @@ export function onPortal(origin, sites = PORTALS) {
 }
 /** The copy for GamePix that runs at /gamepix/ comes from our own address, so it has to say what it is. */
 export const showsAds = (origin, url) => onPortal(origin, WITH_ADS) || url.searchParams.get('on') === 'gamepix';
+/** What we know about the page a game connection comes from. from: the game site, when a copy of the game runs there. */
+export const aboard = (origin, url) => ({
+  ads: showsAds(origin, url),
+  from: url.searchParams.get('on') || (onPortal(origin) && siteOf(origin)),
+});
 
 /** Only pages from this very site or a game site above may open a game connection. */
 export function sameSite(origin, host) {

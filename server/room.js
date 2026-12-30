@@ -53,7 +53,7 @@ export class Room {
 
   /* ---------- Coming and going ---------- */
 
-  /** hello: { v, token, name, color, key }. Returns the seat, or null after saying why not. */
+  /** hello: { v, token, name, color, key, from }. Returns the seat, or null after saying why not. */
   async join(socket, hello, ads = false) {
     const no = why => {
       socket.send(JSON.stringify({ t: 'no', why }));
@@ -63,7 +63,7 @@ export class Room {
     if (hello.v !== VERSION) return no('old');
     const back = hello.key && this.seats.find(q => q.key === hello.key);
     if (back) return this.comeBack(back, socket);
-    const who = await this.harbor.enter(hello.token, hello.name);
+    const who = await this.harbor.enter(hello.token, hello.name, hello.from);
     if (!who) return no('badcode');
     if (!this.open) return no('full');
     const twin = this.seats.find(q => q.id === who.id);
