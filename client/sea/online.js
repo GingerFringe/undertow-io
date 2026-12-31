@@ -1,7 +1,7 @@
 // The browser's side of an online sea. It keeps a copy of the game running between messages,
 // steers your own ship at once, and quietly corrects it when the server says otherwise.
 import { clamp, lerp, wrap } from '../../shared/math.js';
-import { ARM_STATES, C, E, HOW, Reader, S, STEER_STEPS, VERSION } from '../../shared/protocol.js';
+import { ARM_STATES, C, E, HOW, HULL, RELOAD, Reader, S, STEER_STEPS, TICK, VERSION } from '../../shared/protocol.js';
 import { STATS } from '../../shared/rules.js';
 import { KINDS } from '../../shared/ships.js';
 import { Sim } from '../../shared/sim/index.js';
@@ -39,7 +39,7 @@ export class OnlineSea {
     this.offset = null; // your clock minus the server's
     this.turn = -1;
     this.told = Infinity; // when the server last said something
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', v: VERSION, key: this.key, ...this.hello }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', v: VERSION, exact: true, key: this.key, ...this.hello }));
     ws.onmessage = e => (typeof e.data === 'string' ? this.text(JSON.parse(e.data)) : this.binary(e.data));
     ws.onclose = () => this.dropped(ws);
   }
@@ -313,6 +313,7 @@ export class OnlineSea {
       late = clamp(now - at, 0, 400);
     this.ping += (late - this.ping) * 0.1;
     this.late = late / 1000;
+    this.sim.lag = this.ping / 1000;
     while (r.more) this.section(r, r.u8(), at, now);
   }
 
@@ -549,9 +550,16 @@ export class OnlineSea {
       p = sim.player,
       ship = () => this.ships.get(r.u16()),
       ev = (t, o) => sim.ev(t, o);
+    let age = TICK + this.late - sim.lag; // how old the news is. This message may be early or late itself.
     for (let t = r.u8(); t !== E.END; t = r.u8()) {
-      if (t === E.SHOT) this.shot(ship(), r.u8(), r.angle(), r.u8() / 60);
-      else if (t === E.DEALT) {
+      if (t === E.STEP) age -= TICK;
+      else if (t === E.SHOT) this.shot(ship(), r.u8(), r.angle(), r.u8() / 60, r.u8(), age);
+      else if (t === E.FIRED) this.fired(r.u8(), r.angle(), r.u8() / 60, r.u8(), r.u8() / RELOAD, age);
+      else if (t === E.HIT) {
+        const [e, by, dmg] = [ship(), ship(), r.u16()],
+          [x, z] = [r.i8() / HULL, r.i8() / HULL];
+        if (e && !e.away) sim.hitBy(e, by, dmg, x, z);
+      } else if (t === E.DEALT) {
         const arm = r.u8(),
           id = r.u16(),
           e = arm ? sim.kraken.arms.find(a => a.id === id) : this.ships.get(id),
@@ -601,13 +609,18 @@ export class OnlineSea {
     this.sim.ev('kill', { s: this.sim.player, e, n, bounty: why & 1, revenge: why & 2 });
   }
 
-  shot(s, gun, a, life) {
+  fired(gun, a, life, v, ready, age) {
+    const m = this.sim.player?.mounts[gun >> 4];
+    if (m) this.sim.fired(m, gun & 15, a, life, v, ready - this.late, Math.max(0, age));
+  }
+
+  shot(s, gun, a, life, v, age) {
     const i = gun & 15,
       m = s && s.mounts[gun >> 4];
     if (!m || s.away) return;
     s.sinceFire = 0;
     s.cloak = 0;
-    this.sim.launchBall(s, m, i, Math.max(m.m.n, i + 1), a, life);
+    this.sim.relaunch(s, m, i, a, life, v, Math.max(0, age));
   }
 
   smoke(x, z) {

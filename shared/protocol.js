@@ -1,6 +1,6 @@
 // The binary messages of an online sea. Rare things (joining, results, news) travel as JSON text instead.
 // Everything that moves is packed small: positions to 2.5 cm in two bytes, directions in two, health in one.
-import { clamp } from './math.js';
+import { clamp, wrap } from './math.js';
 import { KINDS } from './ships.js';
 
 export const VERSION = 3; // raise when old pages can no longer talk to the server
@@ -55,7 +55,7 @@ export class Writer {
     this.i16(o.z * POS);
   }
   angle(a) {
-    this.i16(a * ANGLE);
+    this.i16(wrap(a) * ANGLE);
   }
   add(w) {
     this.room(w.n);
@@ -134,8 +134,14 @@ export const E = {
   MEND: 15,
   EMOTE: 16,
   BOLT: 17, // lightning is about to strike here
+  // Only for pages that asked for them when joining, because older ones do not know these:
+  FIRED: 18, // your own gun went off
+  HIT: 19, // a shot of yours hit a ship, or a shot hit you
+  STEP: 20, // everything before this happened a step earlier
   END: 0,
 };
+export const RELOAD = 40; // parts of a second a gun's reload is told in
+export const HULL = 4; // parts of a unit a hit's place on the hull is told in
 export const HOW = ['guns', 'kraken', 'storm', 'bolt', 'eddy'];
 export const ARM_STATES = ['rise', 'idle', 'windup', 'slam', 'sink', 'cut'];
 export const kindNumber = Object.fromEntries(KINDS.map((k, i) => [k, i]));

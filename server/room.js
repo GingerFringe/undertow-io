@@ -32,6 +32,7 @@ export class Room {
   newSea(empty = this.rules.oneLife) {
     this.sim = new Sim({ mode: this.mode, empty });
     this.steps = 0;
+    this.earlier = 0;
     this.countdown = LOBBY;
     this.rivals = 0;
     this.quiet = 0;
@@ -81,6 +82,7 @@ export class Room {
       budget: PER_SECOND,
       startGold: 0,
       ads,
+      exact: hello.exact === true, // this page can line up its shots with ours
     };
     this.seats.push(seat);
     const S = this.sim.storm;
@@ -314,6 +316,7 @@ export class Room {
 
   step() {
     this.steps++;
+    this.earlier = this.sim.events.length; // what happened before this step
     this.sim.step(TICK);
     this.judge();
     if (this.rules.oneLife) this.runRounds();

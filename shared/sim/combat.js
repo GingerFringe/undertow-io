@@ -22,8 +22,8 @@ export const combat = {
     return d > 30 && this.smokes.some(k => Math.hypot(k.x - s.x, k.z - s.z) < k.r);
   },
 
-  /** Returns true if it hurt. "by" is the attacker, or null for the sea itself. */
-  hurt(e, dmg, by, x = e.x, z = e.z, how = 'guns') {
+  /** Returns true if it hurt. "by" is the attacker, or null for the sea itself. shot: a cannonball did it. */
+  hurt(e, dmg, by, x = e.x, z = e.z, how = 'guns', shot = false) {
     if (!e.alive || this.safe(e) || (by && this.allies(by, e))) return false;
     e.sinceHit = 0;
     e.cloak = Math.min(e.cloak, 0.3);
@@ -39,7 +39,7 @@ export const combat = {
       e.lastBy = by;
       e.lastT = this.t;
     }
-    this.ev('hit', { s: e, dmg, by, x, z });
+    this.ev('hit', { s: e, dmg, by, x, z, shot, dx: x - e.x, dz: z - e.z });
     if (e.bot && by && !e.npc && !e.bot.foe && by.alive && this.angers(e, by, dmg)) {
       e.bot.foe = by;
       e.bot.foeT = 10;

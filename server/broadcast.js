@@ -1,5 +1,5 @@
 // Packs what happened on a sea into small messages, one for each person, holding only what is near them.
-import { ARM_STATES, E, HOW, S, Writer, kindNumber, packState } from '../shared/protocol.js';
+import { ARM_STATES, E, HOW, HULL, RELOAD, S, Writer, kindNumber, packState } from '../shared/protocol.js';
 import { STATS } from '../shared/rules.js';
 
 const NEAR = 210, // ships this close are in every message
@@ -237,22 +237,50 @@ export class Broadcast {
     }
   }
 
+  /** Your gun went off: which one, where it points, and when it will be ready again. */
+  fired(w, { m, i, a, life, v }) {
+    w.u8(E.FIRED);
+    w.u8((m.i << 4) | (i & 15));
+    w.angle(a);
+    w.u8(life * 60);
+    w.u8(v);
+    w.u8(m.t * RELOAD);
+  }
+
+  /** A shot hit a ship: whose, how hard, and where on its hull. */
+  struck(w, { s, by, dmg, dx, dz }) {
+    w.u8(E.HIT);
+    w.u16(s.id);
+    w.u16(by ? by.id : 0);
+    w.u16(Math.max(1, dmg));
+    w.i8(dx * HULL);
+    w.i8(dz * HULL);
+  }
+
   happened(w, sim, eye, seat) {
     const me = seat.ship,
       dealt = new Map();
-    let took = 0;
+    let took = 0,
+      left = this.room.earlier;
     w.u8(S.EVENTS);
     for (const e of sim.events) {
+      if (left-- === 0 && seat.exact) w.u8(E.STEP);
       switch (e.t) {
         case 'fire':
+          if (e.s === me && seat.exact) this.fired(w, e);
           if (e.s === me || !near(e, eye, SHOTS)) break; // your own shots are already on your screen
           w.u8(E.SHOT);
           w.u16(e.s.id);
           w.u8((e.m.i << 4) | (e.i & 15));
           w.angle(e.a);
           w.u8(e.life * 60);
+          if (seat.exact) w.u8(e.v); // shots of ships with more range are faster too
           break;
         case 'hit':
+          if (e.shot && seat.exact && me && (e.by === me || e.s === me)) {
+            this.struck(w, e);
+            break;
+          }
           if (e.by === me && me) dealt.set(e.s, (dealt.get(e.s) || 0) + e.dmg);
           if (e.s === me) took += e.dmg;
           break;
@@ -335,6 +363,7 @@ export class Broadcast {
           break;
       }
     }
+    if (left >= 0 && seat.exact) w.u8(E.STEP);
     for (const [o, dmg] of dealt) {
       w.u8(E.DEALT);
       w.u8(o.arm ? 1 : 0);

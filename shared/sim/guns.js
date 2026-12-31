@@ -6,6 +6,8 @@ const flow = {},
   speed = {};
 const pointless = kind => kind === 'mine' || kind === 'skiff'; // these are dropped or launched, not aimed
 
+const shotSpeed = (s, g) => g.spd * (1 + 0.03 * s.stats.range);
+
 export const guns = {
   /** How fast something moves over the ground, current included. */
   velOf(e, out) {
@@ -140,7 +142,7 @@ export const guns = {
   shoot(s, m, i, n, e, err) {
     const g = m.m,
       R = g.range * s.rangeK,
-      V = g.spd * (1 + 0.03 * s.stats.range);
+      V = shotSpeed(s, g);
     let a = s.h + m.off,
       dist = R * 0.94;
     if (e && e.alive !== false && !e.dead) {
@@ -163,9 +165,8 @@ export const guns = {
   },
 
   /** Put a shot in the air. The browser calls this too, with the angle and life the server chose. */
-  launchBall(s, m, i, n, a, life) {
+  launchBall(s, m, i, n, a, life, V = shotSpeed(s, m.m)) {
     const g = m.m,
-      V = g.spd * (1 + 0.03 * s.stats.range),
       across = n > 1 ? i / (n - 1) - 0.5 : 0,
       fx = Math.sin(s.h),
       fz = Math.cos(s.h);
@@ -202,40 +203,44 @@ export const guns = {
       pierce: g.pierce || 1,
       splash: g.splash || 0,
       seen: null, // what a piercing shot already hit
+      m,
+      i,
     });
-    this.ev('fire', { s, m, x, z, a, i, n, life, k: g.kind, size: g.size, alt: g.alt });
+    if (this.replica && s === this.player) this.guess(this.balls[this.balls.length - 1]);
+    this.ev('fire', { s, m, x, z, a, i, n, life, v: V, k: g.kind, size: g.size, alt: g.alt });
     const kick = (0.5 * g.size * g.size) / s.mass;
     s.vx -= Math.sin(a) * kick;
     s.vz -= Math.cos(a) * kick;
   },
 
   moveBalls(dt) {
-    if (!this.balls.length) return;
-    const keep = [];
-    for (const b of this.balls) {
-      b.t += dt;
-      const c = this.current(b.x, b.z, flow),
-        w = 0.25 * Math.min(1, 92 / b.V), // shots bend with the current, fast ones less
-        parts = Math.max(1, Math.ceil((b.V * dt) / 5)),
-        dx = ((b.vx + (c.tx + c.rx) * w) * dt) / parts,
-        dz = ((b.vz + (c.tz + c.rz) * w) * dt) / parts;
-      let out = false;
-      for (let q = 0; q < parts && !out; q++) {
-        b.x += dx;
-        b.z += dz;
-        if (b.kind !== 'shell') out = this.ballHits(b); // shells fly over everything
-      }
-      const f = b.t / b.life,
-        arc = b.kind === 'shell' ? 10 + b.life * 13 : 1 + b.life * 3.4;
-      b.y = lerp(b.y0, this.height(b.x, b.z), f) + Math.sin(f * Math.PI) * arc;
-      if (out) continue;
-      if (f < 1) keep.push(b);
-      else if (b.kind === 'shell') {
-        this.ev('boom', { x: b.x, z: b.z, k: 0.8 });
-        this.blast(b.x, b.z, b.splash, b.dmg, b.own);
-      } else if (b.kind !== 'fire') this.ev('splash', { x: b.x, z: b.z, k: b.size });
+    if (this.balls.length) this.balls = this.balls.filter(b => this.flyBall(b, dt));
+  },
+
+  /** False once the shot is over. */
+  flyBall(b, dt) {
+    b.t += dt;
+    const c = this.current(b.x, b.z, flow),
+      w = 0.25 * Math.min(1, 92 / b.V), // shots bend with the current, fast ones less
+      parts = Math.max(1, Math.ceil((b.V * dt) / 5)),
+      dx = ((b.vx + (c.tx + c.rx) * w) * dt) / parts,
+      dz = ((b.vz + (c.tz + c.rz) * w) * dt) / parts;
+    let out = false;
+    for (let q = 0; q < parts && !out; q++) {
+      b.x += dx;
+      b.z += dz;
+      if (b.kind !== 'shell') out = this.ballHits(b); // shells fly over everything
     }
-    this.balls = keep;
+    const f = b.t / b.life,
+      arc = b.kind === 'shell' ? 10 + b.life * 13 : 1 + b.life * 3.4;
+    b.y = lerp(b.y0, this.height(b.x, b.z), f) + Math.sin(f * Math.PI) * arc;
+    if (out || f < 1) return !out;
+    if (b.kind === 'ball') this.ev('splash', { x: b.x, z: b.z, k: b.size });
+    if (b.kind === 'shell' && !this.replica) {
+      this.ev('boom', { x: b.x, z: b.z, k: 0.8 }); // online, the server tells where it came down
+      this.blast(b.x, b.z, b.splash, b.dmg, b.own);
+    }
+    return false;
   },
 
   /** True once the shot is used up. */
@@ -255,7 +260,8 @@ export const guns = {
         this.ev('block', { x: b.x, y: b.y, z: b.z });
         return true;
       }
-      this.hurt(e, b.dmg, b.own, b.x, b.z);
+      if (this.replica) return this.touch(b, e);
+      this.hurt(e, b.dmg, b.own, b.x, b.z, 'guns', b.kind === 'ball');
       if (spend(e.id)) return true;
     }
     for (const l of this.loot) {

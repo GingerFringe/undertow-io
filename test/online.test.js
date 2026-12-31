@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OnlineSea } from '../client/sea/online.js';
+import { Reader, Writer } from '../shared/protocol.js';
 import { Room } from '../server/room.js';
 import { connect } from '../server/web.js';
 
@@ -153,4 +154,75 @@ test('everyone counts the same arms cut off the kraken', async () => {
     assert.equal(a.sea.sim.kraken.cut, K.cut);
   }
   a.sea.close();
+});
+
+test('shots point the same way on both sides, whatever the ship is facing', () => {
+  const w = new Writer();
+  for (let a = -6; a <= 6; a += 0.25) w.angle(a);
+  const r = new Reader(w.done().buffer);
+  for (let a = -6; a <= 6; a += 0.25) {
+    const b = r.angle();
+    assert.ok(Math.abs(Math.sin(a) - Math.sin(b)) < 0.001 && Math.abs(Math.cos(a) - Math.cos(b)) < 0.001, `${a}: ${b}`);
+  }
+});
+
+test('your guns keep time with the server, and damage comes with a cannonball', async () => {
+  const { room, sail, pass } = harbor(),
+    { sea } = await sail('Ada'),
+    { ship } = room.seats[0],
+    foe = room.sim.ships.find(s => s.bot && !s.npc);
+  let bare = 0,
+    hits = 0;
+  Object.assign(ship, { x: 420, z: 0, shield: 0 });
+  pass(1, { sea });
+  const { strike, land } = sea.sim;
+  let ball = false;
+  sea.sim.land = function (b) {
+    ball = true;
+    const gone = land.call(this, b);
+    ball = false;
+    return gone;
+  };
+  sea.sim.strike = function (word) {
+    if (word.by === this.player) {
+      hits++;
+      if (!ball) bare++;
+    }
+    strike.call(this, word);
+  };
+  sea.steer({ steer: 0, boost: false, brake: false, fire: true });
+  for (let i = 0; i < 600; i++) {
+    // Side by side, forever.
+    ship.hp = ship.maxHp;
+    foe.hp = foe.maxHp;
+    foe.shield = ship.shield = 0;
+    Object.assign(foe, { x: ship.x + Math.cos(ship.h) * 35, z: ship.z - Math.sin(ship.h) * 35, h: ship.h, port: null });
+    if (Math.hypot(ship.x, ship.z) < 300) Object.assign(ship, { x: 420, z: 0 });
+    pass(0.05, { sea });
+    if (i % 20 === 19) {
+      const mine = sea.sim.player.mounts;
+      ship.mounts.forEach((m, k) => {
+        const reload = m.m.reload * ship.reloadK,
+          off = Math.abs(m.t - mine[k].t);
+        if (m.t > 0.2 && mine[k].t > 0.2) assert.ok(Math.min(off, reload - off) < 0.2, `gun ${k} is ${off} s off`);
+      });
+    }
+  }
+  assert.ok(hits > 10, `only ${hits} hits`);
+  assert.ok(bare <= hits * 0.1, `${bare} of ${hits} hits had no ball`);
+});
+
+test('pages from before the shots kept time are not sent what they cannot read', async () => {
+  const { room, sail, pass } = harbor(),
+    { sea } = await sail('Ada'),
+    seat = room.seats[0];
+  assert.equal(seat.exact, true);
+  seat.exact = false;
+  room.radio.fired = room.radio.struck = () => assert.fail('an old page was sent something new');
+  let taken = 0;
+  sea.sim.fired = () => taken++;
+  Object.assign(seat.ship, { x: 420, z: 0 });
+  sea.steer({ steer: 0, boost: false, brake: false, fire: true });
+  pass(20);
+  assert.equal(taken, 0);
 });

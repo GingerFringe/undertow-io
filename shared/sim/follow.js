@@ -24,7 +24,7 @@ export const follow = {
     }
     this.ripple(dt);
     this.collide(dt);
-    this.moveBalls(dt);
+    this.moveEchoes(dt);
     this.moveLoot(dt);
     for (const m of this.mines) this.driftMine(m, dt);
     for (const k of this.skiffs) this.glideSkiff(k, dt);

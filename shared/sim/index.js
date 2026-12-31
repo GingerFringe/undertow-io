@@ -7,6 +7,7 @@ import { PORTS, WORLD } from '../rules.js';
 import { bots } from './bots.js';
 import { combat } from './combat.js';
 import { current, height } from './sea.js';
+import { echo } from './echo.js';
 import { follow } from './follow.js';
 import { gadgets } from './gadgets.js';
 import { guns } from './guns.js';
@@ -186,4 +187,5 @@ Object.assign(
   teams,
   royale,
   follow,
+  echo,
 );
