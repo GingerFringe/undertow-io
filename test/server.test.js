@@ -23,9 +23,9 @@ function harborAt(clock = { now: 1.8e12 }, db = new DatabaseSync(':memory:'), ow
   );
 }
 /** A room with its own clock, and people made of memory. */
-function seaport(mode = 'ffa', secret = false) {
+function seaport(mode = 'ffa', secret = false, owner) {
   const clock = { now: 1.8e12 },
-    harbor = harborAt(clock),
+    harbor = harborAt(clock, undefined, owner),
     { code } = harbor.match(mode, secret),
     room = new Room({ ...harbor.sea(code), harbor, now: () => clock.now });
   const pass = seconds => {
@@ -683,4 +683,91 @@ test('a link with a challenge says so in chats, and cannot carry code', () => {
   assert.ok(out.includes('content="&#34;&#62;&#60;b&#62;$&#38; got 12,000 gold. Can you beat that?"'), out);
   assert.ok(out.includes('got 12,000 gold with the Frigate. Can you beat that?</p>'));
   assert.ok(!out.includes('canonical') && out.includes('<base href="/" />'));
+});
+
+test('the owner may do anything at sea, and none of it counts', async () => {
+  const owner = await harborAt().idFor(token(99)),
+    { harbor, room, pass, join } = seaport('ffa', false, owner),
+    dev = await join(99),
+    ann = await join(1),
+    { ship } = dev.seat,
+    say = more => room.text(dev.seat, JSON.stringify({ t: 'dev', ...more }));
+  assert.ok((await harbor.me(token(99))).dev);
+  say({ do: 'level', v: 60 });
+  assert.equal(ship.level, 60);
+  say({ do: 'ship', v: 'leviathan' });
+  assert.equal(ship.kind, 'leviathan');
+  for (const v of ['trader', 'nonsense', '__proto__', 7, null]) say({ do: 'ship', v });
+  assert.equal(ship.kind, 'leviathan');
+  say({ do: 'stats' });
+  assert.ok(Object.values(ship.stats).every(n => n > 0));
+  say({ do: 'immortal', v: true });
+  ship.shield = 0;
+  room.sim.hurt(ship, 1e6, ann.seat.ship);
+  assert.ok(ship.alive && ship.hp === ship.maxHp);
+  say({ do: 'kraken', v: 'wake' });
+  assert.equal(room.sim.kraken.state, 'stir');
+  for (const what of ['heal', 'surge', 'pearl', 'loot', 'sweep', 'nonsense', undefined]) say({ do: what });
+  for (const v of ['harbor', 'middle', 'leader', ann.seat.ship.id, 'nowhere', null]) say({ do: 'go', v });
+  for (const v of ['rain', 'thunder', 'rough', 'clear', 'nonsense']) say({ do: 'sky', v });
+  pass(3);
+  assert.ok(Number.isFinite(ship.x + ship.z + ship.hp));
+  say({ do: 'immortal', v: false });
+  room.sim.sink(ship, 'storm');
+  pass(1);
+  room.text(dev.seat, JSON.stringify({ t: 'let go' }));
+  await later();
+  assert.deepEqual([dev.got('over')[0].pay, dev.got('over')[0].dev], [null, true]);
+  const { top, week } = await harbor.api('top', {});
+  assert.deepEqual([top.length, week.length, (await harbor.me(token(99))).coins], [0, 0, 0]);
+  say({ do: 'ban', v: ann.seat.ship.id });
+  assert.equal(ann.got('no')[0].why, 'banned');
+  assert.equal((await join(1)).got('no')[0].why, 'banned');
+});
+
+test('nobody else has the powers of the owner', async () => {
+  const owner = await harborAt().idFor(token(99)),
+    { harbor, room, join } = seaport('ffa', false, owner),
+    ann = await join(1, { dev: true, id: owner }),
+    bob = await join(2),
+    { level, kind } = ann.seat.ship;
+  for (const m of [
+    { do: 'level', v: 60 },
+    { do: 'ship', v: 'leviathan' },
+    { do: 'immortal', v: true },
+    { do: 'ban', v: bob.seat.ship.id },
+  ])
+    room.text(ann.seat, JSON.stringify({ t: 'dev', dev: true, ...m }));
+  assert.deepEqual([ann.seat.ship.level, ann.seat.ship.kind, ann.seat.ship.immortal], [level, kind, false]);
+  assert.ok(bob.seat.ship.alive && !bob.got('no').length);
+  assert.ok(!(await harbor.me(token(1))).dev);
+  for (const key of [token(1), owner, undefined, null, {}, [token(99)], ''])
+    for (const what of ['list', 'give', 'unlist', 'rename'])
+      assert.deepEqual(await harbor.api('owner', { key, do: what, id: owner, to: token(1), coins: 9 }), {
+        error: 'locked',
+      });
+  assert.equal((await harbor.me(token(1))).coins, 0);
+});
+
+test('the owner can clean up the top 10 and give coins', async () => {
+  const owner = await harborAt().idFor(token(99)),
+    harbor = harborAt(undefined, undefined, owner),
+    ask = more => harbor.api('owner', { key: token(99), ...more });
+  await harbor.finish(await harbor.idFor(token(1)), voyage({ name: 'Cheater', total: 9e6, gold: 9e6, seconds: 600 }));
+  await harbor.finish(await harbor.idFor(token(2)), voyage({ name: 'Honest', total: 500, gold: 500, seconds: 600 }));
+  let { list, week } = await ask({ do: 'list' });
+  assert.deepEqual([list.map(r => r.name), week.length], [['Cheater', 'Honest'], 2]);
+  await ask({ do: 'rename', id: list[0].id });
+  ({ list, week } = await ask({ do: 'list' }));
+  assert.ok(list[0].name !== 'Cheater' && week[0].name === list[0].name);
+  ({ list, week } = await ask({ do: 'unlist', id: list[0].id }));
+  assert.deepEqual([list.map(r => r.name), week.map(r => r.name)], [['Honest'], ['Honest']]);
+  assert.deepEqual(
+    (await harbor.api('top', {})).top.map(r => r.name),
+    ['Honest'],
+  );
+  const { coins } = await harbor.me(token(2));
+  assert.deepEqual(await ask({ do: 'give', to: token(2), coins: 1000 }), { coins: coins + 1000 });
+  for (const to of [token(3), undefined, 'x'])
+    assert.deepEqual(await ask({ do: 'give', to, coins: 5 }), { error: 'nobody' });
 });

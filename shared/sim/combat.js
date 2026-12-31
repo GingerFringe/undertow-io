@@ -8,7 +8,7 @@ export const combat = {
   /** Fresh ships and ships resting in a harbor cannot be hurt. */
   safe(s) {
     if (this.replica && s !== this.player) return !!s.flagSafe;
-    return s.shield > 0 || this.locked(s);
+    return s.shield > 0 || s.immortal || this.locked(s);
   },
 
   /** Protected by a harbor, which also means it may not shoot. */

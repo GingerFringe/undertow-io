@@ -1,5 +1,6 @@
 // Everything that outlives a match: captains, coins, fame, skins, goals, the top 10, and the list of open seas.
 // Data lives in SQLite. The "sql" function is given by the host (see cloudflare.js and node.js).
+import { pick } from '../shared/math.js';
 import { MODES } from '../shared/modes.js';
 import {
   LOGBOOK,
@@ -16,6 +17,7 @@ import {
   streakCoins,
   weekOf,
 } from '../shared/rewards.js';
+import { BOT_NAMES } from '../shared/rules.js';
 import { SKIN, ownsSkin } from '../shared/skins.js';
 import { cleanName } from './names.js';
 import { Numbers, OWNER } from './numbers.js';
@@ -82,6 +84,8 @@ export class Harbor {
       day = dayOf(this.now());
     if (!p.goals || p.goals.day !== day) p.goals = { day, got: [0, 0, 0] };
     p.fame ??= Math.round((p.stats.gold || 0) / 50); // captains from before there was fame
+    if (id && id === this.owner) p.dev = true;
+    else delete p.dev;
     return p;
   }
 
@@ -105,7 +109,7 @@ export class Harbor {
     const id = await this.idFor(token);
     if (!id) return { error: 'badcode' };
     const [row] = this.sql('SELECT 1 AS yes FROM captains WHERE id = ?', id);
-    return { ...this.view(this.load(id)), known: !!row };
+    return { ...this.view(this.load(id)), known: !!row || id === this.owner };
   }
 
   /** Delete everything about a captain. */
@@ -144,13 +148,13 @@ export class Harbor {
     const id = await this.idFor(token);
     if (!id) return null;
     const p = this.load(id);
-    const first = this.numbers.sails(p, from),
+    const first = !p.dev && this.numbers.sails(p, from),
       dared = this.accept(id, p, dare);
     if (first || dared) {
       p.name ||= cleanName(name);
       this.save(id, p);
     }
-    return { id, name: cleanName(name), skin: ownsSkin(p, p.skin) ? p.skin : '' };
+    return { id, name: cleanName(name), skin: ownsSkin(p, p.skin) ? p.skin : '', dev: p.dev };
   }
 
   /** A voyage ended: pay coins, move everything along that takes many voyages, and keep the best score. */
@@ -296,6 +300,35 @@ export class Harbor {
     return n.people || 0;
   }
 
+  /**
+   * What only the owner may do: see who is behind the top 10, take a score off the lists, take a name away, or give coins
+   * to a captain (to: that captain's own code).
+   */
+  async rule({ key, do: what, id, to, coins }) {
+    if ((await this.idFor(key)) !== this.owner) return { error: 'locked' };
+    if (what === 'give') id = await this.idFor(to);
+    if (what !== 'list') {
+      const [row] = this.sql('SELECT 1 AS yes FROM captains WHERE id = ?', id ?? '');
+      if (!row) return { error: 'nobody' };
+      const p = this.load(id);
+      if (what === 'give') p.coins = Math.max(0, p.coins + (coins | 0));
+      if (what === 'unlist') p.best = 0;
+      if (what === 'rename') p.name = pick(BOT_NAMES);
+      this.save(id, p);
+      if (what === 'unlist') this.sql('DELETE FROM weeks WHERE id = ?', id);
+      if (what === 'rename') this.sql('UPDATE weeks SET name = ? WHERE id = ?', p.name, id);
+      this.top = this.week = null;
+      if (what === 'give') return { coins: p.coins };
+    }
+    return {
+      list: this.sql('SELECT id, name, best AS gold FROM captains WHERE best > 0 ORDER BY best DESC LIMIT 20'),
+      week: this.sql(
+        'SELECT id, name, best AS gold FROM weeks WHERE week = ? ORDER BY best DESC LIMIT 20',
+        weekOf(this.now()),
+      ),
+    };
+  }
+
   /** How many people visit and play. Only for the owner. */
   async stats(key) {
     return (await this.idFor(key)) === this.owner ? this.numbers.all(this.sailing()) : { error: 'locked' };
@@ -431,6 +464,7 @@ export class Harbor {
     if (path === 'stats') return this.stats(body.key);
     if (path === 'forget') return this.forget(body.token);
     if (path === 'dare') return this.dares(body);
+    if (path === 'owner') return this.rule(body);
     if (path === 'skin') return this.wear(body.token, body.skin, body.buy === true);
     if (path === 'match')
       return body.code ? this.sea(body.code) || { error: 'nosea' } : this.match(body.mode, body.secret === true);

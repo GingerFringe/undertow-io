@@ -41,6 +41,10 @@ export class PracticeSea {
     this.watching = alive[(alive.indexOf(this.watching) + 1) % alive.length];
     this.on.watch({ id: this.watching?.id });
   }
+  /** For the owner of the game, see shared/sim/owner.js. */
+  command(order) {
+    this.sim.command(this.sim.player, order);
+  }
   close() {}
 
   again() {

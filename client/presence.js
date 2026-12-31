@@ -8,11 +8,12 @@ import { load, save } from './store.js';
 import { SERVER } from './where.js';
 
 const tell = what => navigator.sendBeacon(new URL('api/here', SERVER), JSON.stringify(what)),
-  SECRET = PORTAL === 'gamepix'; // they allow nobody else to count visitors
+  // GamePix allows nobody else to count visitors, and the owner is no visitor.
+  secret = () => PORTAL === 'gamepix' || load('dev', false);
 
 /** Somebody got one step further, see STEPS in shared/sources.js. ms: how long they waited for it. */
 export function count(step, ms) {
-  if (SECRET) return;
+  if (secret()) return;
   const day = countDay(Date.now());
   let done = load('steps', {});
   if (done.day !== day) done = { day, from: FROM === 'typed' && load('day', 0) ? 'back' : FROM };
@@ -22,7 +23,7 @@ export function count(step, ms) {
 }
 
 export function announce(profile) {
-  if (SECRET) return;
+  if (secret()) return;
   const page = Math.random().toString(36).slice(2, 12).padEnd(4, '0');
   const stay = async () => {
     if (document.hidden) return;

@@ -10,7 +10,7 @@ export const sailing = {
   move(s, dt) {
     if (s.bot) this.drive(s, dt);
     this.sail(s, dt);
-    if (Math.hypot(s.x, s.z) < this.coreR()) {
+    if (Math.hypot(s.x, s.z) < this.coreR() && !s.immortal) {
       if (!this.storm || this.storm.state === 'fight') this.sink(s, 'kraken');
       return;
     }

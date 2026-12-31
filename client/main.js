@@ -59,6 +59,7 @@ const WHY = {
   twice: ['You are sailing somewhere else', 'This captain just joined from another window or device.'],
   idle: ['Your ship drifted off', 'You were away for a while, so someone else got your place.'],
   flood: ['The harbor cut the line', 'Your browser sent too much at once. Reload the page.'],
+  banned: ['You cannot sail here', 'You were sent away from this sea.'],
   restart: ['The harbor is being updated', 'Give it a few seconds, then set sail again.'],
   lost: ['The connection is gone', 'Your ship could not be reached any more.'],
   error: ['This sea ran into trouble', 'Set sail again to find another one.'],
@@ -659,5 +660,6 @@ export async function open(eager) {
     app = new App(view, demo);
   app.start(eager);
   announce(app.profile);
+  if (!PORTAL && load('dev', false)) (await import('./owner/panel.js')).start(app);
   if (new URLSearchParams(location.search).has('debug')) window.undertow = app;
 }

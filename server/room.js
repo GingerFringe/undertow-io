@@ -23,6 +23,7 @@ export class Room {
     Object.assign(this, { code, mode, secret, harbor, now });
     this.rules = MODES[mode];
     this.seats = [];
+    this.banned = new Set(); // sent away by the owner
     this.clock = now(); // real time of the last step
     this.reported = 0;
     this.newSea();
@@ -66,6 +67,7 @@ export class Room {
     if (back) return this.comeBack(back, socket);
     const who = await this.harbor.enter(hello.token, hello.name, hello.from, hello.dare);
     if (!who) return no('badcode');
+    if (this.banned.has(who.id)) return no('banned');
     if (!this.open) return no('full');
     const twin = this.seats.find(q => q.id === who.id);
     if (twin) this.remove(twin, 'twice');
@@ -261,6 +263,7 @@ export class Room {
     }
     seat.active = this.now();
     if (m?.t === 'leave') this.remove(seat);
+    if (m?.t === 'dev' && seat.dev) this.command(seat, m);
     if (m?.t === 'raise' && seat.deal?.price) this.raise(seat, seat.deal.price);
     if (m?.t === 'ad' && seat.deal?.ad) seat.deal.until = this.now() + AD;
     if (m?.t === 'ad raise' && seat.deal?.ad) this.raise(seat, 0);
@@ -270,6 +273,18 @@ export class Room {
       this.radio.roster();
       this.say(seat, { t: 'you', id: seat.ship.id });
     }
+  }
+
+  /** From the owner of the game. Nothing of it counts for the top 10 or pays coins. */
+  command(seat, m) {
+    const { storm } = this.sim;
+    if (m.do === 'start' && storm?.state === 'lobby') this.countdown = 1;
+    else if (m.do === 'ban') {
+      const bad = this.seats.find(q => q.ship?.id === m.v && q !== seat);
+      if (!bad) return;
+      this.banned.add(bad.id);
+      this.remove(bad, 'banned');
+    } else this.sim.command(seat.ship, m);
   }
 
   /** Whoever a sunk captain is watching. */
@@ -411,7 +426,7 @@ export class Room {
       if (seat.ship === s) seat.result = words;
       this.say(seat, words);
     };
-    if (this.secret) return say({ pay: null });
+    if (this.secret || seat.dev) return say({ pay: null, dev: seat.dev });
     try {
       say({ pay: await this.harbor.finish(seat.id, v) });
     } catch (e) {
@@ -421,7 +436,7 @@ export class Room {
   }
 
   async payTide(win) {
-    const mine = this.seats.filter(q => q.ship?.alive && q.ship.log.gold > 0);
+    const mine = this.seats.filter(q => q.ship?.alive && q.ship.log.gold > 0 && !q.dev);
     for (const won of [true, false]) {
       const list = mine.filter(q => (q.ship.team === win) === won);
       if (!list.length) continue;

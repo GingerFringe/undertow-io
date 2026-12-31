@@ -127,8 +127,12 @@ export class OnlineSea {
   raise(yes) {
     this.say(yes ? 'raise' : 'let go');
   }
-  say(t) {
-    if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ t }));
+  /** For the owner of the game, see shared/sim/owner.js. */
+  command(order) {
+    this.say('dev', order);
+  }
+  say(t, more) {
+    if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ t, ...more }));
   }
 
   /* ---------- Time ---------- */

@@ -66,6 +66,7 @@ export const ships = {
       charge: 0,
       slow: 0,
       shield: 4,
+      immortal: false, // see owner.js
       cloak: 0,
       tow: null,
       ramT: 0,

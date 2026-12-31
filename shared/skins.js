@@ -243,9 +243,10 @@ export const SKIN = Object.fromEntries(SKINS.map(s => [s.id, s]));
 /** The cheapest skin this profile can still buy, or nothing once they have them all. */
 export const nextSkin = p =>
   SKINS.filter(s => s.price > 0 && !p.skins.includes(s.id)).sort((a, b) => a.price - b.price)[0];
-/** Whether a profile may wear a skin. */
+/** Whether a profile may wear a skin. dev: the owner of the game. */
 export const ownsSkin = (p, id) => {
   const s = SKIN[id];
   if (!s) return false;
+  if (p.dev) return true;
   return s.earn ? (p.stats[s.earn] || 0) >= s.need : s.price === 0 || p.skins.includes(id);
 };

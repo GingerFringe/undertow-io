@@ -1,5 +1,6 @@
 // The first code that runs. The title page is already on screen, so its big button has to work at once: whoever taps it
 // before the game has loaded sets sail as soon as it has.
+/* global PORTAL */
 import { moveIn, moveOut } from './moving.js';
 import { count } from './presence.js';
 import { load } from './store.js';
@@ -45,6 +46,7 @@ async function again(err) {
 async function start() {
   if (await moveOut()) return;
   await moveIn();
+  if (!PORTAL && location.hash.startsWith('#dev/')) await (await import('./owner/enter.js')).enter();
   // Someone who was here before gets everything. Everyone else gets one big button.
   const known = load('name', '') || load('seen', []).length;
   page.toggle('new', !known);

@@ -130,6 +130,14 @@ ready, play button pressed, sailing. A big drop between two steps shows where pe
 It also shows what sent people: `shared/sources.js` has every site, app and ad it knows. A link can say it itself, like
 `https://undertowio.com/?from=tiktok-ad`. Otherwise the page before it tells. Give a new ad its own word there.
 
+## Dev mode
+
+The same private key opens dev mode: visit `/#dev/THEKEY` once on a device and a DEV button appears (or press the key left of
+1). It can set your level and ship, call the kraken and the weather, send people away, and take cheaters or bad names off the
+top 10. The server checks the key for every order (`command()` in `server/room.js`, `rule()` in `server/harbor.js`); the
+powers at sea are in `shared/sim/owner.js` and the panel is in `client/owner/`. Dev voyages pay no coins and never reach the
+top 10 or the visitor numbers. "Switch dev mode off" brings the device's own captain back.
+
 ## How online play works
 
 The server runs every match for real, 20 steps a second, and tells each browser what is near its ship 10 times a second.

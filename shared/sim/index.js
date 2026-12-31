@@ -13,6 +13,7 @@ import { gadgets } from './gadgets.js';
 import { guns } from './guns.js';
 import { kraken } from './kraken.js';
 import { loot } from './loot.js';
+import { owner } from './owner.js';
 import { pearl } from './pearl.js';
 import { royale } from './royale.js';
 import { sailing } from './sailing.js';
@@ -188,4 +189,5 @@ Object.assign(
   royale,
   follow,
   echo,
+  owner,
 );

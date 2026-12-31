@@ -152,7 +152,7 @@ export class Broadcast {
     w.i16(s.w * 4096);
     w.i8(s.wind);
     w.u16(Math.ceil(s.hp));
-    w.u8(s.shield * 10);
+    w.u8((s.immortal ? 2 : s.shield) * 10);
     w.u8(s.cd * 10);
     w.u8(s.charge * 100);
     w.u8(s.slow * 100);

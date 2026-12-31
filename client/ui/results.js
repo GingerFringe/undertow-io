@@ -81,7 +81,7 @@ export class Results {
     return lines.join(' ');
   }
 
-  pay({ pay, practice, lost }) {
+  pay({ pay, practice, lost, dev }) {
     const box = $('resPay'),
       { app } = this;
     if (!pay) {
@@ -89,9 +89,11 @@ export class Results {
         ? 'Practice does not pay coins. Set sail online to earn some.'
         : lost
           ? 'The harbor lost this voyage in the fog. No coins this time, sorry.'
-          : app.sea.secret
-            ? 'Private seas do not pay coins.'
-            : '';
+          : dev
+            ? 'Dev voyages do not count.'
+            : app.sea.secret
+              ? 'Private seas do not pay coins.'
+              : '';
       box.replaceChildren(el('p', 'dim', why));
       return;
     }
