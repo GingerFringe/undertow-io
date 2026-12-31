@@ -64,6 +64,7 @@
         <button id="toYard" class="purse">
           <i class="coin"></i><b class="num" id="coins">0</b><span>Shipyard</span>
         </button>
+        <button id="toShop" class="purse" hidden><i class="ruby"></i><span>Shop</span></button>
         <button id="toBoards" class="chip">Top 10</button>
         <button id="toGuide" class="chip">Ships</button>
         <button id="toSettings" class="chip">Settings</button>
@@ -122,6 +123,7 @@
       <header>
         <h2>Shipyard</h2>
         <span class="purse"><i class="coin"></i><b class="num" id="yardCoins">0</b></span>
+        <button class="purse" id="yardShop" hidden><i class="ruby"></i><b class="num" id="yardRubies">0</b></button>
         <button id="yardX" class="alt">Done</button>
       </header>
       <div id="skins" role="listbox" aria-label="Skins"></div>
@@ -216,6 +218,22 @@
         <button id="settingsX" class="alt">Done</button>
       </header>
       <div id="settingsBody"></div>
+    </dialog>
+
+    <dialog id="shop">
+      <header>
+        <h2>Shop</h2>
+        <span class="purse"><i class="ruby"></i><b class="num" id="shopRubies">0</b></span>
+        <button id="shopX" class="alt">Close</button>
+      </header>
+      <p id="shopNote" role="status"></p>
+      <div id="packs"></div>
+      <h3>What rubies buy</h3>
+      <div id="dear"></div>
+      <p class="dim">
+        Only looks, never power. You pay once, on Stripe's page, and tax can be added there. Under 18? Ask whoever pays
+        first. <a href="shop-terms.html" target="_blank">Shop rules</a>
+      </p>
     </dialog>
 
     <dialog id="guide">

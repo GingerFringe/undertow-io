@@ -1,4 +1,5 @@
-// Ship skins. They only change looks. "price" is in coins; "earn" means it cannot be bought.
+// Ship skins. They only change looks. "price" is in coins, "cost" in rubies (see shop.js), and "earn" means it cannot
+// be bought. The glow of a "living" one moves.
 // look: hull, deck, trim, sail and sail2 colors, a sail pattern, and optionally a glow and a colored wake.
 // In teams the sails keep the team color, so nobody can hide which side they are on.
 export const SKINS = [
@@ -238,6 +239,78 @@ export const SKINS = [
       wake: '#ffdf80',
     },
   },
+  {
+    id: 'thunder',
+    name: 'Thunderlord',
+    cost: 350,
+    tip: 'The storm sails with you. The lightning on its sails never stops.',
+    look: {
+      hull: '#1c2530',
+      deck: '#7b8b9b',
+      trim: '#ffe14d',
+      sail: '#1e2b3a',
+      sail2: '#fff07a',
+      pattern: 'bolts',
+      wake: '#fff3a0',
+      glow: '#ffe24a',
+      glowK: 0.5,
+      living: 1.6,
+    },
+  },
+  {
+    id: 'phoenix',
+    name: 'Phoenix',
+    cost: 450,
+    tip: 'Sunk a hundred times. Never once stayed down.',
+    look: {
+      hull: '#4e0f12',
+      deck: '#d98e45',
+      trim: '#ffb02e',
+      sail: '#6d1116',
+      sail2: '#ffc54a',
+      pattern: 'phoenix',
+      wake: '#ffb14a',
+      glow: '#ff6a1a',
+      glowK: 0.5,
+      living: 0.8,
+    },
+  },
+  {
+    id: 'galaxy',
+    name: 'Star Sailor',
+    cost: 450,
+    tip: 'Sails cut from the night sky. It still turns.',
+    look: {
+      hull: '#1b1440',
+      deck: '#6655a8',
+      trim: '#b79bff',
+      sail: '#130d33',
+      sail2: '#bfe0ff',
+      pattern: 'galaxy',
+      wake: '#b4a2ff',
+      glow: '#7a7bff',
+      glowK: 0.55,
+      living: 0.5,
+    },
+  },
+  {
+    id: 'dragon',
+    name: 'Jade Dragon',
+    cost: 600,
+    tip: 'Older than the whirlpool. Better manners than the kraken.',
+    look: {
+      hull: '#0f3b33',
+      deck: '#c9a45a',
+      trim: '#ffd36b',
+      sail: '#0b4a3c',
+      sail2: '#ffe08a',
+      pattern: 'dragon',
+      wake: '#8dffd0',
+      glow: '#35ffae',
+      glowK: 0.42,
+      living: 1,
+    },
+  },
 ];
 export const SKIN = Object.fromEntries(SKINS.map(s => [s.id, s]));
 /** The cheapest skin this profile can still buy, or nothing once they have them all. */
@@ -248,5 +321,5 @@ export const ownsSkin = (p, id) => {
   const s = SKIN[id];
   if (!s) return false;
   if (p.dev) return true;
-  return s.earn ? (p.stats[s.earn] || 0) >= s.need : s.price === 0 || p.skins.includes(id);
+  return s.earn ? (p.stats[s.earn] || 0) >= s.need : (!s.price && !s.cost) || p.skins.includes(id);
 };

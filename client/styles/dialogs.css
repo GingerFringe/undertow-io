@@ -452,6 +452,86 @@ input[type='range'] {
   text-align: left;
 }
 
+/* ---------- The shop ---------- */
+
+#shop {
+  width: min(720px, 96vw);
+}
+#shop h3 {
+  margin: 4px 0 -4px;
+  font-size: 20px;
+  color: var(--gold);
+}
+#shopNote:empty {
+  display: none;
+}
+#shopNote {
+  color: var(--sea);
+}
+#packs,
+#dear {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+#packs {
+  grid-template-columns: repeat(3, 1fr);
+}
+#dear {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+#packs button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 14px 8px 10px;
+  border-radius: 18px;
+  background: var(--slate-up);
+  line-height: 1.15;
+}
+#packs button:hover {
+  background: #17798d;
+}
+#packs b {
+  font-size: 30px;
+}
+#packs small {
+  font-size: 15px;
+  color: var(--dim);
+}
+#packs .price {
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 4px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: var(--deep);
+  font-size: 20px;
+}
+.heap {
+  display: flex;
+  align-items: end;
+  height: 46px;
+  font-size: min(34px, 7.4vw);
+}
+.heap i + i {
+  margin-left: -0.62em;
+}
+.heap i:nth-child(even) {
+  transform: translateY(-0.24em) scale(0.86);
+}
+.cost,
+.skin span {
+  white-space: nowrap;
+}
+.cost small {
+  color: var(--dim);
+}
+#dear .big {
+  margin: auto;
+  font-size: 24px;
+}
+
 @media (max-height: 700px) and (min-width: 721px) {
   #results[open] {
     gap: 8px;

@@ -11,7 +11,7 @@ const VERTEX_COLOR = `vTint = tint; vPaint = color; vColor = tint > 2.5 ? vec3(1
 #ifdef USE_INSTANCING_COLOR
 if (tint > .5 && tint < 1.5) vColor *= instanceColor;
 #endif`;
-const FRAGMENT_HEAD = `uniform vec3 uFlag, uHull, uDeck, uTrim, uSailA, uSailB, uGlowC; uniform float uFlash, uGlow, uCut, uGlowK;
+const FRAGMENT_HEAD = `uniform vec3 uFlag, uHull, uDeck, uTrim, uSailA, uSailB, uGlowC; uniform float uFlash, uGlow, uCut, uGlowK, uLiving, uNow;
 uniform sampler2D uArt; varying float vTint; varying vec3 vPaint;\n`;
 const FRAGMENT_COLOR = `#include <color_fragment>
 vec3 shine = vec3(0.);
@@ -24,7 +24,7 @@ float art = texture2D(uArt, vPaint.xy).r;
 #else
 float art = step(.5, vPaint.z);
 #endif
-if (vTint > 5.5) { diffuseColor.rgb = mix(uSailA, uSailB, art); shine = uGlowC * art * uGlowK * 1.6; }
+if (vTint > 5.5) { diffuseColor.rgb = mix(uSailA, uSailB, art); shine = uGlowC * art * uGlowK * 1.6 * (1. + min(uLiving, 1.) * sin(uNow * uLiving * 4. - vPaint.y * 7.)); }
 else if (vTint > 4.5) { diffuseColor.rgb = uTrim * vPaint; shine = uGlowC * uGlowK * .7; }
 else if (vTint > 3.5) diffuseColor.rgb = uDeck * vPaint;
 else if (vTint > 2.5) diffuseColor.rgb = uHull * vPaint;
@@ -36,6 +36,8 @@ if (vTint > 1.5 && vTint < 2.5) totalEmissiveRadiance += vColor * 1.5 * uGlow;`;
 const FRAGMENT_RIM = `float rim = 1. - abs(dot(normal, normalize(vViewPosition))); rim *= rim * rim;
 reflectedLight.indirectDiffuse += (diffuseColor.rgb * .8 + .05) * rim * vec3(1., .66, .46);`;
 
+/** Seconds, for skins whose glow moves. */
+export const CLOCK = { value: 0 };
 const blank = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
 blank.needsUpdate = true;
 
@@ -58,6 +60,8 @@ export function solidMat(flag = '#ffffff', { cut = false, ship = false, ...optio
       uSailB: white(),
       uGlowC: white(),
       uGlowK: { value: 0 },
+      uLiving: { value: 0 },
+      uNow: CLOCK,
       uArt: { value: blank },
     });
   m.defines = {};
@@ -104,6 +108,7 @@ export function shipMat({ kind, color, skin, team }) {
     if (look.glow) {
       u.uGlowC.value = C(look.glow);
       u.uGlowK.value = look.glowK;
+      u.uLiving.value = look.living || 0;
     }
   }
   return m;

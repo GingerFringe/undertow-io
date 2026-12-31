@@ -77,7 +77,18 @@ export async function answer(request, harbor, ip) {
         },
       }),
     path = new URL(request.url).pathname.slice(5);
-  if (!allow(ip, 60, 60)) return json({ error: 'slow' }, 429);
+  if (path === 'paid') {
+    // From Stripe itself. Anything but a 200 makes it try again later.
+    const raw = request.method === 'POST' && allow(ip + path, 300, 60) ? await request.text() : '';
+    try {
+      const { ok } = raw && raw.length < 200e3 ? await harbor.paid(raw, request.headers.get('stripe-signature')) : {};
+      return json({ ok: !!ok }, ok ? 200 : 400);
+    } catch (err) {
+      console.error('paid', err);
+      return json({ ok: false }, 500);
+    }
+  }
+  if (!allow(ip, 60, 60) || (path === 'pay' && !allow(ip + path, 10, 300))) return json({ error: 'slow' }, 429);
   let body = {};
   if (request.method === 'POST') {
     const text = await request.text();
@@ -90,6 +101,7 @@ export async function answer(request, harbor, ip) {
   } else if (path !== 'top') return json({ error: 'bad' }, 405);
   try {
     if (path === 'here' && onPortal(origin)) body.from = siteOf(origin); // copies on game sites
+    if (path === 'pay') body.site = new URL(request.url).origin;
     const data = await harbor.api(path, body);
     return data ? json(data) : json({ error: 'bad' }, 404);
   } catch (err) {

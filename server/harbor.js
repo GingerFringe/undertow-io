@@ -18,6 +18,7 @@ import {
   weekOf,
 } from '../shared/rewards.js';
 import { BOT_NAMES } from '../shared/rules.js';
+import { NO_ADS, PACK } from '../shared/shop.js';
 import { SKIN, ownsSkin } from '../shared/skins.js';
 import { cleanName } from './names.js';
 import { Numbers, OWNER } from './numbers.js';
@@ -32,6 +33,8 @@ const DARES_LAST = 60 * 864e5; // a challenge is forgotten after two months
 const newProfile = () => ({
   name: '',
   coins: 0,
+  credits: 0, // rubies, see shared/shop.js
+  noads: false,
   best: 0,
   fame: null,
   skin: '',
@@ -47,10 +50,12 @@ const newProfile = () => ({
 });
 
 export class Harbor {
-  constructor(sql, now = Date.now, owner = OWNER) {
+  /** till: takes payments, see till.js. Without one the shop is closed. */
+  constructor(sql, now = Date.now, owner = OWNER, till = null) {
     this.sql = sql;
     this.now = now;
     this.owner = owner;
+    this.till = till;
     this.top = this.week = null;
     sql(
       'CREATE TABLE IF NOT EXISTS captains (id TEXT PRIMARY KEY, name TEXT, best INTEGER, data TEXT, seen INTEGER) WITHOUT ROWID',
@@ -66,6 +71,9 @@ export class Harbor {
       'CREATE TABLE IF NOT EXISTS dares (id TEXT PRIMARY KEY, captain TEXT, gold INTEGER, kind TEXT, at INTEGER) WITHOUT ROWID',
     );
     sql('DELETE FROM dares WHERE at < ?', now() - DARES_LAST);
+    sql(
+      'CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, captain TEXT, pack TEXT, credits INTEGER, payment TEXT, state TEXT, at INTEGER) WITHOUT ROWID',
+    );
     this.numbers = new Numbers(sql, now);
   }
 
@@ -102,7 +110,7 @@ export class Harbor {
 
   /** The player's own view of their profile. */
   view(p) {
-    return { ...p, rival: this.rivalOf(p) };
+    return { ...p, rival: this.rivalOf(p), shop: !!this.till || !!p.dev };
   }
 
   async me(token) {
@@ -130,8 +138,9 @@ export class Harbor {
       s = SKIN[skin];
     if (!ownsSkin(p, skin)) {
       if (!buy || s.earn) return { error: 'locked' };
-      if (p.coins < s.price) return { error: 'coins' };
-      p.coins -= s.price;
+      if (s.cost ? !this.till || p.credits < s.cost : p.coins < s.price) return { error: 'coins' };
+      if (s.cost) p.credits -= s.cost;
+      else p.coins -= s.price;
       p.skins.push(skin);
     }
     p.skin = skin;
@@ -300,25 +309,107 @@ export class Harbor {
     return n.people || 0;
   }
 
+  /* ---------- The shop ---------- */
+
+  /** Start paying for a pack of rubies. Returns the address of the payment page. */
+  async pay({ token, pack, site }) {
+    const id = await this.idFor(token);
+    if (!id || !Object.hasOwn(PACK, pack)) return { error: 'bad' };
+    const p = this.load(id);
+    if (!this.till && !p.dev) return { error: 'closed' };
+    if (!this.till) p.credits += PACK[pack].credits; // the owner tries the shop before it opens
+    this.save(id, p);
+    return this.till ? { url: await this.till.start(id, PACK[pack], site) } : { me: this.view(p) };
+  }
+
+  /** A message from Stripe: someone paid, or got their money back. It may come twice, or late. */
+  async paid(raw, signature) {
+    const event = this.till && (await this.till.read(raw, signature, this.now()));
+    if (!event) return { error: 'bad' };
+    const o = event.data.object;
+    if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
+      if (o.payment_status === 'paid') this.deliver(o);
+    } else if (event.type === 'charge.refunded') {
+      if (o.refunded) this.settle(o.payment_intent, 'refunded'); // all of it, not a part
+    } else if (event.type === 'charge.dispute.created') this.settle(o.payment_intent, 'disputed');
+    else if (event.type === 'charge.dispute.closed' && o.status === 'won') this.settle(o.payment_intent, 'paid');
+    return { ok: true };
+  }
+
+  /** Hand out what was paid for, exactly once. */
+  deliver({ id, client_reference_id: captain, metadata, payment_intent }) {
+    const pack = Object.hasOwn(PACK, metadata?.pack ?? '') && PACK[metadata.pack];
+    if (!pack || !/^[0-9a-f]{32}$/.test(captain)) throw new Error(`Paid, but for what? ${id}`);
+    const [fresh] = this.sql(
+      'INSERT INTO orders (id, captain, pack, credits, payment, state, at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id',
+      id,
+      captain,
+      pack.id,
+      pack.credits,
+      String(payment_intent ?? ''),
+      'paid',
+      this.now(),
+    );
+    if (fresh) this.credit(captain, pack.credits);
+  }
+
+  /** Money that went back takes its rubies along, even spent ones: the purse can go below zero. */
+  settle(payment, state) {
+    const [o] = this.sql('SELECT * FROM orders WHERE payment = ? AND payment <> ?', String(payment ?? ''), '');
+    if (!o || o.state === state) return;
+    this.sql('UPDATE orders SET state = ? WHERE id = ?', state, o.id);
+    const had = o.state === 'paid',
+      has = state === 'paid';
+    if (had !== has) this.credit(o.captain, has ? o.credits : -o.credits);
+  }
+
+  credit(id, n) {
+    const p = this.load(id);
+    p.credits += n;
+    this.save(id, p);
+  }
+
+  /** No more ads that start by themselves. */
+  async quiet(token) {
+    const id = await this.idFor(token);
+    if (!id) return { error: 'badcode' };
+    const p = this.load(id);
+    if (!NO_ADS.ready || !this.till) return { error: 'closed' };
+    if (p.noads) return this.view(p);
+    if (p.credits < NO_ADS.cost) return { error: 'coins' };
+    p.credits -= NO_ADS.cost;
+    p.noads = true;
+    this.save(id, p);
+    return this.view(p);
+  }
+
+  orders() {
+    return this.sql(
+      'SELECT orders.id, orders.pack, orders.credits, orders.state, orders.at, captains.name FROM orders LEFT JOIN captains ON captains.id = orders.captain ORDER BY at DESC LIMIT 30',
+    );
+  }
+
   /**
    * What only the owner may do: see who is behind the top 10, take a score off the lists, take a name away, or give coins
    * to a captain (to: that captain's own code).
    */
-  async rule({ key, do: what, id, to, coins }) {
+  async rule({ key, do: what, id, to, coins, credits }) {
     if ((await this.idFor(key)) !== this.owner) return { error: 'locked' };
+    if (what === 'orders') return { orders: this.orders() };
     if (what === 'give') id = await this.idFor(to);
     if (what !== 'list') {
       const [row] = this.sql('SELECT 1 AS yes FROM captains WHERE id = ?', id ?? '');
       if (!row) return { error: 'nobody' };
       const p = this.load(id);
       if (what === 'give') p.coins = Math.max(0, p.coins + (coins | 0));
+      if (what === 'give') p.credits += credits | 0;
       if (what === 'unlist') p.best = 0;
       if (what === 'rename') p.name = pick(BOT_NAMES);
       this.save(id, p);
       if (what === 'unlist') this.sql('DELETE FROM weeks WHERE id = ?', id);
       if (what === 'rename') this.sql('UPDATE weeks SET name = ? WHERE id = ?', p.name, id);
       this.top = this.week = null;
-      if (what === 'give') return { coins: p.coins };
+      if (what === 'give') return { coins: p.coins, credits: p.credits };
     }
     return {
       list: this.sql('SELECT id, name, best AS gold FROM captains WHERE best > 0 ORDER BY best DESC LIMIT 20'),
@@ -464,6 +555,8 @@ export class Harbor {
     if (path === 'stats') return this.stats(body.key);
     if (path === 'forget') return this.forget(body.token);
     if (path === 'dare') return this.dares(body);
+    if (path === 'pay') return this.pay(body);
+    if (path === 'quiet') return this.quiet(body.token);
     if (path === 'owner') return this.rule(body);
     if (path === 'skin') return this.wear(body.token, body.skin, body.buy === true);
     if (path === 'match')

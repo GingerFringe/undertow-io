@@ -125,6 +125,13 @@ export class Profile {
     this.me = me;
   }
 
+  /** Buy "no ads". */
+  async quiet() {
+    const me = await this.ask('quiet', { token: this.token });
+    if (me.error) return me.error;
+    this.me = me;
+  }
+
   /** Erase this captain on the server and on this device, and start over with a new code. */
   async forget() {
     const { gone } = await this.ask('forget', { token: this.token });

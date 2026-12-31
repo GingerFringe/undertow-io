@@ -27,6 +27,7 @@ import { Settings } from './ui/settings.js';
 import { ABILITY, KINDS_SHOWN, Studio } from './ui/ships.js';
 import { Speech } from './ui/speech.js';
 import { Title } from './ui/title.js';
+import { Shop } from './ui/shop.js';
 import { Yard } from './ui/yard.js';
 import { View } from './view/index.js';
 import { SERVER } from './where.js';
@@ -91,6 +92,7 @@ class App {
     this.settings = new Settings(this);
     this.crew = new Crew(this);
     this.yard = new Yard(this);
+    this.shop = new Shop(this);
     this.title = new Title(this);
     this.listen();
     this.apply();

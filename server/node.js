@@ -9,6 +9,7 @@ import { WebSocketServer } from 'ws';
 import { TICK } from '../shared/protocol.js';
 import { Harbor } from './harbor.js';
 import { Room } from './room.js';
+import { openTill } from './till.js';
 import { HEADERS, NOT_GAMEPIX, aboard, answer, connect, dareCode, dress, roomCode, sameSite } from './web.js';
 
 const TYPES = {
@@ -47,7 +48,7 @@ export function startServer({ port = 8080, host = '0.0.0.0', data = 'data/harbor
       if (!prepared.has(q)) prepared.set(q, db.prepare(q));
       return prepared.get(q).all(...a);
     },
-    harbor = new Harbor(sql),
+    harbor = new Harbor(sql, undefined, undefined, openTill(process.env)),
     rooms = new Map(),
     files = readSite(site || join(dirname(fileURLToPath(import.meta.url)), '../dist'));
 
@@ -68,7 +69,11 @@ export function startServer({ port = 8080, host = '0.0.0.0', data = 'data/harbor
     if (url.pathname.startsWith('/api/')) {
       const chunks = [];
       for await (const c of req) if (chunks.length < 20) chunks.push(c);
-      const asked = req.headers.origin ? { origin: req.headers.origin } : {},
+      const signed = req.headers['stripe-signature'],
+        asked = {
+          ...(req.headers.origin && { origin: req.headers.origin }),
+          ...(signed && { 'stripe-signature': signed }),
+        },
         body = req.method === 'POST' ? Buffer.concat(chunks) : undefined,
         out = await answer(
           new Request(url, { method: req.method, headers: asked, body }),

@@ -259,6 +259,136 @@ const ART = {
     g.fillStyle = '#000';
     for (const x of [88, 128, 168]) dot(g, x, 104, 8);
   },
+  bolts(g) {
+    const bolt = (x, y, k) => {
+      g.beginPath();
+      for (const [dx, dy] of [
+        [10, 100],
+        [-34, 0],
+        [-8, 0],
+        [-22, -100],
+        [36, 22],
+        [8, 22],
+        [40, 100],
+      ])
+        g.lineTo(x + dx * k, y + dy * k);
+      g.fill();
+    };
+    bolt(126, 126, 1.12);
+    bolt(42, 168, 0.55);
+    bolt(212, 176, 0.6);
+    bolt(218, 58, 0.42);
+    bolt(38, 58, 0.36);
+  },
+  phoenix(g) {
+    // Two raised wings of feathers, a body, a crest and a long tail
+    for (const side of [-1, 1])
+      for (let i = 0; i < 8; i++) {
+        const a = 0.12 + i * 0.2,
+          long = 118 - i * 7;
+        g.save();
+        g.translate(128 + side * 12, 118 - i * 3);
+        g.rotate(-side * a);
+        g.beginPath();
+        g.ellipse(side * 4, long * 0.55, 9, long * 0.55, 0, 0, TAU);
+        g.fill();
+        g.restore();
+      }
+    g.beginPath();
+    g.ellipse(128, 118, 17, 44, 0, 0, TAU);
+    g.fill();
+    dot(g, 128, 172, 15);
+    for (const x of [-9, 0, 9])
+      line(
+        g,
+        [
+          [128 + x * 0.4, 180],
+          [128 + x * 1.6, 212 - Math.abs(x)],
+        ],
+        5,
+      );
+    for (const x of [-34, -17, 0, 17, 34]) {
+      line(
+        g,
+        [
+          [128 + x * 0.2, 84],
+          [128 + x * 0.7, 44],
+          [128 + x * 1.5, 22],
+        ],
+        8,
+      );
+      dot(g, 128 + x * 1.5, 20, 9);
+    }
+  },
+  galaxy(g) {
+    for (let arm = 0; arm < 3; arm++)
+      for (let i = 0; i < 80; i++) {
+        const t = i / 80,
+          a = (arm / 3) * TAU + t * 4.6,
+          r = 14 + t * 104;
+        for (let k = 0; k < 2; k++)
+          dot(
+            g,
+            128 + Math.cos(a) * r + (random() - 0.5) * 26 * t,
+            128 + Math.sin(a) * r * 0.72 + (random() - 0.5) * 26 * t,
+            7.5 * (1 - t) + random() * 3,
+          );
+      }
+    dot(g, 128, 128, 24);
+    for (let i = 0; i < 16; i++) {
+      const x = random() * N,
+        y = random() * N,
+        s = 5 + random() * 11;
+      g.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const r = k % 2 ? s * 0.25 : s,
+          a = (k / 8) * TAU;
+        g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      }
+      g.fill();
+    }
+  },
+  dragon(g) {
+    // A long body winding up the sail, with a ridge of fins, and a horned head at the top
+    const at = t => [128 + Math.sin(t * 7.4) * (74 - t * 26), 20 + t * 178];
+    for (let i = 0; i <= 120; i++) {
+      const t = i / 120,
+        [x, y] = at(t),
+        [nx, ny] = at(t + 0.01),
+        thick = 5 + Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.62) * 15;
+      g.fillStyle = '#fff';
+      dot(g, x, y, thick);
+      if (i % 9) continue;
+      const a = Math.atan2(ny - y, nx - x) + Math.PI / 2;
+      g.beginPath();
+      g.moveTo(x + Math.cos(a - 0.5) * thick, y + Math.sin(a - 0.5) * thick);
+      g.lineTo(x + Math.cos(a) * (thick + 17), y + Math.sin(a) * (thick + 17));
+      g.lineTo(x + Math.cos(a + 0.5) * thick, y + Math.sin(a + 0.5) * thick);
+      g.fill();
+    }
+    g.fillStyle = '#000';
+    for (let i = 6; i < 108; i += 6) dot(g, ...at(i / 120), 3.4);
+    const [hx, hy] = at(1);
+    g.fillStyle = '#fff';
+    g.beginPath();
+    for (const [x, y] of [
+      [-26, -8],
+      [-20, 20],
+      [-40, 50],
+      [-6, 26],
+      [16, 52],
+      [16, 22],
+      [52, 8],
+      [58, -8],
+      [30, -10],
+      [50, -22],
+      [10, -24],
+    ])
+      g.lineTo(hx + x, hy + y);
+    g.fill();
+    g.fillStyle = '#000';
+    dot(g, hx + 12, hy + 8, 5);
+  },
 };
 
 const made = {};

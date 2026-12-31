@@ -3,7 +3,7 @@ import * as T from 'three';
 import { TAU, rnd } from '../../shared/math.js';
 import { TEAMS } from '../../shared/rules.js';
 import { C } from '../models/build.js';
-import { solidMat } from '../models/materials.js';
+import { CLOCK, solidMat } from '../models/materials.js';
 import { Cargo } from './cargo.js';
 import { Effects } from './effects.js';
 import { Fleet } from './fleet.js';
@@ -247,7 +247,7 @@ export class View {
 
   frame(dt) {
     const { sim, stage } = this;
-    this.t += dt;
+    CLOCK.value = this.t += dt;
     shared.uTime.value = sim.t;
     shared.uSurge.value = sim.surge;
     if (stage.on) stage.sail(dt);

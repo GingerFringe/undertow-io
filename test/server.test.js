@@ -767,7 +767,7 @@ test('the owner can clean up the top 10 and give coins', async () => {
     ['Honest'],
   );
   const { coins } = await harbor.me(token(2));
-  assert.deepEqual(await ask({ do: 'give', to: token(2), coins: 1000 }), { coins: coins + 1000 });
+  assert.deepEqual(await ask({ do: 'give', to: token(2), coins: 1000 }), { coins: coins + 1000, credits: 0 });
   for (const to of [token(3), undefined, 'x'])
     assert.deepEqual(await ask({ do: 'give', to, coins: 5 }), { error: 'nobody' });
 });

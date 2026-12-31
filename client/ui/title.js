@@ -115,6 +115,7 @@ export class Title {
       r = rankOf(me.fame),
       n = top?.online || 0;
     text($('coins'), num(me.coins));
+    this.app.shop.signs();
     text($('rankName'), `Rank ${r.n} ${r.title}`);
     text($('rankNext'), `${num(r.to - me.fame)} fame to go`);
     $('rankLine').lastElementChild.style.setProperty('--v', ((me.fame - r.from) / (r.to - r.from)) * 100 + '%');

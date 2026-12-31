@@ -3,15 +3,19 @@ import { DurableObject } from 'cloudflare:workers';
 import { TICK } from '../shared/protocol.js';
 import { Harbor } from './harbor.js';
 import { Room } from './room.js';
+import { openTill } from './till.js';
 import { HEADERS, aboard, answer, connect, dareCode, dress, roomCode, sameSite } from './web.js';
 
 export class HarborObject extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.harbor = new Harbor((q, ...a) => ctx.storage.sql.exec(q, ...a).toArray());
+    this.harbor = new Harbor((q, ...a) => ctx.storage.sql.exec(q, ...a).toArray(), undefined, undefined, openTill(env));
   }
   api(path, body) {
     return this.harbor.api(path, body);
+  }
+  paid(raw, signature) {
+    return this.harbor.paid(raw, signature);
   }
   sea(code) {
     return this.harbor.sea(code);

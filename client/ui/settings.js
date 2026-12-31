@@ -142,7 +142,10 @@ export class Settings {
       if (!b.sure) {
         b.sure = true;
         text(b, 'Yes, erase everything');
-        return text(note, 'This deletes your coins, skins and scores for good. Nobody can bring them back.');
+        return text(
+          note,
+          `This deletes your coins, skins${this.app.profile.me.credits ? ', rubies' : ''} and scores for good. Nobody can bring them back.`,
+        );
       }
       b.disabled = true;
       try {

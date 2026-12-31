@@ -138,6 +138,23 @@ top 10. The server checks the key for every order (`command()` in `server/room.j
 powers at sea are in `shared/sim/owner.js` and the panel is in `client/owner/`. Dev voyages pay no coins and never reach the
 top 10 or the visitor numbers. "Switch dev mode off" brings the device's own captain back.
 
+## The shop
+
+`shared/shop.js` has the packs of rubies and their prices, and skins with a `cost` in `shared/skins.js` are bought with them.
+Rubies only buy looks (and "No ads", once `NO_ADS.ready` is true because the website has ads). The shop is closed, and nobody
+but the owner in dev mode can see it, until the server has two secrets from [Stripe](https://dashboard.stripe.com):
+
+1. Make a Stripe account, and switch on [Managed Payments](https://dashboard.stripe.com/settings/managed-payments). Stripe
+   then takes care of taxes, receipts, refunds and disputes.
+2. In Stripe, add a webhook for `https://undertowio.com/api/paid` with these events: `checkout.session.completed`,
+   `checkout.session.async_payment_succeeded`, `charge.refunded`, `charge.dispute.created` and `charge.dispute.closed`.
+3. In Cloudflare, open the project, then Settings, then Variables and Secrets, and add two **secrets**: `STRIPE_KEY` (the
+   secret key) and `STRIPE_HOOK` (the webhook's signing secret). Never put them in the code or in a chat.
+
+Start with the keys of a Stripe sandbox and buy something with the
+[test card](https://docs.stripe.com/testing) 4242 4242 4242 4242. To close the shop again, delete `STRIPE_KEY`. Dev mode lists
+the orders, and can give rubies to a captain. `server/till.js` talks to Stripe and checks that its messages are real.
+
 ## How online play works
 
 The server runs every match for real, 20 steps a second, and tells each browser what is near its ship 10 times a second.

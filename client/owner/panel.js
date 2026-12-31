@@ -16,6 +16,7 @@ const LOOK = `
 #dev input { width: 90px; }
 #dev li { display: grid; grid-template-columns: 2em 1fr auto auto auto; gap: 8px; align-items: center; padding: 3px 0; }
 #dev ol { width: 100%; }
+#dev li.order { display: list-item; }
 #devOpen { position: fixed; left: 0; top: 46%; z-index: 8; padding: 10px 7px; border-radius: 0 10px 10px 0;
   background: #ff6b4a; color: #fff; font: 400 14px var(--display); writing-mode: vertical-rl; }`;
 
@@ -71,7 +72,9 @@ export class DevPanel {
       this.lists(),
       this.part(
         'More',
-        button('', 'Give my own captain 1,000 coins', () => this.give(1000)),
+        button('', 'Give my own captain 1,000 coins', () => this.give(1000, 0)),
+        button('', 'And 1,000 rubies', () => this.give(0, 1000)),
+        button('', 'Orders', () => this.orders()),
         button('', 'Visitors and players', () => open(`stats#${app.profile.token}`, '_blank')),
         button('', 'Switch dev mode off', leave),
       ),
@@ -217,11 +220,23 @@ export class DevPanel {
     }
   }
 
-  async give(coins) {
+  async orders() {
+    const got = await this.rule({ do: 'orders' });
+    if (!got) return;
+    const say = o =>
+      `${new Date(o.at).toLocaleString()}: ${o.name || 'erased captain'}, ${num(o.credits)} rubies, ${o.state}`;
+    this.note.replaceChildren(
+      got.orders.length
+        ? el('ol', '', ...got.orders.map(o => el('li', 'order', say(o))))
+        : 'Nobody has bought anything yet.',
+    );
+  }
+
+  async give(coins, credits) {
     const { token } = load('self', {});
     if (!token) return text(this.note, 'This device has no captain of its own yet.');
-    const got = await this.rule({ do: 'give', to: token, coins });
-    if (got) text(this.note, `Your own captain has ${num(got.coins)} coins now.`);
+    const got = await this.rule({ do: 'give', to: token, coins, credits });
+    if (got) text(this.note, `Your own captain has ${num(got.coins)} coins and ${num(got.credits)} rubies now.`);
   }
 }
 

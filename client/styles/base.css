@@ -187,6 +187,15 @@ dialog {
 }
 
 /* A gold coin with a raised rim. */
+.ruby {
+  display: inline-block;
+  flex: none;
+  width: 1.1em;
+  height: 1em;
+  background: linear-gradient(135deg, #ffb3c4 0 22%, #ff4d74 23% 50%, #c9184a 51% 76%, #8f0f36 77%);
+  clip-path: polygon(24% 0, 76% 0, 100% 34%, 50% 100%, 0 34%);
+  vertical-align: -0.12em;
+}
 .coin {
   display: inline-block;
   flex: none;
