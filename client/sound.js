@@ -89,6 +89,10 @@ const RECIPES = {
     s.tone(0.4 * v, 0.2, 140, 55, 'square', 0.26, 900);
   },
   flame: (s, v) => s.burst(0.5 * v, 0.34, 900, 300, 'bandpass', 0.5),
+  firework: (s, v) => {
+    s.burst(0.5 * v, 0.5, 900, 90);
+    for (let i = 0; i < 5; i++) s.burst(0.1 * v, 0.08, 5200, 2600, 'bandpass', 1, 0.3 + i * 0.09);
+  },
   tick: (s, v) => s.burst(0.5 * v, 0.07, 2200, 700, 'bandpass', 1),
   splash: (s, v) => s.burst(0.3 * v, 0.5, 2400, 500, 'bandpass', 0.6),
   boost: (s, v) => s.burst(0.5 * v, 0.6, 500, 2600, 'bandpass', 0.8),

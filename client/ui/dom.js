@@ -38,10 +38,27 @@ export const cls = (e, v) => {
 export const num = n => Math.round(n).toLocaleString('en-US');
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+const FRESH = 450; // ms
+document.addEventListener(
+  'click',
+  e => {
+    const d = e.target.closest?.('dialog');
+    if (!d?.opened || performance.now() - d.opened > FRESH) return;
+    d.opened = performance.now(); // still hammering away: wait until it stops
+    e.preventDefault();
+    e.stopPropagation();
+  },
+  true,
+);
+
 /** Open a dialog and call back when it closes, however that happens. */
 export function openDialog(id, onclose) {
   const d = $(id);
-  if (!d.open) d.showModal();
+  if (!d.open) {
+    d.showModal();
+    // The game opened this one, maybe in the middle of a click or a key press that was meant for the ship.
+    if (d.dataset.fixed !== undefined) d.opened = performance.now();
+  }
   d.onclose = () => onclose?.();
   d.onclick = e => {
     if (e.target === d && d.dataset.fixed === undefined) d.close(); // a click next to it

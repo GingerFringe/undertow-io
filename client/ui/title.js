@@ -126,6 +126,11 @@ export class Title {
     this.stamps(me.stamps);
     this.label();
     $('play').dataset.note = n > 1 ? `${num(n)} captains at sea` : '';
+    for (const b of $('modes').children) {
+      const here = top?.modes?.[b.dataset.mode] || 0;
+      b.dataset.here = here ? num(here) : '';
+      b.title = here ? `${num(here)} at sea right now` : '';
+    }
   }
 
   /** A friend's score to beat. The first time it takes the place of the words about the game. */

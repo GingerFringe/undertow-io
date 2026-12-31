@@ -300,13 +300,17 @@ export class Harbor {
           }),
         ),
       };
-    return { top: this.top, week: this.week.list, online: this.sailing() };
+    return { top: this.top, week: this.week.list, ...this.crowd() };
   }
 
-  /** People on all seas together, right now. */
-  sailing() {
-    const [n] = this.sql('SELECT SUM(people) AS people FROM seas WHERE at > ?', this.now() - STALE);
-    return n.people || 0;
+  /** People at sea right now. online: all of them. modes: the ones you can meet there. */
+  crowd() {
+    const rows = this.sql(
+        'SELECT mode, secret, SUM(people) AS n FROM seas WHERE at > ? AND people > 0 GROUP BY mode, secret',
+        this.now() - STALE,
+      ),
+      open = rows.filter(r => !r.secret);
+    return { online: rows.reduce((sum, r) => sum + r.n, 0), modes: Object.fromEntries(open.map(r => [r.mode, r.n])) };
   }
 
   /* ---------- The shop ---------- */
@@ -422,7 +426,7 @@ export class Harbor {
 
   /** How many people visit and play. Only for the owner. */
   async stats(key) {
-    return (await this.idFor(key)) === this.owner ? this.numbers.all(this.sailing()) : { error: 'locked' };
+    return (await this.idFor(key)) === this.owner ? this.numbers.all(this.crowd().online) : { error: 'locked' };
   }
 
   /* ---------- Challenges ---------- */

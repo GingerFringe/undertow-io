@@ -403,6 +403,7 @@ export class Reporter {
     if (this.mine(e)) {
       this.play('win', 1);
       this.news('Last ship floating!', 'The sea is yours.', 6);
+      this.app.view.fireworks.celebrate(14);
       this.app.won();
     } else this.news(`${e.s.name} wins`, 'Last ship floating.', 6);
   }

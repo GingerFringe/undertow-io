@@ -52,6 +52,7 @@ const THUMBS = matchMedia('(pointer: coarse)').matches,
   LEAST_FRAME = 10.5, // milliseconds. Screens faster than 90 Hz draw every second frame: as smooth, half the power
   STILL = 250, // a paused sea only needs a new picture this often
   tierOf = options => TIER[options.quality] ?? (THUMBS ? 1 : 2),
+  LONG_ENOUGH = 1, // after this many seconds of it, a tap or a key goes straight to the results
   LAST_LOOK = { kraken: 4.6, other: 2.7, win: 4 }; // seconds between the end of a voyage and its results
 
 const WHY = {
@@ -196,6 +197,7 @@ class App {
       const sea = await this.profile.ask('match', { mode, secret });
       if (this.ticket !== ticket) return;
       if (sea.error) throw new Error(sea.error);
+      this.hosting = secret && !this.portal.site?.instant;
       this.board(sea, () => this.sail(mode, { secret, tries: tries - 1 }), tries);
     } catch (err) {
       console.warn('No sea:', err);
@@ -309,7 +311,7 @@ class App {
   }
 
   greet(sim, first) {
-    const { sea, rival } = this,
+    const { rival } = this,
       p = sim.player;
     if (sim.storm?.state === 'lobby') this.hud.news('Warm up', 'The match starts soon. Nobody can get hurt yet.', 5);
     else if (sim.storm)
@@ -323,7 +325,8 @@ class App {
     else if (rival) this.hud.news(`Beat ${rival.name}!`, `That takes more than ${num(rival.gold)} gold.`, 4.5);
     else if (first) this.hud.news('Set sail!', 'Break things to earn gold. Gold makes your ship grow.');
     else this.hud.news('Back at sea', p.level > 1 ? `Your last voyage gave you a head start: level ${p.level}.` : '');
-    if (first && sea.secret) this.hud.log(`Private sea ${sea.code}. Invite friends from the menu.`);
+    if (first && this.hosting) this.pause(); // a sea of your own is empty: the button to invite friends is right there
+    this.hosting = false;
   }
 
   /** The end of your ship. how: guns, kraken or storm. */
@@ -339,6 +342,7 @@ class App {
     this.endVoyage();
   }
   endVoyage() {
+    this.looked = 0;
     this.portal.playing(false);
     this.choose.close();
     this.speech.toggle(false);
@@ -355,11 +359,18 @@ class App {
   wait(sec) {
     if (this.phase !== 'dead' && this.phase !== 'won') return;
     if (this.deal.isOpen) return this.deal.frame((this.offer.until - performance.now()) / 1000);
+    this.looked += sec;
     if (this.results.isOpen || (this.left -= sec) > 0) return;
     this.closeMenus(); // one may have been opened while the ship went down
     if (this.over) this.results.open(this.over);
     else if (this.offer) this.deal.open(this.offer);
     else if (this.left < -5) this.quit(); // the server never answered
+  }
+
+  /** Seen it before: on to the results. */
+  hurry() {
+    if ((this.phase === 'dead' || this.phase === 'won') && this.looked > LONG_ENOUGH)
+      this.left = Math.min(this.left, 0);
   }
 
   /** You paid the sea, and your ship is back. */
@@ -465,13 +476,14 @@ class App {
 
   pause() {
     if (!this.sea || this.results.isOpen) return;
-    const { online, secret, code } = this.sea;
+    const { online, secret, code, mode } = this.sea,
+      invite = secret || (!PORTAL && online && mode !== 'royale'); // nobody can join a battle royale that has begun
     this.input.release();
     text($('pauseHead'), online ? 'Menu' : 'Paused');
     text($('pauseNote'), online ? 'The sea does not wait: your ship sails straight on.' : '');
-    show('invite', !!secret);
+    show('invite', invite);
     show('pauseSpeak', this.input.touch && this.steering && online);
-    if (secret) text($('invite'), `Invite friends to ${code}`);
+    text($('invite'), secret ? `Invite friends to ${code}` : 'Invite friends');
     openDialog('pause', () => $('sea').focus({ preventScroll: true }));
   }
 
@@ -499,6 +511,13 @@ class App {
     $('noticeRow').replaceChildren(...buttons.map(([label, go], i) => button(i ? 'alt' : 'main', label, go)));
     const d = openDialog('notice');
     d.oncancel = e => e.preventDefault();
+  }
+
+  /** A friend's link ends with the code of their sea. */
+  followLink() {
+    const code = /^#([A-Za-z]{5})$/.exec(location.hash)?.[1]?.toUpperCase();
+    if (code) this.crew.open(code);
+    return code;
   }
 
   noServer(mode) {
@@ -537,9 +556,10 @@ class App {
 
   /** Noises the picture asks for. */
   noise(name, x, z) {
-    if (this.phase === 'title' && name !== 'thunder') return;
+    if (this.phase === 'title' && name !== 'thunder' && name !== 'firework') return;
     const f = this.view.focus,
-      v = name === 'thunder' || !f ? 0.35 : clamp(1.15 - Math.hypot(x - f.x, z - f.z) / 230, 0, 1);
+      v =
+        name === 'thunder' || name === 'firework' || !f ? 0.35 : clamp(1.15 - Math.hypot(x - f.x, z - f.z) / 230, 0, 1);
     if (name === 'crack' && f && f === this.sim.player && !f.alive) this.reporter.inked();
     else this.sound.play(name, v);
   }
@@ -555,8 +575,8 @@ class App {
       this.frame(now);
       count('ready', performance.now());
       document.body.classList.remove('wait', 'eager'); // the real sea takes over from the picture
-      const code = /^#([A-Za-z]{5})$/.exec(location.hash)?.[1]?.toUpperCase();
-      if (code) this.crew.open(code);
+      const code = this.followLink();
+      addEventListener('hashchange', () => this.phase === 'title' && this.followLink()); // pasted into this very tab
       if (!eager()) return;
       if (code) this.crew.join(code);
       else this.sail(this.title.mode);

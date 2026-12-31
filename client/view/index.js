@@ -6,6 +6,7 @@ import { C } from '../models/build.js';
 import { CLOCK, solidMat } from '../models/materials.js';
 import { Cargo } from './cargo.js';
 import { Effects } from './effects.js';
+import { Fireworks } from './fireworks.js';
 import { Fleet } from './fleet.js';
 import { KrakenView } from './kraken.js';
 import { Land } from './land.js';
@@ -61,6 +62,7 @@ export class View {
     yield;
     this.particles = new Particles(scene);
     this.effects = new Effects(this);
+    this.fireworks = new Fireworks(this);
     yield;
     this.land = new Land(this);
     yield;
@@ -263,6 +265,7 @@ export class View {
     this.land.update(dt);
     this.mist(dt);
     this.stirFoam(dt);
+    this.fireworks.update(dt);
     this.particles.update(dt, sim, this.fresh);
     this.water.stepFoam(sim, dt, this.fresh);
     this.weather(dt);

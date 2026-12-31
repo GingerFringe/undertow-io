@@ -113,7 +113,7 @@ of it (`client/pictures`). Someone new only sees that button, and everyone else 
 
 ## Being found
 
-`client/site` only goes to the game's own address. `how-to-play.html` is a public guide, and the build fills in the modes
+`client/site` only goes to the game's own address. `whats-new.html` is written by hand: add a line for players with every release. `how-to-play.html` is a public guide, and the build fills in the modes
 and every ship. Search engines find both pages through `sitemap.xml`. The text file with the long name proves to IndexNow
 (Bing and others) that a "this page changed" message really comes from this site.
 

@@ -77,7 +77,7 @@ export const TEAMS = [null, { name: 'Red', color: '#ff4a36' }, { name: 'Blue', c
 
 export const PORTS = ['Port Mercy', 'Gullhaven', 'Saltmarket', 'Lantern Cove', 'Brigg End', 'Tern Quay'];
 export const BOT_NAMES = (
-  'Saltbeard,Mo,Barnacle Bea,kelpking,Rusty,Captain Oops,Nix,tidepool,Old Finn,Squid Ho,Juno,Plank Sinatra,brinebaby,' +
+  'Saltbeard,Mo,Barnacle Bea,kelpking,Rusty,Captain Oops,Nix,tidepool,Old Finn,Squid Kid,Juno,Plank Sinatra,brinebaby,' +
   'Hook,Lady Gale,soggy,Marlow,Zee,Gull,Driftwood,Inky,Bosun Bob,Pearl,no anchor,Shanty,Reef,Cutlass Kate,Moby Nick,' +
   'wavey,Tar,Coral,Fathom,Keelhaul,Bilge Rat,Echo,Sir Sinks,Marooned,ahoy,Low Tide,Biscuit'
 ).split(',');

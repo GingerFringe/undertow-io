@@ -201,6 +201,18 @@ test('the same captain twice: the newer one stays', async () => {
   assert.deepEqual(room.seats, [b.seat]);
 });
 
+test('the title page knows how many people sail in each mode', () => {
+  const harbor = harborAt();
+  assert.deepEqual([harbor.best10().online, harbor.best10().modes], [0, {}]);
+  const a = harbor.match('ffa').code,
+    b = harbor.match('teams').code,
+    c = harbor.match('ffa', true).code;
+  harbor.report(a, 3, true);
+  harbor.report(b, 2, true);
+  harbor.report(c, 1, true);
+  assert.deepEqual([harbor.best10().online, harbor.best10().modes], [6, { ffa: 3, teams: 2 }]);
+});
+
 test('sinking pays coins once, and sailing again starts with a head start', async () => {
   const { harbor, room, join, pass } = seaport(),
     a = await join(1);

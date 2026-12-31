@@ -91,7 +91,10 @@ export class Input {
       e.preventDefault(); // the same key press must not close the menu it opens
       return app.back();
     }
-    if (!app.steering) return code === 'Space' && app.watching && app.sea.watchNext();
+    if (!app.steering) {
+      app.hurry();
+      return code === 'Space' && app.watching && app.sea.watchNext();
+    }
     this.held.add(code);
     if (STEER_KEYS.includes(code)) this.byKeys = true;
     if (!e.ctrlKey && !e.metaKey) this.setTouch(false);
@@ -126,6 +129,7 @@ export class Input {
   down(e) {
     if (!this.app.sea) return;
     this.app.sound.start();
+    this.app.hurry();
     $('sea').setPointerCapture(e.pointerId);
     if (e.pointerType === 'touch') {
       this.setTouch(true);
