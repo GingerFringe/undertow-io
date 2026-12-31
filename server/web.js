@@ -2,6 +2,29 @@
 import { SHIPS } from '../shared/ships.js';
 import { siteOf } from '../shared/sources.js';
 
+/** What a page said, or null when it is not a flat list of plain values. Nothing here ever needs more than that. */
+function plain(text, max) {
+  try {
+    const said = typeof text === 'string' && text.length < max ? JSON.parse(text) : null,
+      flat = said && typeof said === 'object' && !Array.isArray(said);
+    return flat && Object.values(said).every(v => v === null || typeof v !== 'object') ? said : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The text of a request, or null as soon as it turns out to be longer than it should be. */
+async function read(request, max) {
+  if (!request.body) return '';
+  const parts = [];
+  let size = 0;
+  for await (const part of request.body) {
+    if ((size += part.length) > max) return null; // leaving the loop also stops the rest from coming in
+    parts.push(part);
+  }
+  return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+}
+
 /** Connect one WebSocket to a room. room is a function, because it may still be opening. page: see aboard. */
 export function connect(ws, room, { ads, from }) {
   ws.binaryType = 'arraybuffer';
@@ -37,12 +60,7 @@ export function connect(ws, room, { ads, from }) {
     if (asked) return;
     asked = true;
     clearTimeout(late);
-    let hello = null;
-    try {
-      hello = typeof e.data === 'string' && e.data.length < 1000 ? JSON.parse(e.data) : null;
-    } catch {
-      /* handled below */
-    }
+    const hello = plain(e.data, 1000);
     if (hello?.t !== 'join') return socket.close();
     try {
       const got = await room().join(socket, from ? { ...hello, from } : hello, ads);
@@ -79,9 +97,9 @@ export async function answer(request, harbor, ip) {
     path = new URL(request.url).pathname.slice(5);
   if (path === 'paid') {
     // From Stripe itself. Anything but a 200 makes it try again later.
-    const raw = request.method === 'POST' && allow(ip + path, 300, 60) ? await request.text() : '';
+    const raw = request.method === 'POST' && allow(ip + path, 300, 60) && (await read(request, 200e3));
     try {
-      const { ok } = raw && raw.length < 200e3 ? await harbor.paid(raw, request.headers.get('stripe-signature')) : {};
+      const { ok } = raw ? await harbor.paid(raw, request.headers.get('stripe-signature')) : {};
       return json({ ok: !!ok }, ok ? 200 : 400);
     } catch (err) {
       console.error('paid', err);
@@ -91,13 +109,8 @@ export async function answer(request, harbor, ip) {
   if (!allow(ip, 60, 60) || (path === 'pay' && !allow(ip + path, 10, 300))) return json({ error: 'slow' }, 429);
   let body = {};
   if (request.method === 'POST') {
-    const text = await request.text();
-    try {
-      body = text.length < 2000 ? JSON.parse(text) : null;
-    } catch {
-      body = null;
-    }
-    if (!body || typeof body !== 'object') return json({ error: 'bad' }, 400);
+    body = plain(await read(request, 8000), 2000);
+    if (!body) return json({ error: 'bad' }, 400);
   } else if (path !== 'top') return json({ error: 'bad' }, 405);
   try {
     if (path === 'here' && onPortal(origin)) body.from = siteOf(origin); // copies on game sites
@@ -177,11 +190,15 @@ export function dress(page, { name, gold, kind }) {
 export const HEADERS = {
   'content-security-policy': [
     "default-src 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
     "img-src 'self' data: blob:",
     "style-src 'self' 'unsafe-inline'",
     "connect-src 'self' ws: wss:",
     `frame-ancestors 'self' ${FRAMES.flatMap(s => [`https://${s}`, `https://*.${s}`]).join(' ')}`,
   ].join('; '),
+  'strict-transport-security': 'max-age=31536000', // from now on this browser never comes without encryption
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
   'referrer-policy': 'no-referrer',
   'x-content-type-options': 'nosniff',
   // Some game sites isolate the games they show, and then only show pages that say these two things.

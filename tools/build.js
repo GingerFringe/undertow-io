@@ -79,6 +79,7 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
   // Game sites do not want links that lead away from them, and what search engines and chats read belongs to the real page.
   const copy = page
     .replace(/<nav id="pages".*?<\/nav>/s, '')
+    .replace(/<a href="shop-terms[^>]*>[^<]*<\/a>/, '')
     .replace(/ *<meta\s+(property="og|name="twitter)[^>]*>\n/g, '')
     .replace(/<script type="application\/ld\+json">.*?<\/script>/s, FIRST[portal] || '');
   writeFileSync(`${out}/index.html`, portal ? copy : page);

@@ -4,7 +4,7 @@ import { TICK } from '../shared/protocol.js';
 import { Harbor } from './harbor.js';
 import { Room } from './room.js';
 import { openTill } from './till.js';
-import { HEADERS, aboard, answer, connect, dareCode, dress, roomCode, sameSite } from './web.js';
+import { HEADERS, aboard, allow, answer, connect, dareCode, dress, roomCode, sameSite } from './web.js';
 
 export class HarborObject extends DurableObject {
   constructor(ctx, env) {
@@ -85,9 +85,14 @@ export default {
     const url = new URL(request.url),
       ip = request.headers.get('cf-connecting-ip') || '',
       code = roomCode(url.pathname);
+    if (url.protocol === 'http:' && url.hostname.includes('.')) {
+      url.protocol = 'https:'; // captains are known by a private code, so nothing goes over an open line
+      return Response.redirect(url, 308);
+    }
     if (url.pathname.startsWith('/api/')) return answer(request, harborOf(env), ip);
     if (code && request.headers.get('upgrade') === 'websocket') {
       if (!sameSite(request.headers.get('origin'), url.host)) return new Response('Not from here', { status: 403 });
+      if (!allow(ip + 'play', 60, 60)) return new Response('Slow down', { status: 429 }); // a whole class can share an address
       return env.SEA.get(env.SEA.idFromName(code)).fetch(request);
     }
     const dare = dareCode(url.pathname);

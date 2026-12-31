@@ -4,6 +4,8 @@ import { RELIC, WORLD, need } from '../rules.js';
 import { SHIPS } from '../ships.js';
 import { pointGap } from './hulls.js';
 
+const AFLOAT = 200; // gold earned on this voyage before a captain counts as a real prize
+
 export const combat = {
   /** Fresh ships and ships resting in a harbor cannot be hurt. */
   safe(s) {
@@ -93,7 +95,8 @@ export const combat = {
    */
   payKill(by, e) {
     by.kills++;
-    by.log[e.isPlayer ? 'people' : 'bots']++;
+    // Someone who has only just set sail counts no more than a bot, so sinking a friend over and over does not pay.
+    by.log[e.isPlayer && e.log.gold >= AFLOAT ? 'people' : 'bots']++;
     const cap = need(by.level + 4) - need(by.level),
       fair = clamp((1.5 * (e.level + 10)) / by.level, 0.25, 1),
       base = e.npc ? 90 : Math.min(25 + e.xp * 0.3, 5000, cap) * fair,

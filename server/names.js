@@ -160,7 +160,7 @@ export function isRude(name) {
 
 /** A name that is safe to show. Unknown or rude names become a random captain. */
 export function cleanName(raw) {
-  const name = String(raw ?? '')
+  const name = (typeof raw === 'string' ? raw : '')
     .normalize('NFKC')
     .replace(/[^\p{L}\p{M}\p{N}\p{P}\p{S} ]|[🖕卐卍]/gu, '')
     .replace(/\s+/g, ' ')

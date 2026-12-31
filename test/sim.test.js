@@ -270,3 +270,14 @@ test('every ship can be reached and has sound numbers', () => {
     for (const g of s.guns) assert.ok(g.dmg > 0 && g.reload > 0, k);
   }
 });
+
+test('sinking the same friend again and again does not count as sinking captains', () => {
+  const sim = new Sim({ mode: 'ffa', ships: 0 }),
+    me = sim.addCaptain('Ada'),
+    friend = sim.addCaptain('Bo', {}, 5000);
+  sim.payKill(me, friend);
+  assert.deepEqual([me.log.people, me.log.bots], [0, 1]);
+  sim.gain(friend, 300, 0, 0); // earned at sea, not a head start
+  sim.payKill(me, friend);
+  assert.deepEqual([me.log.people, me.log.bots], [1, 1]);
+});

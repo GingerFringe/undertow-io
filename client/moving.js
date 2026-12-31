@@ -6,6 +6,7 @@ import { load, save } from './store.js';
 import { SERVER } from './where.js';
 
 const FIRST = 'undertow-io.undertowgame.workers.dev',
+  home = HOME && new URL(HOME).host,
   KEEP = ['token', 'name', 'color', 'mode', 'options', 'seen'];
 
 /** Some routers and school networks block addresses that are still new. Then the old one simply keeps working. */
@@ -15,10 +16,13 @@ const reachable = () =>
     () => false,
   );
 
-/** At an old address: go to the real one and take everything along. Returns whether we are leaving. */
+/**
+ * At an old address, or on a line without encryption: go to the real one and take everything along. Returns whether we
+ * are leaving.
+ */
 export async function moveOut() {
-  const home = HOME && new URL(HOME).host;
-  if (PORTAL || !home || home === location.host || ![FIRST, 'www.' + home].includes(location.host)) return false;
+  const open = location.protocol === 'http:';
+  if (PORTAL || !home || ![FIRST, 'www.' + home, open && home].includes(location.host)) return false;
   if (!(await reachable())) return false;
   const things = load('token', '') ? Object.fromEntries(KEEP.map(k => [k, load(k, null)])) : null,
     sea = /^#([A-Za-z]{5})$/.exec(location.hash)?.[1] || '',
@@ -38,8 +42,11 @@ export async function moveIn() {
   const [, sea, raw] = /^#([A-Za-z]{5})?\/(.+)$/.exec(location.hash) || [];
   if (!raw) return;
   history.replaceState(null, '', location.pathname + location.search + (sea ? '#' + sea : ''));
-  // Only an old address may do this. Otherwise any link could swap your captain for someone else's.
-  if (![FIRST, 'www.' + location.host].some(h => document.referrer === `https://${h}/`)) return;
+  // Only an old address may do this. Otherwise any link could swap your captain for someone else's. What comes over an open
+  // line could be from anybody, so it is only good enough for a browser that has no captain yet.
+  const { protocol, host } = document.referrer ? new URL(document.referrer) : {},
+    safe = protocol === 'https:' && host !== home;
+  if (![FIRST, 'www.' + home, home].includes(host) || !(safe || !load('token', ''))) return;
   try {
     const things = JSON.parse(decodeURIComponent(raw)),
       here = load('token', '');
