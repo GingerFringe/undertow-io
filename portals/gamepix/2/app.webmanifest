@@ -1,0 +1,9 @@
+{
+  "name": "Undertow.io",
+  "short_name": "Undertow",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#06262d",
+  "theme_color": "#06262d",
+  "icons": [{ "src": "whirl.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

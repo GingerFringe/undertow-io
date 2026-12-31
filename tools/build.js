@@ -110,7 +110,10 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
       '/gamepix/*',
       ...NOT_GAMEPIX.map(h => `  ! ${h}`),
       '  x-robots-tag: noindex',
-      ...['/assets/*', '/gamepix/assets/*'].flatMap(p => [p, '  cache-control: public, max-age=31536000, immutable']),
+      ...['/assets/*', '/gamepix/assets/*', '/gamepix/2/assets/*'].flatMap(p => [
+        p,
+        '  cache-control: public, max-age=31536000, immutable',
+      ]),
       '',
     ].join('\n'),
   );
