@@ -452,8 +452,22 @@ test('names', () => {
   assert.equal(cleanName(null), 'Captain');
   assert.ok([...cleanName('🏴‍☠️'.repeat(40))].length <= 16);
   assert.ok(cleanName('<img src=x onerror=alert(1)>').length <= 16);
-  for (const bad of ['fuck', 'f u c k', 'F.u.c.k you', 'sh1t']) assert.notEqual(cleanName(bad), bad);
-  for (const good of ['Scunthorpe', 'Cockburn', 'Dickens', 'Essex']) assert.equal(cleanName(good), good);
+});
+
+test('rude names are caught however they are written, and harmless ones are left alone', () => {
+  const tricks =
+    'fuck|f   u c  k|F.U.C.K|f-u-c-k|fuuuuck|f*ck|f**k|f_ck|fvck|fu ck|xXfuckXx|kcuf|f\u200buck|fúck|fuсk|𝓯𝓾𝓬𝓴|🅵🆄🅲🅺';
+  const others =
+    'sh1t|$hit|5hit|s h i t|b!tch|c_nt|@sshole|ass hole|f4g|f a g|fag69|r3tard|h1tler|H I T L E R|1488|8===D';
+  const world =
+    'puta|hijo de puta|maricón|enculé|Scheiße|vaffanculo|kurwa|сука|xуй|п и д о р|orospu|傻逼|씨발|まんこ|شرموطة|मादरचोद|lồn';
+  for (const bad of `${tricks}|${others}|${world}`.split('|')) assert.notEqual(cleanName(bad), bad, bad);
+  const mild = 'Hell Raiser|Damn Daniel|Badass|Holy Crap|Booty Hunter|Old Bastard';
+  const near =
+    'Scunthorpe|Cockburn|Dickens|Moby Dick|Essex|Pen Island|Was Hit|Go Ok|Disc Until|Yoshitomo|Therapist|Assassin|Titan|' +
+    'Nigel|Nigeria|Montenegro|Pakistan|Japan|Spicy|Raccoon|Bob|Fukuoka|Hancock|Document|Peter|Anita|xXx_Slayer_xXx';
+  const world2 = '李白|さくら|김철수|Наташа|محمد|कमल|ทราย|Đức|Trần';
+  for (const good of `${mild}|${near}|${world2}`.split('|')) assert.equal(cleanName(good), good.normalize('NFKC'));
 });
 
 test('only this site may connect, and nobody too often', () => {

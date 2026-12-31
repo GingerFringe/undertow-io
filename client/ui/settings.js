@@ -83,7 +83,11 @@ export class Settings {
       code,
       this.group(
         'About',
-        el('p', 'dim', 'Made with three.js. Lettering: Lilita One and Rubik. Name filter: obscenity. '),
+        el(
+          'p',
+          'dim',
+          'Made with three.js. Lettering: Lilita One and Rubik. Name filter: with the word lists of LDNOOBW. ',
+        ),
         LINKS
           ? Object.assign(el('a', '', 'Licenses'), { href: 'licenses.txt', target: '_blank', rel: 'noopener' })
           : 'The game server keeps your captain name, coins, skins and scores, but nothing about who you are.',

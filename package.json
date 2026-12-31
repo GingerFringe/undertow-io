@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "esbuild": "^0.28.2",
-    "obscenity": "^0.4.6",
+    "naughty-words": "^1.2.0",
     "three": "^0.147.0",
     "ws": "^8.23.4"
   },

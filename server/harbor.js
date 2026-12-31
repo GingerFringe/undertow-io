@@ -251,7 +251,7 @@ export class Harbor {
   best10() {
     this.top ??= this.sql('SELECT name, best, data FROM captains WHERE best > 0 ORDER BY best DESC LIMIT 10').map(
       r => ({
-        name: r.name,
+        name: cleanName(r.name), // the filter may have learned new words since
         gold: r.best,
         skin: JSON.parse(r.data).skin,
       }),
@@ -260,7 +260,12 @@ export class Harbor {
     if (this.week?.now !== now)
       this.week = {
         now,
-        list: this.sql('SELECT name, best AS gold FROM weeks WHERE week = ? ORDER BY best DESC LIMIT 10', now),
+        list: this.sql('SELECT name, best AS gold FROM weeks WHERE week = ? ORDER BY best DESC LIMIT 10', now).map(
+          r => ({
+            ...r,
+            name: cleanName(r.name),
+          }),
+        ),
       };
     return { top: this.top, week: this.week.list, online: this.sailing() };
   }
