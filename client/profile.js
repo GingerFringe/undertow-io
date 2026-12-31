@@ -42,6 +42,12 @@ export class Profile {
     this.me = { ...blank };
     this.top = null; // { top, week, online } once the server answered
     this.reachable = null; // null until we know
+    this.linked = null; // the challenge from a friend's link, until you set sail
+  }
+
+  /** The score of a friend that you are out to beat: { name, gold, kind, back }. back: they beat yours. */
+  get rival() {
+    return this.linked || this.me.rival || null;
   }
 
   setName(name) {
@@ -79,15 +85,37 @@ export class Profile {
   }
 
   async refresh() {
+    const dare = load('dare', '');
     try {
-      const [me, top] = await Promise.all([this.ask('me', { token: this.token }), this.ask('top')]);
+      const [me, top, linked] = await Promise.all([
+        this.ask('me', { token: this.token }),
+        this.ask('top'),
+        dare && this.ask('dare', { token: this.token, id: dare }),
+      ]);
       if (me.error || top.error) throw new Error(me.error || top.error);
+      if (linked?.error) save('dare', '');
+      this.linked = linked && !linked.error ? linked : null;
       this.me = me;
       this.top = top;
       this.reachable = true;
     } catch {
       this.reachable = false;
     }
+  }
+
+  /** On your way. From now on the server knows whose score you are after. */
+  sailed() {
+    if (!this.linked) return;
+    this.me.rival = this.linked;
+    this.linked = null;
+    save('dare', '');
+  }
+
+  /** No thanks. */
+  async drop() {
+    save('dare', '');
+    this.linked = this.me.rival = null;
+    await this.ask('dare', { token: this.token, drop: true });
   }
 
   /** Wear a skin, buying it first if need be. Returns why not, or nothing. */

@@ -1,4 +1,5 @@
 // The end of a voyage: what happened, what it paid, and what to do next.
+/* global PORTAL */
 import { MEDALS, rankOf } from '../../shared/rewards.js';
 import { headStart } from '../../shared/rules.js';
 import { SHIPS } from '../../shared/ships.js';
@@ -17,6 +18,8 @@ const ENDS = {
 /** What ended a voyage, as a headline. */
 export const reason = ({ how, by }) => ENDS[how] || (by ? `Sunk by ${by.n}` : 'Your ship is lost');
 
+const DARE = 'Challenge a friend';
+
 export class Results {
   constructor(app) {
     this.app = app;
@@ -24,6 +27,7 @@ export class Results {
     $('resAgain').onclick = () => app.again();
     $('resQuit').onclick = () => app.quit();
     $('resWatch').onclick = () => app.watch();
+    $('resDare').onclick = async () => text($('resDare'), (await app.crew.dare(this.voyage)) || DARE);
   }
 
   get isOpen() {
@@ -49,6 +53,9 @@ export class Results {
     );
     this.pay(over);
     text($('resAgain'), royale ? (app.sea.secret ? 'Wait for the next match' : 'Next match') : 'Sail again');
+    this.voyage = over.pay?.me.voyage;
+    text($('resDare'), DARE);
+    show('resDare', !PORTAL && !royale && this.voyage?.gold > 0);
     show('resWatch', royale && !won && app.sim.storm?.state === 'fight' && !app.sea.secret);
     openDialog('results');
     $('resAgain').focus({ preventScroll: true });
@@ -64,8 +71,11 @@ export class Results {
     const lines = [];
     if (royale) lines.push(`You finished ${ordinal(voyage.place)} of ${voyage.field}.`);
     if (by) lines.push(`They sailed a level ${by.l} ${SHIPS[by.k].name}.`);
+    const { rival } = pay || {};
+    if (rival?.beat) lines.push(`You beat ${rival.name} by ${num(voyage.total - rival.gold)} gold!`);
+    else if (rival) lines.push(`${num(rival.gold - voyage.total + 1)} more gold and you beat ${rival.name}.`);
     if (pay?.record) lines.push('Your best voyage yet!');
-    else if (pay && !royale && voyage.total > pay.me.best * 0.7)
+    else if (pay && !royale && voyage.total > pay.me.best * 0.7 && voyage.total < pay.me.best)
       lines.push(`Only ${num(pay.me.best - voyage.total)} gold short of your best.`);
     if (!royale && headStart(voyage.level)) lines.push(`You start again at level ${Math.min(22, voyage.level >> 1)}.`);
     return lines.join(' ');

@@ -9,7 +9,7 @@ import { SKINS } from '../shared/skins.js';
 import { Harbor } from '../server/harbor.js';
 import { cleanName } from '../server/names.js';
 import { Room } from '../server/room.js';
-import { HEADERS, aboard, allow, answer, onPortal, sameSite, showsAds } from '../server/web.js';
+import { HEADERS, aboard, allow, answer, dress, onPortal, sameSite, showsAds } from '../server/web.js';
 import { countDay, isSource, plain, sourceOf } from '../shared/sources.js';
 
 const token = n => String(n).padStart(20, 'A').toUpperCase();
@@ -636,4 +636,51 @@ test('captains from before the counting are part of the total', async () => {
   const s = await harborAt(clock, db, owner).api('stats', { key: token(99) });
   assert.equal(s.ever, 4);
   assert.deepEqual({ ...s.days[0] }, { day: s.today, visitors: 0, players: 2, fresh: 1 });
+});
+
+test('a friend can be dared to beat a score, and gets dared back', async () => {
+  const harbor = harborAt(),
+    [ada, bob, eve] = ['A', 'B', 'E'].map(c => c.repeat(20)),
+    { id: adaId } = await harbor.enter(ada, 'Ada');
+  assert.deepEqual(await harbor.api('dare', { token: ada }), { error: 'gone' }, 'nothing to boast about yet');
+  harbor.finish(adaId, voyage({ name: 'Ada', total: 4000, kind: 'frigate' }));
+  const { id } = await harbor.api('dare', { token: ada });
+  assert.match(id, /^[A-Z]{6}$/);
+  assert.equal((await harbor.api('dare', { token: ada })).id, id, 'one voyage, one link');
+  assert.deepEqual(await harbor.api('dare', { token: ada, id }), { error: 'gone' }, 'nobody dares themselves');
+  assert.deepEqual(await harbor.api('dare', { token: bob, id }), {
+    name: 'Ada',
+    gold: 4000,
+    kind: 'frigate',
+    back: false,
+  });
+
+  const { id: bobId } = await harbor.enter(bob, 'Bob', null, id);
+  assert.equal((await harbor.me(bob)).rival.name, 'Ada');
+  const short = harbor.finish(bobId, voyage({ name: 'Bob', total: 3999 }));
+  assert.deepEqual(short.rival, { name: 'Ada', gold: 4000, beat: false });
+  assert.equal(short.me.rival.gold, 4000, 'still open');
+  const over = harbor.finish(bobId, voyage({ name: 'Bob', total: 5000, kind: 'galleon' }));
+  assert.equal(over.rival.beat, true);
+  assert.equal(over.me.rival, null);
+  assert.deepEqual((await harbor.me(ada)).rival, { name: 'Bob', gold: 5000, kind: 'galleon', back: true });
+
+  // Somebody else beats the same score by less: Ada keeps the harder one.
+  const { id: eveId } = await harbor.enter(eve, 'Eve', null, id);
+  harbor.finish(eveId, voyage({ name: 'Eve', total: 4500 }));
+  assert.equal((await harbor.me(ada)).rival.name, 'Bob');
+  await harbor.api('dare', { token: ada, drop: true });
+  assert.equal((await harbor.me(ada)).rival, null);
+
+  await harbor.forget(ada);
+  assert.deepEqual(await harbor.api('dare', { token: bob, id }), { error: 'gone' }, 'forgotten with the captain');
+});
+
+test('a link with a challenge says so in chats, and cannot carry code', () => {
+  const page =
+      '<head>\n<link rel="canonical" href="x" /><meta property="og:title" content="Undertow.io" /></head><p id="pitch">Hi</p>',
+    out = dress(page, { name: '"><b>$&', gold: 12000, kind: 'frigate' });
+  assert.ok(out.includes('content="&#34;&#62;&#60;b&#62;$&#38; got 12,000 gold. Can you beat that?"'), out);
+  assert.ok(out.includes('got 12,000 gold with the Frigate. Can you beat that?</p>'));
+  assert.ok(!out.includes('canonical') && out.includes('<base href="/" />'));
 });

@@ -2,6 +2,7 @@
 import { MODES } from '../../shared/modes.js';
 import { STAMPS, dayOf, rankOf } from '../../shared/rewards.js';
 import { COLORS, COLOR_NAMES } from '../../shared/rules.js';
+import { SHIPS } from '../../shared/ships.js';
 import { count } from '../presence.js';
 import { load, save } from '../store.js';
 import { $, button, el, num, show, text } from './dom.js';
@@ -73,6 +74,11 @@ export class Title {
     $('toCrew').onclick = () => app.crew.open();
     $('toBoards').onclick = () => $('boards').classList.add('open');
     $('boardsX').onclick = () => $('boards').classList.remove('open');
+    $('dareX').onclick = () => {
+      show('dare', false);
+      this.place();
+      app.profile.drop().catch(() => {}); // it comes back the next time, no harm done
+    };
   }
 
   flags() {
@@ -112,12 +118,25 @@ export class Title {
     text($('rankName'), `Rank ${r.n} ${r.title}`);
     text($('rankNext'), `${num(r.to - me.fame)} fame to go`);
     $('rankLine').lastElementChild.style.setProperty('--v', ((me.fame - r.from) / (r.to - r.from)) * 100 + '%');
+    this.dare(profile.rival);
     this.topList();
     show('goals', profile.goals.length > 0);
     $('goalList').replaceChildren(...profile.goals.map(goalRow));
     this.stamps(me.stamps);
     this.label();
     $('play').dataset.note = n > 1 ? `${num(n)} captains at sea` : '';
+  }
+
+  /** A friend's score to beat. The first time it takes the place of the words about the game. */
+  dare(rival) {
+    show('dare', !!rival);
+    if (!rival) return;
+    const { name, gold, kind, back } = rival,
+      ship = SHIPS[kind] ? ` with the ${SHIPS[kind].name}` : '',
+      ask = back ? 'Take it back?' : 'Can you beat that?';
+    text($('dareHead'), back ? `${name} beat your score!` : 'You have been challenged');
+    text($('dareText'), `${name} got ${num(gold)} gold. ${ask}`);
+    text($('pitch'), `${name} got ${num(gold)} gold${ship}. ${ask}`);
   }
 
   label() {

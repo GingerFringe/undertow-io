@@ -109,6 +109,10 @@ class App {
   get steering() {
     return this.phase === 'play' && !!this.sim.player?.alive;
   }
+  /** A friend's score to beat. It only counts where voyages count. */
+  get rival() {
+    return this.paid && !this.sim.storm ? this.profile.rival : null;
+  }
   /** Voyages on public seas pay coins. */
   get paid() {
     return !!this.sea?.online && !this.sea.secret;
@@ -207,7 +211,7 @@ class App {
     const { token, captain, color } = this.profile;
     this.sea = new OnlineSea(
       url.href,
-      { token, name: captain, color, from: load('from', '') },
+      { token, name: captain, color, from: load('from', ''), dare: load('dare', '') },
       this.hooks({
         no: why => {
           if (why === 'full' && retry && tries > 1) return retry();
@@ -265,6 +269,7 @@ class App {
       $('notice').close();
       document.body.classList.remove('new'); // from now on the title page shows everything
       count(this.sea.online ? 'sailed' : 'practiced');
+      if (this.sea.online) this.profile.sailed();
     }
     if (sim.player && !sim.player.alive) return this.enterSunk(sim);
     // Nobody can get hurt while a royale warms up, so there is time to finish reading what the last one paid.
@@ -301,7 +306,7 @@ class App {
   }
 
   greet(sim, first) {
-    const { sea } = this,
+    const { sea, rival } = this,
       p = sim.player;
     if (sim.storm?.state === 'lobby') this.hud.news('Warm up', 'The match starts soon. Nobody can get hurt yet.', 5);
     else if (sim.storm)
@@ -312,6 +317,7 @@ class App {
         'All the gold you earn counts for your team.',
         4.5,
       );
+    else if (rival) this.hud.news(`Beat ${rival.name}!`, `That takes more than ${num(rival.gold)} gold.`, 4.5);
     else if (first) this.hud.news('Set sail!', 'Break things to earn gold. Gold makes your ship grow.');
     else this.hud.news('Back at sea', p.level > 1 ? `Your last voyage gave you a head start: level ${p.level}.` : '');
     if (first && sea.secret) this.hud.log(`Private sea ${sea.code}. Invite friends from the menu.`);
@@ -414,6 +420,7 @@ class App {
   }
 
   quit() {
+    const early = this.sea?.online && this.phase === 'play'; // the server still has to count this voyage
     this.leave();
     this.phase = 'title';
     this.watching = null;
@@ -425,6 +432,7 @@ class App {
     this.view.show(this.demo);
     this.view.stage.on = true;
     this.title.open();
+    if (early) setTimeout(() => this.phase === 'title' && this.title.refresh(), 1500);
   }
 
   /* ---------- What the captain does ---------- */

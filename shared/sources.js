@@ -17,6 +17,7 @@ export const SOURCES = {
   x: 'X',
   search: 'Search',
   friend: 'Friend invite',
+  challenge: 'Friend challenge',
   itch: 'itch.io',
   y8: 'Y8',
   gamepix: 'GamePix',
@@ -92,11 +93,12 @@ export function siteOf(address) {
 
 /** url: the page as it was opened. referrer: the page before it. agent: what the browser calls itself. */
 export function sourceOf({ url, referrer = '', agent = '' }) {
-  const { searchParams: said, hash, origin } = new URL(url),
+  const { searchParams: said, hash, origin, pathname } = new URL(url),
     from = (said.get('from') || said.get('utm_source') || said.get('ref') || '').toLowerCase();
   if (isSource(from)) return from;
   for (const key in CLICKS) if (said.has(key)) return CLICKS[key];
   if (/^#[a-z]{5}$/i.test(hash)) return 'friend';
+  if (pathname.startsWith('/beat/')) return 'challenge';
   const site = from.includes('.') ? siteOf('https://' + from) : '',
     before = referrer.startsWith(origin) ? '' : siteOf(referrer),
     app = APPS.find(([name]) => name.test(agent))?.[1];

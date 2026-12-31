@@ -83,6 +83,15 @@
 #board .me {
   color: var(--gold);
 }
+/* A friend's score to beat. */
+#board .rival {
+  margin-top: 3px;
+  border-top: 2px solid #ffffff1f;
+  color: #ff9c85;
+}
+#board .rival span:first-child {
+  color: inherit;
+}
 #menuB {
   position: absolute;
   top: var(--edge-t);

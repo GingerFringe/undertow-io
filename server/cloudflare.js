@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { TICK } from '../shared/protocol.js';
 import { Harbor } from './harbor.js';
 import { Room } from './room.js';
-import { HEADERS, aboard, answer, connect, roomCode, sameSite } from './web.js';
+import { HEADERS, aboard, answer, connect, dareCode, dress, roomCode, sameSite } from './web.js';
 
 export class HarborObject extends DurableObject {
   constructor(ctx, env) {
@@ -16,8 +16,11 @@ export class HarborObject extends DurableObject {
   sea(code) {
     return this.harbor.sea(code);
   }
-  enter(token, name, from) {
-    return this.harbor.enter(token, name, from);
+  enter(...who) {
+    return this.harbor.enter(...who);
+  }
+  dare(id) {
+    return this.harbor.dare(id);
   }
   finish(id, voyage) {
     return this.harbor.finish(id, voyage);
@@ -82,6 +85,15 @@ export default {
     if (code && request.headers.get('upgrade') === 'websocket') {
       if (!sameSite(request.headers.get('origin'), url.host)) return new Response('Not from here', { status: 403 });
       return env.SEA.get(env.SEA.idFromName(code)).fetch(request);
+    }
+    const dare = dareCode(url.pathname);
+    if (dare) {
+      const d = await harborOf(env).dare(dare);
+      if (!d) return Response.redirect(new URL('/', url), 302);
+      const page = await env.ASSETS.fetch(new URL('/', url)),
+        headers = new Headers(page.headers);
+      headers.delete('etag');
+      return new Response(dress(await page.text(), d), { headers });
     }
     const file = await env.ASSETS.fetch(request);
     // Files in assets/ may be kept for a year. That must not go for "not found", which can happen during an update.

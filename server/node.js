@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import { TICK } from '../shared/protocol.js';
 import { Harbor } from './harbor.js';
 import { Room } from './room.js';
-import { HEADERS, NOT_GAMEPIX, aboard, answer, connect, roomCode, sameSite } from './web.js';
+import { HEADERS, NOT_GAMEPIX, aboard, answer, connect, dareCode, dress, roomCode, sameSite } from './web.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -77,6 +77,14 @@ export function startServer({ port = 8080, host = '0.0.0.0', data = 'data/harbor
         );
       res.writeHead(out.status, Object.fromEntries(out.headers));
       res.end(await out.text());
+      return;
+    }
+    const code = dareCode(url.pathname),
+      dare = code && harbor.dare(code);
+    if (code) {
+      if (dare) res.writeHead(200, { ...HEADERS, 'content-type': TYPES['.html'], 'cache-control': 'no-cache' });
+      else res.writeHead(302, { location: '/' });
+      res.end(dare ? dress(String(files['/'].body), dare) : '');
       return;
     }
     const f = files[url.pathname];

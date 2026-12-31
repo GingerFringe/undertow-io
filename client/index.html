@@ -70,6 +70,11 @@
       </nav>
 
       <form id="papers" autocomplete="off">
+        <div id="dare" hidden>
+          <b id="dareHead"></b>
+          <span id="dareText"></span>
+          <button type="button" id="dareX" aria-label="No thanks"></button>
+        </div>
         <p id="pitch">Start in a tiny rowboat. Sink ships, grab their gold, and don't wake the kraken.</p>
         <div class="who">
           <label for="name">Captain</label>
@@ -270,7 +275,7 @@
       <div id="resPay"></div>
       <div class="row" id="resRow">
         <button id="resAgain" class="main">Sail again</button><button id="resWatch" class="alt">Keep watching</button
-        ><button id="resQuit" class="alt">Title page</button>
+        ><button id="resDare" class="alt"></button><button id="resQuit" class="alt">Title page</button>
       </div>
     </dialog>
 

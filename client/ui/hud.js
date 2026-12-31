@@ -35,6 +35,7 @@ export class Hud {
     this.newsLeft = this.wait = this.hurt = this.ink = 0;
     this.keys = {}; // what is on the page now, so it is only rebuilt when it changes
     this.rank = 0;
+    this.passed = false; // the score of the friend you are after
     this.tray(!this.app.input.touch);
     $('map').classList.remove('big');
     this.signs.clear();
@@ -253,9 +254,10 @@ export class Hud {
       if (rank === 1 && this.rank > 1 && list.length > 3 && me.level > 5) this.app.reporter.firstPlace();
       this.rank = rank;
     }
-    const rows = list.slice(0, 6).map((s, i) => [i + 1, s]);
+    const rival = this.rival(me),
+      rows = list.slice(0, 6).map((s, i) => [i + 1, s]);
     if (rank > 6) rows.push([rank, me]);
-    if (!this.changed('board', rows.map(([r, s]) => r + s.name + Math.round(s.xp)).join())) return;
+    if (!this.changed('board', rows.map(([r, s]) => r + s.name + Math.round(s.xp)).join() + rival?.gold)) return;
     $('boardList').replaceChildren(
       ...rows.map(([r, s]) => {
         const li = el(
@@ -268,7 +270,29 @@ export class Hud {
         if (s.team) li.style.setProperty('--team', TEAMS[s.team].color);
         return li;
       }),
+      ...(rival
+        ? [
+            el(
+              'li',
+              'rival',
+              el('span', '', '⚑'),
+              el('span', '', `Beat ${rival.name}`),
+              el('span', 'num', num(rival.gold)),
+            ),
+          ]
+        : []),
     );
+  }
+
+  /** The score you are after, until you have it. */
+  rival(me) {
+    const { rival } = this.app;
+    if (!rival || this.passed) return null;
+    if (!me?.alive || Math.round(me.xp) <= rival.gold) return rival;
+    this.passed = true;
+    this.app.sound.play('win', 0.8);
+    this.news(`You beat ${rival.name}!`, 'They will hear about it. Now make it hard to win back.', 4.5);
+    return null;
   }
 
   /** The strip at the top: the tide in teams, the storm in battle royale. */

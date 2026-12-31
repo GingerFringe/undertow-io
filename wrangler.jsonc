@@ -10,7 +10,7 @@
   ],
   "workers_dev": true, // the first address: it sends people on to the new one, with their captain
   "build": { "command": "npm run build", "watch_dir": "client" },
-  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/api/*", "/play/*"] },
+  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/api/*", "/play/*", "/beat/*"] },
   "durable_objects": {
     "bindings": [
       { "name": "HARBOR", "class_name": "HarborObject" },

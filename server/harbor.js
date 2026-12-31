@@ -23,8 +23,10 @@ import { Numbers, OWNER } from './numbers.js';
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, so codes never spell anything
 const STALE = 50e3; // a sea that has not reported for this long is gone
 const TOKEN = /^[0-9A-Z]{20}$/;
+const DARES_LAST = 60 * 864e5; // a challenge is forgotten after two months
 
 // stamps: days sailed on the seven-day card, and the last of them. sailed: the logbook. last: see numbers.js.
+// voyage: the last one that counted, to challenge a friend with. rival: the challenge to beat, see "Challenges".
 const newProfile = () => ({
   name: '',
   coins: 0,
@@ -38,6 +40,8 @@ const newProfile = () => ({
   sailed: [],
   streak: 0,
   last: 0,
+  voyage: null,
+  rival: null,
 });
 
 export class Harbor {
@@ -56,6 +60,10 @@ export class Harbor {
     sql(
       'CREATE TABLE IF NOT EXISTS seas (code TEXT PRIMARY KEY, mode TEXT, secret INTEGER, people INTEGER, open INTEGER, at INTEGER) WITHOUT ROWID',
     );
+    sql(
+      'CREATE TABLE IF NOT EXISTS dares (id TEXT PRIMARY KEY, captain TEXT, gold INTEGER, kind TEXT, at INTEGER) WITHOUT ROWID',
+    );
+    sql('DELETE FROM dares WHERE at < ?', now() - DARES_LAST);
     this.numbers = new Numbers(sql, now);
   }
 
@@ -89,11 +97,15 @@ export class Harbor {
   }
 
   /** The player's own view of their profile. */
+  view(p) {
+    return { ...p, rival: this.rivalOf(p) };
+  }
+
   async me(token) {
     const id = await this.idFor(token);
     if (!id) return { error: 'badcode' };
     const [row] = this.sql('SELECT 1 AS yes FROM captains WHERE id = ?', id);
-    return { ...this.load(id), known: !!row };
+    return { ...this.view(this.load(id)), known: !!row };
   }
 
   /** Delete everything about a captain. */
@@ -102,6 +114,7 @@ export class Harbor {
     if (!id) return { error: 'badcode' };
     this.sql('DELETE FROM captains WHERE id = ?', id);
     this.sql('DELETE FROM weeks WHERE id = ?', id);
+    this.sql('DELETE FROM dares WHERE captain = ?', id);
     this.top = this.week = null;
     return { gone: true };
   }
@@ -120,15 +133,20 @@ export class Harbor {
     p.skin = skin;
     this.save(id, p);
     this.top = null; // the list shows skins
-    return p;
+    return this.view(p);
   }
 
-  /** Called by a sea when someone comes aboard. from: what sent them here, see shared/sources.js. */
-  async enter(token, name, from) {
+  /**
+   * Called by a sea when someone comes aboard. from: what sent them here, see shared/sources.js.
+   * dare: the challenge they followed a link to.
+   */
+  async enter(token, name, from, dare) {
     const id = await this.idFor(token);
     if (!id) return null;
     const p = this.load(id);
-    if (this.numbers.sails(p, from)) {
+    const first = this.numbers.sails(p, from),
+      dared = this.accept(id, p, dare);
+    if (first || dared) {
       p.name ||= cleanName(name);
       this.save(id, p);
     }
@@ -177,10 +195,12 @@ export class Harbor {
       medals = this.newMedals(before, p.stats, parts),
       coins = parts.reduce((n, q) => n + q[1], 0);
     p.coins += coins;
+    if (!royale) p.voyage = { id: this.newCode(6), gold: v.total, kind: v.kind };
+    const rival = royale ? null : this.versus(id, p);
     this.save(id, p);
     if (record || renamed) this.top = null;
     if (!royale) this.keepWeek(id, v);
-    return { coins, parts, record, goals, medals, fame, stamp, ships, me: p };
+    return { coins, parts, record, goals, medals, fame, stamp, ships, rival, me: this.view(p) };
   }
 
   /** The first real voyage of a day puts a stamp on the card. A full card starts over. */
@@ -281,11 +301,89 @@ export class Harbor {
     return (await this.idFor(key)) === this.owner ? this.numbers.all(this.sailing()) : { error: 'locked' };
   }
 
+  /* ---------- Challenges ---------- */
+
+  /** The score somebody dares others to beat. */
+  dare(id) {
+    const [d] =
+      typeof id === 'string' && /^[A-Z]{6}$/.test(id)
+        ? this.sql(
+            'SELECT dares.id, captain, gold, kind, name FROM dares JOIN captains ON captains.id = captain WHERE dares.id = ?',
+            id,
+          )
+        : [];
+    return d ? { ...d, name: cleanName(d.name) } : null;
+  }
+
+  /** The challenge a captain is after. back: somebody beat this captain's own score. */
+  rivalOf(p) {
+    const d = p.rival && this.dare(p.rival.id);
+    return d ? { name: d.name, gold: d.gold, kind: d.kind, back: p.rival.back } : null;
+  }
+
+  /** Take up a challenge. Returns whether that changed anything. */
+  accept(id, p, dare) {
+    const d = dare && this.dare(dare);
+    if (!d || d.captain === id || p.rival?.id === d.id) return false;
+    p.rival = { id: d.id, back: false };
+    return true;
+  }
+
+  /** Remember this captain's last voyage as a challenge. The page already has the link. */
+  keepDare(id, { id: dare, gold, kind }) {
+    this.sql(
+      'INSERT OR IGNORE INTO dares (id, captain, gold, kind, at) VALUES (?, ?, ?, ?, ?)',
+      dare,
+      id,
+      gold,
+      kind,
+      this.now(),
+    );
+  }
+
+  /** How the last voyage did against the score to beat. Whoever got beaten now has a score to beat, too. */
+  versus(id, p) {
+    const d = p.rival && this.dare(p.rival.id),
+      { voyage } = p;
+    if (!d) return null;
+    const beat = voyage.gold > d.gold;
+    if (beat) {
+      const q = this.load(d.captain),
+        worse = this.rivalOf(q);
+      p.rival = null;
+      if (!worse || worse.gold < voyage.gold) {
+        this.keepDare(id, voyage);
+        q.rival = { id: voyage.id, back: true };
+        this.save(d.captain, q);
+      }
+    }
+    return { name: d.name, gold: d.gold, beat };
+  }
+
+  /** From a page: look at a challenge, make one of the last voyage, or drop the one there is. */
+  async dares({ token, id: dare, drop }) {
+    const id = await this.idFor(token);
+    if (!id) return { error: 'badcode' };
+    if (dare) {
+      const d = this.dare(dare);
+      return !d || d.captain === id ? { error: 'gone' } : { name: d.name, gold: d.gold, kind: d.kind, back: false };
+    }
+    const p = this.load(id);
+    if (drop) {
+      p.rival = null;
+      this.save(id, p);
+      return { gone: true };
+    }
+    if (!p.voyage) return { error: 'gone' };
+    this.keepDare(id, p.voyage);
+    return { id: p.voyage.id };
+  }
+
   /* ---------- Seas ---------- */
 
-  newCode() {
+  newCode(length = 5) {
     const pick = () => LETTERS[((crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) * LETTERS.length) | 0];
-    return Array.from({ length: 5 }, pick).join('');
+    return Array.from({ length }, pick).join('');
   }
 
   /** Find a sea to join: the fullest one with room, or a new one. */
@@ -332,6 +430,7 @@ export class Harbor {
     if (path === 'me') return this.me(body.token);
     if (path === 'stats') return this.stats(body.key);
     if (path === 'forget') return this.forget(body.token);
+    if (path === 'dare') return this.dares(body);
     if (path === 'skin') return this.wear(body.token, body.skin, body.buy === true);
     if (path === 'match')
       return body.code ? this.sea(body.code) || { error: 'nosea' } : this.match(body.mode, body.secret === true);

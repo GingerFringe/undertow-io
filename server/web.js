@@ -1,4 +1,5 @@
 // Pieces both hosts share: talking to a browser over a WebSocket, answering requests, and saying no to floods.
+import { SHIPS } from '../shared/ships.js';
 import { siteOf } from '../shared/sources.js';
 
 /** Connect one WebSocket to a room. room is a function, because it may still be opening. page: see aboard. */
@@ -146,6 +147,19 @@ export function sameSite(origin, host) {
 }
 
 export const roomCode = path => /^\/play\/([A-Z]{5})$/.exec(path)?.[1];
+export const dareCode = path => /^\/beat\/([A-Z]{6})$/.exec(path)?.[1];
+
+const safe = text => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+/** The title page for somebody who follows a friend's challenge. Chats that show a preview of the link read it, too. */
+export function dress(page, { name, gold, kind }) {
+  const said = safe(`${name} got ${gold.toLocaleString('en-US')} gold`),
+    ship = SHIPS[kind] ? ` with the ${SHIPS[kind].name}` : '';
+  return page
+    .replace('<head>', '<head>\n    <base href="/" />\n    <meta name="robots" content="noindex" />')
+    .replace(/<link rel="canonical"[^>]*>/, '')
+    .replace(/(<meta property="og:title" content=")[^"]*/, (_, tag) => `${tag}${said}. Can you beat that?`)
+    .replace(/(<p id="pitch">)[^<]*/, (_, tag) => `${tag}${said}${ship}. Can you beat that?`);
+}
 
 /** Sent with every page. The game needs nothing from other sites, so nothing else is allowed. */
 export const HEADERS = {

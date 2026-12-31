@@ -1,7 +1,8 @@
 // Playing with friends: make a private sea, or type the code of one.
 /* global PORTAL */
 import { MODES } from '../../shared/modes.js';
-import { $, copy, openDialog, show, text } from './dom.js';
+import { dareTo } from '../where.js';
+import { $, copy, num, openDialog, show, text } from './dom.js';
 
 export class Crew {
   constructor(app) {
@@ -55,14 +56,35 @@ export class Crew {
     const { portal } = this.app;
     if (await portal.invite()) return 'Pick your friends';
     const url = await portal.link(code),
-      words = `Play Undertow.io with me! ${url || `Press "Play with friends" and type ${code}.`}`;
-    if (url && !PORTAL && navigator.share && matchMedia('(pointer: coarse)').matches)
+      ask = 'Play Undertow.io with me!';
+    return url ? this.share(ask, url, `The code is ${code}`) : `The code is ${code}`;
+  }
+
+  /** Dare someone to beat your last voyage. */
+  async dare({ id, gold }) {
+    // First the link: browsers only allow this right after a tap, so there is no time to ask the server before.
+    const done = await this.share(
+      `I got ${num(gold)} gold in Undertow.io. Can you beat that?`,
+      dareTo(id),
+      'Not copied',
+    );
+    try {
+      const made = done && (await this.app.profile.ask('dare', { token: this.app.profile.token }));
+      return made?.error ? 'Try again later' : done;
+    } catch {
+      return 'No connection';
+    }
+  }
+
+  /** Phones have a window for sharing. Elsewhere the link is copied. Returns what happened, or nothing. */
+  async share(words, url, failed) {
+    if (!PORTAL && navigator.share && matchMedia('(pointer: coarse)').matches)
       try {
-        await navigator.share({ title: 'Undertow.io', text: 'Play Undertow.io with me!', url });
+        await navigator.share({ title: 'Undertow.io', text: words, url });
         return 'Shared';
       } catch {
         return '';
       }
-    return url && (await copy(words)) ? 'Link copied' : `The code is ${code}`;
+    return (await copy(`${words} ${url}`)) ? 'Link copied' : failed;
   }
 }

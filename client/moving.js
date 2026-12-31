@@ -1,7 +1,7 @@
 // The game moved from its first address to its own. A browser keeps separate memories for each address, so the old one
 // hands over what it knows on the way: the captain with coins and skins, the name, the settings.
 /* global HOME, PORTAL */
-import { FROM } from './source.js';
+import { DARE, FROM } from './source.js';
 import { load, save } from './store.js';
 import { SERVER } from './where.js';
 
@@ -25,7 +25,7 @@ export async function moveOut() {
     note = sea + (things ? '/' + encodeURIComponent(JSON.stringify(things)) : '');
   // Our pages normally do not say where you come from. Here the new address has to know.
   document.head.append(Object.assign(document.createElement('meta'), { name: 'referrer', content: 'origin' }));
-  const url = new URL(HOME);
+  const url = new URL(DARE ? `beat/${DARE}` : '.', HOME);
   url.search = location.search;
   if (FROM !== 'typed') url.searchParams.set('from', FROM);
   url.hash = note;
