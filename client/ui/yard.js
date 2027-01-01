@@ -1,4 +1,5 @@
 // The shipyard: skins, trails and sinking effects, on your ship, live on the water behind the menu.
+import { PRIZES, prizeOf } from '../../shared/contest.js';
 import { EXTRAS } from '../../shared/extras.js';
 import { ITEM, SKINS, ownsSkin } from '../../shared/skins.js';
 import { charm } from './charms.js';
@@ -109,17 +110,36 @@ export class Yard {
         has = ownsSkin(me, q.id);
       b.ariaSelected = q === s;
       b.className = `skin${now === q.id ? ' worn' : has ? ' own' : ''}`;
-      const state = now === q.id ? (q.slot ? 'In use' : 'Wearing') : has ? 'Yours' : q.earn ? 'Earn it' : num(q.price);
+      const state =
+        now === q.id
+          ? q.slot
+            ? 'In use'
+            : 'Wearing'
+          : has
+            ? 'Yours'
+            : q.earn === 'contest'
+              ? 'Win it'
+              : q.earn
+                ? 'Earn it'
+                : num(q.price);
       b.lastChild.replaceChildren(
         ...(has || q.earn ? [state] : q.cost ? priceTag(q.cost).childNodes : [el('i', 'coin'), state]),
       );
     }
     text($('skinName'), s.name);
     const signIn = s.earn === 'signed' && !own,
-      count = s.earn && !own && !signIn ? ` You have ${num(me.stats[s.earn] || 0)} of ${s.need}.` : '';
+      count = own || signIn ? '' : s.need ? ` You have ${num(me.stats[s.earn] || 0)} of ${s.need}.` : this.whenToWin(s);
     text($('skinTip'), problem || s.tip + count);
     go.disabled = worn || (!own && !signIn && (!!s.earn || (short && !s.cost)));
     text(go, this.offer(s, { worn, own, signIn, short, money }));
+  }
+
+  /** For the prizes of the weekly contest. */
+  whenToWin(s) {
+    if (s.earn !== 'contest') return '';
+    const weeks = PRIZES.findIndex((_, i) => prizeOf(this.app.contest.week + i) === s),
+      when = ['this week', 'next week'][weeks] || `in ${weeks} weeks`;
+    return ` The prize of the weekly contest ${when}.`;
   }
 
   /** What the big button says. */

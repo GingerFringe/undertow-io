@@ -8,7 +8,8 @@ import { load, save } from './store.js';
 
 const $ = id => document.getElementById(id),
   page = document.body.classList;
-const early = { waiting: 0, tapped: null }; // waiting: when somebody asked to set sail. tapped: another button
+// waiting: when somebody asked to set sail. tapped: another button. install: the browser's question about the home screen
+const early = { waiting: 0, tapped: null, install: null };
 
 /** The game reads the choices from the same place, client/store.js, and then takes over. */
 function choices(id, name, mark) {
@@ -51,6 +52,12 @@ $('papers').onsubmit = e => {
   hurry();
   count('tapped');
 };
+
+// The browser would like to offer the home screen right now. Better after a voyage, see client/ui/home.js.
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  early.install = e;
+});
 
 const pause = ms => new Promise(done => setTimeout(done, ms));
 

@@ -83,9 +83,8 @@ export class Title {
     const { ship } = this.app.view.stage,
       { skin, trail } = this.app.look;
     if (ship && !this.app.yard.isOpen && (ship.skin !== skin || ship.trail !== trail)) this.cast();
-    const { top } = this.app.profile;
-    if (top && !top.week.length) this.list = 'top';
     this.news();
+    this.app.contest.news();
   }
 
   /** Fill in everything the server knows. */
@@ -129,40 +128,40 @@ export class Title {
     text($('play'), this.app.profile.reachable === false ? 'Try to connect' : 'Set sail');
   }
 
+  /** This week's contest, or the best of all time. */
   topList() {
     const { me, top, reachable } = this.app.profile,
-      rows = top?.[this.list] || [];
+      { contest } = this.app,
+      week = this.list === 'week',
+      rows = (top?.[this.list] || []).slice(0, week ? 5 : 10), // the prize needs some of the room
+      won = (week && top?.won) || [];
     for (const b of $('topWhich').children) b.ariaPressed = b.dataset.v === this.list;
-    text($('topMine'), me.best ? `Your best: ${num(me.best)}` : '');
+    text($('topHead'), week ? 'Weekly contest' : 'Highest gold ever');
+    show('contest', week);
+    if (week) contest.board();
+    $('topList').classList.toggle('week', week);
     $('topList').replaceChildren(
       ...rows.map((r, i) =>
         el('li', '', el('span', 'num', i + 1), el('b', '', r.name), el('span', 'num', num(r.gold))),
       ),
     );
-    if (!rows.length)
+    if (!top)
       $('topList').append(
         el(
           'p',
           'dim',
           reachable === false
             ? 'The harbor cannot be reached right now. You can still practice with bots.'
-            : top
-              ? 'Nobody yet. The first name here could be yours.'
-              : 'Reading the log…',
+            : 'Reading the log…',
         ),
       );
+    text($('topMine'), week ? top && contest.standing() : me.best ? `Your best: ${num(me.best)}` : '');
+    text($('topWon'), won.length ? `Last week: ${won.map(w => w.name).join(', ')}` : '');
   }
 
   /** The seven-day card. Today's stamp comes with the first voyage of a minute or more. */
-  stamps({ n, day }) {
-    const done = day === dayOf(Date.now()),
-      have = done ? n : n % STAMPS.length; // a full card starts over the day after
-    $('stamps').replaceChildren(
-      ...STAMPS.map((coins, i) =>
-        el('span', i < have ? 'on' : i === have && !done ? 'next' : '', i < have ? '✓' : String(coins)),
-      ),
-      el('p', 'dim', done ? 'Stamped today. Come back tomorrow for more.' : `Sail today for ${STAMPS[have]} coins.`),
-    );
+  stamps(card) {
+    $('stamps').replaceChildren(...stampCard(card));
   }
 
   cast() {
@@ -192,6 +191,27 @@ export class Title {
       ? [(panel.right + (boards.width ? boards.left : w)) / 2 / w, 0.52]
       : [0.5, (above + panel.top) / 2 / h];
   }
+}
+
+/** When the next day begins for the game, which is not midnight for most people. */
+function nextDay() {
+  const next = new Date((dayOf(Date.now()) + 1) * 864e5);
+  return next.getDate() === new Date().getDate()
+    ? `after ${next.toLocaleTimeString([], { hour: 'numeric', minute: next.getMinutes() ? '2-digit' : undefined })}`
+    : 'tomorrow';
+}
+
+/** The seven-day card: what you have, and what the next day brings. */
+export function stampCard({ n, day }) {
+  const done = day === dayOf(Date.now()),
+    have = done ? n : n % STAMPS.length, // a full card starts over the day after
+    next = STAMPS[have % STAMPS.length];
+  return [
+    ...STAMPS.map((coins, i) =>
+      el('span', i < have ? 'on' : i === have && !done ? 'next' : '', i < have ? '✓' : String(coins)),
+    ),
+    el('p', 'dim', done ? `Come back ${nextDay()} for ${next} coins.` : `Sail today for ${next} coins.`),
+  ];
 }
 
 /** One daily goal with how far along it is. */

@@ -63,17 +63,18 @@ match hours a month, and every match hour after that costs less than one cent. C
 
 ## Change it
 
-| To change                    | Look in                                       |
-| ---------------------------- | --------------------------------------------- |
-| A ship, or add one           | `shared/ships.js`                             |
-| A skin, or add one           | `shared/skins.js`                             |
-| A trail or a sinking effect  | `shared/extras.js`, `client/view/flourish.js` |
-| Coins, goals, ranks, medals  | `shared/rewards.js`                           |
-| Match length, people per sea | `shared/modes.js`                             |
-| The kraken                   | `shared/sim/kraken.js`                        |
-| The pearl                    | `shared/sim/pearl.js`                         |
-| The weather                  | `shared/sim/weather.js`                       |
-| Levels and upgrades          | `shared/rules.js`                             |
+| To change                    | Look in                                               |
+| ---------------------------- | ----------------------------------------------------- |
+| A ship, or add one           | `shared/ships.js`                                     |
+| A skin, or add one           | `shared/skins.js`                                     |
+| The prizes of the week       | `shared/contest.js`, and skins with `earn: 'contest'` |
+| A trail or a sinking effect  | `shared/extras.js`, `client/view/flourish.js`         |
+| Coins, goals, ranks, medals  | `shared/rewards.js`                                   |
+| Match length, people per sea | `shared/modes.js`                                     |
+| The kraken                   | `shared/sim/kraken.js`                                |
+| The pearl                    | `shared/sim/pearl.js`                                 |
+| The weather                  | `shared/sim/weather.js`                               |
+| Levels and upgrades          | `shared/rules.js`                                     |
 
 When a change alters what the browser and the server say to each other, raise `VERSION` in `shared/protocol.js`. Open
 pages then ask people to reload.
@@ -150,6 +151,13 @@ The same private key opens dev mode: visit `/#dev/THEKEY` once on a device and a
 top 10. The server checks the key for every order (`command()` in `server/room.js`, `rule()` in `server/harbor.js`); the
 powers at sea are in `shared/sim/owner.js` and the panel is in `client/owner/`. Dev voyages pay no coins and never reach the
 top 10 or the visitor numbers. "Switch dev mode off" brings the device's own captain back.
+
+## The weekly contest
+
+The three captains with the best voyage of the week win that week's skin, which nobody can buy. Weeks end on Monday at 0:00
+UTC, which is Sunday evening in America. Nothing has to be started: `judge()` in `server/harbor.js` gives out the prizes as
+soon as somebody opens the page after that. `shared/contest.js` decides which week has which prize, and every skin with
+`earn: 'contest'` takes its turn, in the order of `shared/skins.js`. Who has the prize already gets the next one.
 
 ## Signing in with Google
 

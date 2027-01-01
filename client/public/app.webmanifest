@@ -1,9 +1,18 @@
 {
+  "id": "/",
   "name": "Undertow.io",
   "short_name": "Undertow",
-  "start_url": "./",
+  "description": "Pirate ships around one giant whirlpool.",
+  "start_url": "./?from=home",
+  "scope": "./",
   "display": "fullscreen",
   "background_color": "#06262d",
   "theme_color": "#06262d",
-  "icons": [{ "src": "whirl.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "categories": ["games"],
+  "icons": [
+    { "src": "whirl.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }

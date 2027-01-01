@@ -18,8 +18,12 @@ const coin = (x, y, r) =>
   foam =
     '<path fill="none" stroke="#e6f4f2" stroke-width="4" stroke-linecap="round" d="M50 14C44 34 30 50 14 66M50 14C56 34 70 50 86 66M50 34C47 46 42 56 34 66M50 34C53 46 58 56 66 66" opacity=".8"/>';
 
+const lantern = (x, y, k) =>
+  `<g transform="translate(${x} ${y})scale(${k})"><circle r="26" fill="#ffb347" opacity=".28"/><rect width="26" height="30" x="-13" y="-15" rx="9" fill="#ff9c38"/><rect width="13" height="28" x="-6.5" y="-14" rx="6" fill="#ffe9a8"/><path fill="#7a3413" d="M-8-18H8v4H-8zM-8 14H8v4H-8z"/></g>`;
+
 const ART = {
   foam,
+  lanterns: lantern(54, 50, 1) + lantern(26, 28, 0.66) + lantern(80, 22, 0.56),
   bubbles: bubble(36, 54, 15) + bubble(63, 46, 11) + bubble(50, 24, 9) + bubble(76, 22, 6) + bubble(24, 27, 5),
   blossom:
     petal(34, 50, -35, '#ff9dbd') +

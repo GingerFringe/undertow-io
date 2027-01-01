@@ -402,6 +402,32 @@ input[type='range'] {
   border-radius: 4px;
   background: linear-gradient(var(--gold), var(--gold)) 0 / var(--v) 100% no-repeat #ffffff24;
 }
+#resPay .card {
+  gap: 5px;
+  margin: 2px 0;
+}
+.card p:last-child .pic {
+  display: inline-block;
+  width: 34px;
+  height: 26px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+#prizePic .pic {
+  width: 230px;
+  height: 172px;
+  object-fit: contain;
+}
+@media (max-height: 420px) {
+  #prizePic .pic {
+    width: 158px;
+    height: 118px;
+  }
+}
+#prizePic .coin {
+  width: 90px;
+  height: 90px;
+}
 .keep {
   width: 100%;
   font-size: 15px;

@@ -19,9 +19,11 @@ import { Sound } from './sound.js';
 import { load, save } from './store.js';
 import { Account } from './ui/account.js';
 import { Choose } from './ui/choose.js';
+import { Contest } from './ui/contest.js';
 import { Crew } from './ui/crew.js';
 import { Deal } from './ui/deal.js';
 import { $, button, num, openDialog, show, text } from './ui/dom.js';
+import { Home } from './ui/home.js';
 import { Guide } from './ui/guide.js';
 import { Hud } from './ui/hud.js';
 import { Results } from './ui/results.js';
@@ -93,6 +95,7 @@ class App {
     this.settings = new Settings(this);
     this.crew = new Crew(this);
     this.account = new Account(this);
+    this.contest = new Contest(this);
     this.yard = new Yard(this);
     this.shop = new Shop(this);
     this.title = new Title(this);
@@ -578,6 +581,7 @@ class App {
 
   /** early: what was tapped before this code was here, see client/start.js. */
   async start(early) {
+    this.home = new Home(this, early);
     const code = this.followLink(),
       straight = early.waiting && !code; // no time for the title page
     addEventListener('hashchange', () => this.phase === 'title' && this.followLink()); // pasted into this very tab

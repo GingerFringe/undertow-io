@@ -33,6 +33,7 @@ export const SOURCES = {
   other: 'Other websites',
   typed: 'Typed in or unknown',
   back: 'Came back',
+  home: 'Home screen',
 };
 
 /** How far somebody gets on one day. Each step counts once. */

@@ -8,6 +8,14 @@ export const EXTRAS = [
   { id: 'fire', slot: 'trail', name: 'Fire Wake', price: 900, tip: 'The water burns where you have been.' },
   { id: 'dust', slot: 'trail', name: 'Gold Dust', price: 1600, tip: 'So rich that it falls off.' },
   {
+    id: 'lanterns',
+    slot: 'trail',
+    name: 'Lantern Trail',
+    earn: 'cards',
+    need: 1,
+    tip: 'Fill a seven-day card to earn it. Days off do not matter.',
+  },
+  {
     id: 'rainbow',
     slot: 'trail',
     name: 'Rainbow Road',

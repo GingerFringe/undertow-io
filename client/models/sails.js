@@ -301,6 +301,139 @@ const ART = {
     g.fillStyle = '#000';
     dot(g, 128, 122, 9);
   },
+  laurel(g) {
+    // A trophy in a wreath, drawn upright
+    upright(g);
+    for (const side of [-1, 1]) {
+      const at = t => {
+        const a = 0.42 + t * 2.15;
+        return [128 + side * Math.sin(a) * 96, 130 + Math.cos(a) * 96, side * (Math.PI - a) - side * Math.PI];
+      };
+      g.lineWidth = 5;
+      g.beginPath();
+      for (let t = 0; t <= 1; t += 0.1) g.lineTo(...at(t).slice(0, 2));
+      g.stroke();
+      for (let i = 0; i < 7; i++)
+        for (const out of [-1, 1]) {
+          const [x, y, turn] = at(0.03 + i * 0.145);
+          g.save();
+          g.translate(x, y);
+          g.rotate(turn + out * 0.72);
+          g.beginPath();
+          g.moveTo(0, 2);
+          g.quadraticCurveTo(13, -16, 0, -37);
+          g.quadraticCurveTo(-13, -16, 0, 2);
+          g.fill();
+          g.restore();
+        }
+    }
+    g.fillStyle = '#fff';
+    g.beginPath(); // the cup
+    g.moveTo(88, 78);
+    g.lineTo(168, 78);
+    g.bezierCurveTo(168, 122, 154, 146, 136, 152);
+    g.lineTo(136, 172);
+    g.lineTo(158, 182);
+    g.lineTo(158, 194);
+    g.lineTo(98, 194);
+    g.lineTo(98, 182);
+    g.lineTo(120, 172);
+    g.lineTo(120, 152);
+    g.bezierCurveTo(102, 146, 88, 122, 88, 78);
+    g.fill();
+    g.lineWidth = 7;
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(128 + side * 38, 90);
+      g.bezierCurveTo(128 + side * 66, 86, 128 + side * 62, 126, 128 + side * 30, 130);
+      g.stroke();
+    }
+    g.fillStyle = '#000';
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU,
+        r = i % 2 ? 8 : 20;
+      g.lineTo(128 + Math.sin(a) * r, 112 - Math.cos(a) * r);
+    }
+    g.fill();
+    g.fillRect(92, 84, 72, 4);
+  },
+  tiger(g) {
+    // Its face, drawn upright. Everything dark is a stripe.
+    upright(g);
+    g.fillRect(0, 0, N, N);
+    g.fillStyle = '#000';
+    const stripe = (x, y, x2, y2, bend, wide) => {
+      const [nx, ny] = [-(y2 - y), x2 - x].map(n => n / Math.hypot(x2 - x, y2 - y)),
+        [mx, my] = [(x + x2) / 2 + nx * bend, (y + y2) / 2 + ny * bend];
+      g.beginPath();
+      g.moveTo(x - nx * wide, y - ny * wide);
+      g.quadraticCurveTo(mx - nx * wide * 0.7, my - ny * wide * 0.7, x2, y2);
+      g.quadraticCurveTo(mx + nx * wide * 0.7, my + ny * wide * 0.7, x + nx * wide, y + ny * wide);
+      g.fill();
+    };
+    for (const side of [-1, 1]) {
+      const X = x => 128 + side * x;
+      stripe(X(128), 20, X(40), 46, side * 10, 13);
+      stripe(X(128), 62, X(66), 76, side * 8, 12);
+      stripe(X(128), 142, X(76), 132, side * -6, 11);
+      stripe(X(128), 180, X(66), 164, side * -10, 12);
+      stripe(X(128), 222, X(54), 194, side * -14, 13);
+      stripe(X(36), 0, X(16), 46, side * -4, 11);
+      stripe(X(0), 66, X(26), 52, side * -5, 7);
+      stripe(X(0), 88, X(20), 76, side * -4, 6);
+      g.fillStyle = '#000'; // the eye
+      g.beginPath();
+      g.moveTo(X(22), 120);
+      g.quadraticCurveTo(X(44), 84, X(78), 92);
+      g.quadraticCurveTo(X(66), 126, X(22), 120);
+      g.fill();
+      g.fillStyle = '#fff';
+      g.beginPath();
+      g.moveTo(X(32), 116);
+      g.quadraticCurveTo(X(48), 94, X(70), 97);
+      g.quadraticCurveTo(X(60), 119, X(32), 116);
+      g.fill();
+      g.fillStyle = '#000';
+      g.beginPath();
+      g.ellipse(X(51), 107, 4.5, 11, 0, 0, TAU);
+      g.fill();
+      g.lineWidth = 6; // the mouth
+      g.strokeStyle = '#000';
+      g.beginPath();
+      g.moveTo(128, 176);
+      g.quadraticCurveTo(X(4), 200, X(34), 196);
+      g.stroke();
+      for (const [x, y] of [
+        [20, 180],
+        [32, 174],
+        [34, 186],
+      ])
+        dot(g, X(x), y, 2.6);
+    }
+    g.beginPath(); // the nose
+    g.moveTo(104, 148);
+    g.quadraticCurveTo(128, 140, 152, 148);
+    g.quadraticCurveTo(146, 168, 128, 176);
+    g.quadraticCurveTo(110, 168, 104, 148);
+    g.fill();
+  },
+  checks(g) {
+    // The flag at the finish, in the wind
+    const S = 32,
+      up = (x, y) => y + Math.sin(x / 34) * 9;
+    for (let i = 0; i < 8; i++)
+      for (let k = -1; k < 9; k++) {
+        if ((i + k) & 1) continue;
+        const fold = Math.cos((i * S + S / 2) / 34),
+          shade = Math.round(222 + fold * 33);
+        g.fillStyle = `rgb(${shade} ${shade} ${shade})`;
+        g.beginPath();
+        for (let x = 0; x <= S; x += 8) g.lineTo(i * S + x, up(i * S + x, k * S));
+        for (let x = S; x >= 0; x -= 8) g.lineTo(i * S + x, up(i * S + x, (k + 1) * S));
+        g.fill();
+      }
+  },
   seeds(g) {
     // Melon seeds in loose rows
     for (let y = 0; y < 5; y++)

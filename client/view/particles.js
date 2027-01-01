@@ -22,13 +22,14 @@ export const WHITE = C('#ffffff'),
   ROSE = C('#ff8fe6').multiplyScalar(1.8),
   SPARK = C('#a9d4ff').multiplyScalar(2.2);
 
-// What a particle can be instead of smoke or a spark. All but the last one tumble through the air.
+// What a particle can be instead of smoke or a spark. All but the last two tumble through the air.
 export const FLAKE = 2,
   STAR = 3,
   BUBBLE = 4,
   PETAL = 5,
   COIN = 6,
-  SKULL = 7;
+  SKULL = 7,
+  LANTERN = 8;
 
 const VERTEX = `attribute vec4 col; attribute vec2 sz; uniform float uH; varying vec4 vC; varying float vS;
 void main() {
@@ -56,6 +57,11 @@ void main() {
     else if (vS < 5.) { a = d / .9; light = mix(.5, 1.35, smoothstep(.55, .9, d)) + smoothstep(.3, .1, length(p - vec2(-.35, -.35))) * 2.; }
     else if (vS < 6.) { p.x /= tip; a = length(p * vec2(1.35, .85) + vec2(p.y * p.y * .5, 0.)) + .28 * smoothstep(.3, .0, abs(p.x)) * smoothstep(.35, .9, p.y); light = .82 + .3 * p.y + .2 * tip; }
     else if (vS < 7.) { p.x /= tip; float r = length(p); a = r / .9; light = .75 + .5 * tip - .35 * smoothstep(.5, .6, r) * smoothstep(.75, .65, r); }
+    else if (vS >= 8.) {
+      float box = length(max(abs(p) - vec2(.24, .32), 0.)) - .24, cap = max(abs(p.x) - .34, abs(abs(p.y) - .64) - .08);
+      a = 1. + min(box, cap);
+      light = cap < box ? .22 : .55 + 1.9 * exp(-5. * dot(p - vec2(0., .12), p - vec2(0., .12))) + .12 * cos(p.y * 26.);
+    }
     else {
       float hole = min(length((p - vec2(-.29, -.06)) * vec2(1., .9)) - .2, length((p - vec2(.29, -.06)) * vec2(1., .9)) - .2);
       hole = min(hole, max(abs(p.x) * 1.7 - .12 + (p.y - .3) * -.5, abs(p.y - .27) - .09));

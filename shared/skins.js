@@ -348,6 +348,61 @@ export const SKINS = [
       glowK: 0.16,
     },
   },
+  // Prizes of the weekly contest, in this order, see contest.js
+  {
+    id: 'champion',
+    name: 'Grand Champion',
+    earn: 'contest',
+    tip: 'Royal blue, real gold, and a wreath that says it all.',
+    look: {
+      hull: '#f1eee6',
+      deck: '#c9a15c',
+      trim: '#ffc933',
+      sail: '#101c5c',
+      sail2: '#eda10c',
+      pattern: 'laurel',
+      wake: '#ffe9a6',
+      glow: '#ffc83a',
+      glowK: 0.3,
+      living: 0.5,
+    },
+  },
+  {
+    id: 'tiger',
+    name: 'Sea Tiger',
+    earn: 'contest',
+    tip: 'It saw you first.',
+    look: {
+      hull: '#e06a12',
+      deck: '#f2d2a0',
+      trim: '#1d130c',
+      sail: '#1b0f07',
+      sail2: '#dd5a0a',
+      pattern: 'tiger',
+      wake: '#ffc48a',
+      glow: '#ffb01f',
+      glowK: 0.2,
+      living: 0.6,
+    },
+  },
+  {
+    id: 'finish',
+    name: 'Finish Line',
+    earn: 'contest',
+    tip: 'First across it, and everyone saw.',
+    look: {
+      hull: '#17171c',
+      deck: '#aab0ba',
+      trim: '#ff2e43',
+      sail: '#131318',
+      sail2: '#f7f7f9',
+      pattern: 'checks',
+      wake: '#ffffff',
+      glow: '#ff3048',
+      glowK: 0.25,
+      living: 1.2,
+    },
+  },
   {
     id: 'thunder',
     name: 'Thunderlord',
@@ -503,6 +558,6 @@ export const nextSkin = p =>
 export const ownsSkin = (p, id) => {
   const s = Object.hasOwn(ITEM, id) && ITEM[id];
   if (!s) return false;
-  if (p.dev) return true;
-  return s.earn ? (p.stats[s.earn] || 0) >= s.need : (!s.price && !s.cost) || p.skins.includes(id);
+  if (p.dev || p.skins.includes(id)) return true;
+  return s.earn ? (p.stats[s.earn] || 0) >= s.need : !s.price && !s.cost;
 };

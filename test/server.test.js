@@ -381,7 +381,13 @@ test('trails and sinking effects are bought like skins, and worn next to them', 
     skin = SKINS.find(s => s.price > 0);
   assert.equal(Object.keys(ITEM).length, SKINS.length + EXTRAS.length, 'no id is used twice');
   for (const x of EXTRAS)
-    assert.ok(['trail', 'boom'].includes(x.slot) && x.name && x.tip && x.price >= 0 !== x.cost > 0);
+    assert.ok(
+      ['trail', 'boom'].includes(x.slot) &&
+        x.name &&
+        x.tip &&
+        [x.price >= 0, x.cost > 0, x.need > 0].filter(Boolean).length === 1,
+      x.id,
+    );
   harbor.save(id, { ...harbor.load(id), coins: 2000 });
   assert.equal((await harbor.wear(token(1), 'bubbles', false)).error, 'locked');
   assert.equal((await harbor.wear(token(1), 'rainbow', true)).error, 'coins', 'rubies only');

@@ -71,6 +71,11 @@ export class Settings {
         this.toggle('Fire by itself', 'autofire'),
         this.toggle('Spend upgrade points for me', 'spend'),
         this.toggle('Tips for new captains', 'tips'),
+        app.home.offers &&
+          this.line(
+            'On your home screen',
+            button('alt', 'Add', () => app.home.go()),
+          ),
       ),
       this.group(
         app.input.touch ? 'How to sail' : 'Keys',

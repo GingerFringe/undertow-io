@@ -33,6 +33,7 @@
       }
     </script>
     <link rel="icon" href="whirl.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="manifest" href="app.webmanifest" />
     <link rel="stylesheet" href="styles/main.css" />
   </head>
@@ -65,7 +66,7 @@
           <i class="coin"></i><b class="num" id="coins">0</b><span>Shipyard</span>
         </button>
         <button id="toShop" class="purse" hidden><i class="ruby"></i><span>Shop</span></button>
-        <button id="toBoards" class="chip">Top 10</button>
+        <button id="toBoards" class="chip">Contest</button>
         <button id="toGuide" class="chip">Ships</button>
         <button id="toSettings" class="chip">Settings</button>
         <button id="toAccount" class="chip" aria-label="Sign in" hidden>
@@ -97,14 +98,16 @@
         </div>
       </form>
 
-      <aside id="boards" aria-label="Top 10 and goals">
+      <aside id="boards" aria-label="Weekly contest and goals">
         <section>
-          <h2>Highest gold achieved</h2>
+          <h2 id="topHead">Weekly contest</h2>
           <div id="topWhich" class="choice" role="group" aria-label="Which list">
             <button type="button" data-v="week">This week</button><button type="button" data-v="top">All time</button>
           </div>
+          <div id="contest"></div>
           <ol id="topList"></ol>
-          <p id="topMine" class="dim"></p>
+          <p id="topMine"></p>
+          <p id="topWon" class="dim"></p>
         </section>
         <section id="goals">
           <h2>Today's goals</h2>
@@ -291,6 +294,12 @@
       <button id="accountX" class="alt">Not now</button>
     </dialog>
 
+    <dialog id="prize">
+      <h2 id="prizeHead"></h2>
+      <div id="prizePic"></div>
+      <p id="prizeText"></p>
+      <div class="row"><button id="prizeGo" class="main"></button><button id="prizeX" class="alt">Later</button></div>
+    </dialog>
     <dialog id="notice">
       <h2 id="noticeHead"></h2>
       <p id="noticeText"></p>

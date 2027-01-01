@@ -1,6 +1,7 @@
 // Everything that outlives a match: captains, coins, fame, skins, goals, the top 10, and the list of open seas.
 // Data lives in SQLite. The "sql" function is given by the host (see cloudflare.js and node.js).
 import { SIGN_IN_COINS, fingerprint, nonceFor } from '../shared/account.js';
+import { FIRST_WEEK, PLACES, PRIZE_COINS, prizeFor } from '../shared/contest.js';
 import { pick } from '../shared/math.js';
 import { MODES } from '../shared/modes.js';
 import {
@@ -32,6 +33,7 @@ const GUESTS = 5; // an account takes in the coins of this many captains, so nob
 
 // stamps: days sailed on the seven-day card, and the last of them. sailed: the logbook. last: see numbers.js.
 // voyage: the last one that counted, to challenge a friend with. rival: the challenge to beat, see "Challenges".
+// won: the last prize from the weekly contest: { week, place, gold, skin or coins }.
 const newProfile = () => ({
   name: '',
   coins: 0,
@@ -51,6 +53,7 @@ const newProfile = () => ({
   last: 0,
   voyage: null,
   rival: null,
+  won: null,
 });
 
 /** Somebody signs in on a device where they already sailed as a guest: p keeps the best of both. */
@@ -74,6 +77,7 @@ function takeIn(p, guest) {
   for (const slot of ['skin', 'trail', 'boom']) p[slot] ||= guest[slot];
   p.voyage = guest.voyage || p.voyage;
   p.rival ||= guest.rival;
+  if ((guest.won?.week || 0) > (p.won?.week || 0)) p.won = guest.won;
 }
 
 export class Harbor {
@@ -85,12 +89,17 @@ export class Harbor {
     this.till = till;
     this.door = door;
     this.top = this.week = null;
+    this.judged = 0; // the week up to which every contest has its winners
     sql(
       'CREATE TABLE IF NOT EXISTS captains (id TEXT PRIMARY KEY, name TEXT, best INTEGER, data TEXT, seen INTEGER) WITHOUT ROWID',
     );
     sql('CREATE INDEX IF NOT EXISTS captains_best ON captains (best DESC)');
     sql(
       'CREATE TABLE IF NOT EXISTS weeks (week INTEGER, id TEXT, name TEXT, best INTEGER, PRIMARY KEY (week, id)) WITHOUT ROWID',
+    );
+    sql('CREATE INDEX IF NOT EXISTS weeks_best ON weeks (week, best DESC)');
+    sql(
+      'CREATE TABLE IF NOT EXISTS winners (week INTEGER, place INTEGER, id TEXT, name TEXT, gold INTEGER, PRIMARY KEY (week, place)) WITHOUT ROWID',
     );
     sql(
       'CREATE TABLE IF NOT EXISTS seas (code TEXT PRIMARY KEY, mode TEXT, secret INTEGER, people INTEGER, open INTEGER, at INTEGER) WITHOUT ROWID',
@@ -151,15 +160,22 @@ export class Harbor {
   }
 
   /** The player's own view of their profile. */
-  view(p) {
-    return { ...p, rival: this.rivalOf(p), shop: !!this.till || !!p.dev, google: this.door?.client || '' };
+  view(id, p) {
+    return {
+      ...p,
+      rival: this.rivalOf(p),
+      race: this.race(id),
+      shop: !!this.till || !!p.dev,
+      google: this.door?.client || '',
+    };
   }
 
   async me(token) {
     const id = await this.idFor(token);
     if (!id) return { error: 'badcode' };
+    this.judge();
     const [row] = this.sql('SELECT 1 AS yes FROM captains WHERE id = ?', id);
-    return { ...this.view(this.load(id)), known: !!row || id === this.owner };
+    return { ...this.view(id, this.load(id)), known: !!row || id === this.owner };
   }
 
   /** Delete everything about a captain. */
@@ -168,6 +184,7 @@ export class Harbor {
     if (!id) return { error: 'badcode' };
     this.sql('DELETE FROM captains WHERE id = ?', id);
     this.sql('DELETE FROM weeks WHERE id = ?', id);
+    this.sql('DELETE FROM winners WHERE id = ?', id);
     this.sql('DELETE FROM dares WHERE captain = ?', id);
     this.sql('DELETE FROM accounts WHERE captain = ?', id);
     this.sql('DELETE FROM devices WHERE captain = ?', id);
@@ -207,7 +224,7 @@ export class Harbor {
     this.sql('DELETE FROM devices WHERE id = ?', device);
     if (captain !== device) this.sql('INSERT INTO devices (id, captain) VALUES (?, ?)', device, captain);
     this.top = this.week = null;
-    return { ...this.view(p), how };
+    return { ...this.view(captain, p), how };
   }
 
   /** Everything kept under one captain's id goes to another's. */
@@ -218,6 +235,7 @@ export class Harbor {
       from,
     );
     this.sql('DELETE FROM weeks WHERE id = ?', from);
+    this.sql('UPDATE winners SET id = ? WHERE id = ?', to, from);
     for (const list of ['dares', 'orders', 'devices'])
       this.sql(`UPDATE ${list} SET captain = ? WHERE captain = ?`, to, from);
     this.sql('DELETE FROM captains WHERE id = ?', from);
@@ -246,7 +264,7 @@ export class Harbor {
     p[s.slot || 'skin'] = skin;
     this.save(id, p);
     this.top = null; // the list shows skins
-    return this.view(p);
+    return this.view(id, p);
   }
 
   /**
@@ -271,6 +289,7 @@ export class Harbor {
   /** A voyage ended: pay coins, move everything along that takes many voyages, and keep the best score. */
   finish(id, v) {
     id = this.captainOf(id); // they may have signed in since
+    this.judge();
     const p = this.load(id),
       parts = coinsFor(v, p.best),
       before = { ...p.stats },
@@ -316,7 +335,7 @@ export class Harbor {
     this.save(id, p);
     if (record || renamed) this.top = null;
     if (!royale) this.keepWeek(id, v);
-    return { coins, parts, record, goals, medals, fame, stamp, ships, rival, me: this.view(p) };
+    return { coins, parts, record, goals, medals, fame, stamp, ships, rival, me: this.view(id, p) };
   }
 
   /** The first real voyage of a day puts a stamp on the card. A full card starts over. */
@@ -325,6 +344,7 @@ export class Harbor {
     if (p.stamps.day === day || v.seconds < 60) return 0;
     const n = (p.stamps.n % STAMPS.length) + 1;
     p.stamps = { n, day };
+    if (n === STAMPS.length) p.stats.cards = (p.stats.cards || 0) + 1;
     parts.push([n === STAMPS.length ? 'Seven days: full card!' : `Day ${n} of 7`, STAMPS[n - 1]]);
     return n;
   }
@@ -348,8 +368,54 @@ export class Harbor {
       v.name,
       v.total,
     );
-    this.sql('DELETE FROM weeks WHERE week < ?', week - 1);
     this.week = null;
+  }
+
+  /* ---------- The weekly contest, see shared/contest.js ---------- */
+
+  /** Give the best captains of every week that is over their prize. */
+  judge() {
+    const now = weekOf(this.now());
+    if (this.judged >= now) return;
+    this.judged = now;
+    for (const { week } of this.sql('SELECT DISTINCT week FROM weeks WHERE week < ? ORDER BY week', now)) {
+      if (week >= FIRST_WEEK)
+        this.sql('SELECT id, name, best FROM weeks WHERE week = ? ORDER BY best DESC LIMIT ?', week, PLACES).forEach(
+          (r, i) => this.crown(week, i + 1, r),
+        );
+      this.sql('DELETE FROM weeks WHERE week = ?', week);
+    }
+    this.top = this.week = null;
+  }
+
+  crown(week, place, { id, name, best }) {
+    const p = this.load(id),
+      prize = prizeFor(p, week);
+    if (prize) p.skins.push(prize.id);
+    else p.coins += PRIZE_COINS;
+    p.won = { week, place, gold: best, ...(prize ? { skin: prize.id } : { coins: PRIZE_COINS }) };
+    this.save(id, p);
+    this.sql(
+      'INSERT OR REPLACE INTO winners (week, place, id, name, gold) VALUES (?, ?, ?, ?, ?)',
+      week,
+      place,
+      id,
+      name,
+      best,
+    );
+  }
+
+  /** How a captain is doing this week: { place, gold, beat }. beat: the gold of the last place that wins, for those below. */
+  race(id) {
+    const week = weekOf(this.now()),
+      [mine] = this.sql('SELECT best FROM weeks WHERE week = ? AND id = ?', week, id);
+    if (!mine) return null;
+    const [{ n }] = this.sql('SELECT COUNT(*) AS n FROM weeks WHERE week = ? AND best > ?', week, mine.best),
+      [last] =
+        n < PLACES
+          ? []
+          : this.sql('SELECT best FROM weeks WHERE week = ? ORDER BY best DESC LIMIT 1 OFFSET ?', week, PLACES - 1);
+    return { place: n + 1, gold: mine.best, beat: last ? last.best : 0 };
   }
 
   moveGoals(p, add, parts) {
@@ -386,6 +452,7 @@ export class Harbor {
   }
 
   best10() {
+    this.judge();
     this.top ??= this.sql('SELECT name, best, data FROM captains WHERE best > 0 ORDER BY best DESC LIMIT 10').map(
       r => ({
         name: cleanName(r.name), // the filter may have learned new words since
@@ -403,8 +470,12 @@ export class Harbor {
             name: cleanName(r.name),
           }),
         ),
+        won: this.sql('SELECT place, name, gold FROM winners WHERE week = ? ORDER BY place', now - 1).map(r => ({
+          ...r,
+          name: cleanName(r.name),
+        })),
       };
-    return { top: this.top, week: this.week.list, ...this.crowd() };
+    return { top: this.top, week: this.week.list, won: this.week.won, ...this.crowd() };
   }
 
   /** People at sea right now. online: all of them. modes: the ones you can meet there. */
@@ -427,7 +498,7 @@ export class Harbor {
     if (!this.till && !p.dev) return { error: 'closed' };
     if (!this.till) p.credits += PACK[pack].credits; // the owner tries the shop before it opens
     this.save(id, p);
-    return this.till ? { url: await this.till.start(id, PACK[pack], site) } : { me: this.view(p) };
+    return this.till ? { url: await this.till.start(id, PACK[pack], site) } : { me: this.view(id, p) };
   }
 
   /** A message from Stripe: someone paid, or got their money back. It may come twice, or late. */
@@ -484,12 +555,12 @@ export class Harbor {
     if (!id) return { error: 'badcode' };
     const p = this.load(id);
     if (!NO_ADS.ready || !this.till) return { error: 'closed' };
-    if (p.noads) return this.view(p);
+    if (p.noads) return this.view(id, p);
     if (p.credits < NO_ADS.cost) return { error: 'coins' };
     p.credits -= NO_ADS.cost;
     p.noads = true;
     this.save(id, p);
-    return this.view(p);
+    return this.view(id, p);
   }
 
   orders() {
@@ -516,7 +587,8 @@ export class Harbor {
       if (what === 'rename') p.name = pick(BOT_NAMES);
       this.save(id, p);
       if (what === 'unlist') this.sql('DELETE FROM weeks WHERE id = ?', id);
-      if (what === 'rename') this.sql('UPDATE weeks SET name = ? WHERE id = ?', p.name, id);
+      if (what === 'rename')
+        for (const list of ['weeks', 'winners']) this.sql(`UPDATE ${list} SET name = ? WHERE id = ?`, p.name, id);
       this.top = this.week = null;
       if (what === 'give') return { coins: p.coins, credits: p.credits };
     }

@@ -62,7 +62,7 @@ test('nonsense in any field of any request is refused politely and changes nothi
   const id = await harbor.idFor(token(7)),
     p = harbor.load(id);
   harbor.save(id, { ...p, name: 'Ada', coins: 500, best: 900 });
-  const before = JSON.stringify(harbor.view(harbor.load(id)));
+  const before = JSON.stringify(harbor.view(id, harbor.load(id)));
   for (const path of PATHS)
     for (const field of FIELDS)
       for (const bad of NASTY)
@@ -74,7 +74,7 @@ test('nonsense in any field of any request is refused politely and changes nothi
         }
   console.error = quiet;
   assert.deepEqual(errors, []);
-  assert.equal(JSON.stringify(harbor.view(harbor.load(id))), before);
+  assert.equal(JSON.stringify(harbor.view(id, harbor.load(id))), before);
   assert.equal({}.a, undefined); // nothing leaked into every object
   // Whatever is kept about captains is still of the right kind
   for (const { data } of db.prepare('SELECT data FROM captains').all()) {

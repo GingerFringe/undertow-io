@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { TAU, pick, rnd } from '../../shared/math.js';
 import { C } from '../models/build.js';
-import { BUBBLE, COIN, FLAKE, PETAL, SKULL, SOOT, STAR, WHITE } from './particles.js';
+import { BUBBLE, COIN, FLAKE, LANTERN, PETAL, SKULL, SOOT, STAR, WHITE } from './particles.js';
 import { OUTPUT } from './shaders.js';
 
 const paint = (...list) => list.map(c => C(c)),
@@ -13,6 +13,8 @@ const paint = (...list) => list.map(c => C(c)),
   GOLDEN = paint('#ffc933', '#ffe07a', '#f0a51e'),
   NIGHT = paint('#dfe9ff', '#9db8ff', '#ffffff'),
   BLAZE = paint('#ff4b12', '#ff8a1f', '#ffd044'),
+  PAPER = paint('#ff9a3a', '#ff7f3d', '#ffb64a'),
+  CANDLE = C('#ffb04a').multiplyScalar(1.7),
   GHOSTLY = C('#8dffb0').multiplyScalar(1.5),
   MURK = C('#3c8a5a'),
   TEAL = C('#1fd9c8').multiplyScalar(1.3),
@@ -97,6 +99,31 @@ const TRAILS = {
         a: 1,
         shape: STAR,
         spin: rnd(-0.3, 0.3),
+      });
+  },
+  lanterns(p, at) {
+    if (Math.random() < 0.28)
+      p.puff(...at(rnd(1, 1.2), rnd(-1.2, 1.2), 1.4), {
+        vx: rnd(-1.2, 1.2),
+        vz: rnd(-1.2, 1.2),
+        vy: rnd(0.5, 2.2),
+        drag: 0.25,
+        life: rnd(3.2, 5.5),
+        from: 3.1,
+        to: 2.5,
+        color: pick(PAPER),
+        a: 1,
+        shape: LANTERN,
+      });
+    for (let i = 0; i < 2; i++)
+      p.puff(...at(rnd(0.9, 1.3), rnd(-1.3, 1.3), rnd(0.3, 2)), {
+        vy: rnd(0.5, 2.6),
+        life: rnd(1, 2.4),
+        from: rnd(0.9, 1.8),
+        to: 0.3,
+        color: CANDLE,
+        a: 0.9,
+        glow: 1,
       });
   },
   rainbow(p, at, { beat }) {

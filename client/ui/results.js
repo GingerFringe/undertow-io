@@ -1,11 +1,13 @@
 // The end of a voyage: what happened, what it paid, and what to do next.
 /* global PORTAL */
-import { MEDALS, rankOf } from '../../shared/rewards.js';
+import { EXTRA } from '../../shared/extras.js';
+import { MEDALS, STAMPS, rankOf } from '../../shared/rewards.js';
 import { headStart } from '../../shared/rules.js';
 import { SHIPS } from '../../shared/ships.js';
-import { nextSkin } from '../../shared/skins.js';
+import { nextSkin, ownsSkin } from '../../shared/skins.js';
+import { charm } from './charms.js';
 import { $, button, clock, el, num, openDialog, show, text } from './dom.js';
-import { goalRow } from './title.js';
+import { goalRow, stampCard } from './title.js';
 
 const ordinal = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
@@ -102,8 +104,11 @@ export class Results {
       total = el('b', 'num', 0);
     box.replaceChildren(
       el('div', 'total', el('i', 'coin'), total, el('span', 'dim', `${num(pay.me.coins)} in your purse`)),
+      app.contest.row(),
       this.saving(pay.me),
       this.keep(),
+      this.tomorrow(pay.me),
+      app.home.row(),
       rankRow(pay.me.fame, pay.fame),
       el('ul', 'parts', ...pay.parts.map(([why, n]) => el('li', '', el('span', '', why), el('b', 'num', '+' + n)))),
       ...(medals.length
@@ -124,6 +129,20 @@ export class Results {
       'keep',
       'These coins are only on this device.',
       button('', 'Sign in to keep them', () => account.open()),
+    );
+  }
+
+  /** Why to come back: the seven-day card, and what a full one brings. */
+  tomorrow(me) {
+    const left = STAMPS.length - (me.stamps.n % STAMPS.length),
+      gift = EXTRA.lanterns;
+    return el(
+      'div',
+      'card',
+      ...stampCard(me.stamps),
+      ownsSkin(me, gift.id)
+        ? ''
+        : el('p', 'dim', charm(gift.id), `${left} more ${left === 1 ? 'day' : 'days'} for the ${gift.name}.`),
     );
   }
 
