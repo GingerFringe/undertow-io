@@ -1,6 +1,6 @@
 // What you see when something happens: flashes, smoke, splashes, gold.
 import { TAU, clamp, rnd } from '../../shared/math.js';
-import { RELIC } from '../../shared/rules.js';
+import { DUCK, RELIC } from '../../shared/rules.js';
 import { KRAKEN } from '../../shared/sim/kraken.js';
 import { DUST, FIRE, FLAME, GOLD, GORE, MEND, ROSE, SMOKE, SOOT, SPARK, SPRAY, VEIL } from './particles.js';
 
@@ -291,6 +291,10 @@ export class Effects {
     const { view } = this;
     if (!view.near(x, z)) return;
     const y = this.y(x, z) + 1;
+    if (k === DUCK) {
+      this.spray(x, z, 2.6);
+      return this.fountain(x, y + 4, z, 90, { wide: 13, low: 12, high: 34, g: 26, from: 1.8 });
+    }
     view.particles.chips(x, y, z, [0, 7, 14, 30][k]);
     this.spray(x, z, [0, 0.8, 1.5, 2.6][k]);
     for (let i = 0; k > 1 && i < 6 * k; i++)

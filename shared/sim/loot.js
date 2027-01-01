@@ -1,6 +1,6 @@
 // Barrels, crates, wrecks and relics.
 import { TAU, clamp, rnd } from '../math.js';
-import { BARREL, CRATES, HULK, LOOT, PEARL, RELIC, RELICS, WORLD, WRECK, relicGold } from '../rules.js';
+import { BARREL, CRATES, DUCK, HULK, LOOT, PEARL, RELIC, RELICS, WORLD, WRECK, relicGold } from '../rules.js';
 import { SHIPS } from '../ships.js';
 import { pointGap } from './hulls.js';
 
@@ -13,8 +13,9 @@ export const loot = {
     for (let i = 0; i < SLOTS; i++) this.spawnLoot(i);
   },
 
-  /** What a slot holds and how far out: small things everywhere, the best things near the middle. */
+  /** What a slot holds and how far out: small things everywhere, the best things near the middle, and one duck. */
   slotKind(i) {
+    if (!i) return [DUCK, rnd(300, 440)];
     const f = (i + 0.5) / SLOTS;
     if (f < 0.42) return [BARREL, Math.sqrt(rnd(0.1, 1)) * 600];
     if (f < 0.76) return [CRATES, Math.sqrt(rnd(0.1, 0.95)) * 590];
@@ -67,12 +68,13 @@ export const loot = {
     l.fresh = true;
     this.taken.push(l.id);
     if (l.slot < 0) l.dead = true;
-    else l.wait = rnd(5, 14) * (l.k === HULK ? 2.5 : l.k === RELIC ? 2 : 1);
+    else l.wait = rnd(5, 14) * (LOOT[l.k].wait || 1);
   },
 
   /** extra: how much more it pays than usual. */
   hurtLoot(l, dmg, by, extra = 1) {
     if (l.wait > 0 || l.dead || !l.maxHp) return;
+    if (l.k === DUCK && !(l.hit > 0)) this.ev('quack', { x: l.x, z: l.z });
     l.hit = 0.15;
     if (this.replica) return;
     l.hp -= dmg;
@@ -80,7 +82,8 @@ export const loot = {
     if (l.hp > 0) return;
     this.ev('break', { x: l.x, z: l.z, k: l.k });
     if (by && by.alive) {
-      this.gain(by, l.gold * extra, l.x, l.z);
+      // The duck is a lucky one: it pays the same number in every kind of sea.
+      this.gain(by, l.k === DUCK ? l.gold / (this.rules.goldRate || 1) : l.gold * extra, l.x, l.z);
       by.log.breaks++;
       if (SHIPS[by.kind].raise) this.launch(by, l.x, l.z);
     }

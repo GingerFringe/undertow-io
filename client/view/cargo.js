@@ -1,7 +1,7 @@
 // Everything small that floats or flies. Each kind is drawn in one go, however many there are.
 import * as T from 'three';
 import { clamp, rnd, smooth } from '../../shared/math.js';
-import { CRATES, HULK, PEARL, RELIC, WRECK } from '../../shared/rules.js';
+import { CRATES, DUCK, HULK, PEARL, RELIC, WRECK } from '../../shared/rules.js';
 import { C } from '../models/build.js';
 import { shipModel } from '../models/ship.js';
 import { solidMat } from '../models/materials.js';
@@ -9,9 +9,9 @@ import { cargoModels, crownModel, mineModel, skiffModel } from '../models/things
 import { SMOKE } from './particles.js';
 import { shared } from './shaders.js';
 
-const MOST = [130, 120, 70, 16, 40, 2], // of each kind of cargo
-  SIGHT = [250, 300, 420, 480, 480, 700], // how far away each kind is still drawn
-  DEPTH = [0.45, 0.35, 0.1, 0.2, 0.3, 0.2],
+const MOST = [130, 120, 70, 16, 40, 2, 4], // of each kind of cargo
+  SIGHT = [250, 300, 420, 480, 480, 700, 620], // how far away each kind is still drawn
+  DEPTH = [0.45, 0.35, 0.1, 0.2, 0.3, 0.2, -0.6],
   BEAM = 130, // how high the light over the pearl reaches
   SHOTS = 420,
   BOATS = 120,
@@ -136,7 +136,7 @@ export class Cargo {
       if (!near) continue;
       const age = Math.min(1, (this.grown.get(l) ?? 0.02) + dt * 2),
         y = sim.height(l.x, l.z),
-        big = k === WRECK || k === HULK,
+        big = k === WRECK || k === HULK || k === DUCK,
         sway = big ? 0.07 : k === CRATES ? 0.12 : 0.22,
         sx = (sim.height(l.x + 3, l.z) - y) / 3,
         sz = (sim.height(l.x, l.z + 3) - y) / 3,

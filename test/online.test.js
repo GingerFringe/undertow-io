@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OnlineSea } from '../client/sea/online.js';
-import { Reader, Writer } from '../shared/protocol.js';
+import { Reader, Writer, cargoByte, cargoKind } from '../shared/protocol.js';
+import { DUCK, HULK, LOOT } from '../shared/rules.js';
 import { Room } from '../server/room.js';
 import { connect } from '../server/web.js';
 
@@ -222,4 +223,33 @@ test('pages from before the shots kept time are not sent what they cannot read',
   Object.assign(seat.ship, { x: 420, z: 0 });
   sea.steer({ steer: 0, boost: false, brake: false, fire: true });
   pass(20);
+});
+
+test("the duck floats in everyone's sea, and older pages see a hulk in its place", async () => {
+  for (let k = 0; k < LOOT.length; k++) for (const still of [0, 3]) assert.equal(cargoKind(cargoByte({ k, still })), k);
+  assert.equal(cargoByte({ k: DUCK, still: 0 }) & 15, HULK);
+
+  const { room, sail, pass } = harbor(),
+    ada = await sail('Ada'),
+    { sea } = ada,
+    duck = list => list.find(l => l.k === DUCK && !(l.wait > 0) && !l.dead),
+    real = duck(room.sim.loot);
+  assert.equal(duck(sea.sim.loot)?.id, real.id);
+  pass(4, ada);
+  assert.ok(Math.hypot(duck(sea.sim.loot).x - real.x, duck(sea.sim.loot).z - real.z) < 3);
+
+  const heard = [],
+    { ev } = sea.sim;
+  sea.sim.ev = function (t, e) {
+    if (t === 'break') heard.push(e.k);
+    return ev.call(this, t, e);
+  };
+  Object.assign(room.seats[0].ship, { x: real.x + 30, z: real.z });
+  room.sim.hurtLoot(real, real.maxHp, null);
+  pass(1, ada);
+  assert.deepEqual(
+    heard.filter(k => k === DUCK),
+    [DUCK],
+  );
+  assert.equal(duck(sea.sim.loot), undefined);
 });

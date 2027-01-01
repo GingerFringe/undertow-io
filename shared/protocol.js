@@ -1,6 +1,7 @@
 // The binary messages of an online sea. Rare things (joining, results, news) travel as JSON text instead.
 // Everything that moves is packed small: positions to 2.5 cm in two bytes, directions in two, health in one.
 import { clamp, wrap } from './math.js';
+import { DUCK, HULK } from './rules.js';
 import { KINDS } from './ships.js';
 
 export const VERSION = 3; // raise when old pages can no longer talk to the server
@@ -101,6 +102,10 @@ export class Reader {
     return this.i16() / ANGLE;
   }
 }
+
+/** How cargo travels: its kind, 16 when it lies still, 32 for the duck. Pages from before the duck see a hulk there. */
+export const cargoByte = l => (l.k === DUCK ? HULK | 32 : l.k) | (l.still > 0 ? 16 : 0);
+export const cargoKind = n => (n & 32 ? DUCK : n & 15);
 
 // Sections of a server message. Each starts with its number, in any order, until the message ends.
 export const S = {

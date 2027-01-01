@@ -61,14 +61,17 @@ export const BARREL = 0,
   WRECK = 2,
   HULK = 3,
   RELIC = 4,
-  PEARL = 5;
+  PEARL = 5,
+  DUCK = 6;
+// wait: how much longer than usual it takes to come back.
 export const LOOT = [
   { name: 'barrel', gold: 9, hp: 0, r: 1.2 },
   { name: 'crates', gold: 26, hp: 26, r: 2.4 },
   { name: 'wreck', gold: 130, hp: 125, r: 4.4 },
-  { name: 'hulk', gold: 560, hp: 480, r: 7.5 },
-  { name: 'relic', gold: 0, hp: 0, r: 1.6 },
+  { name: 'hulk', gold: 560, hp: 480, r: 7.5, wait: 2.5 },
+  { name: 'relic', gold: 0, hp: 0, r: 1.6, wait: 2 },
   { name: 'pearl', gold: 0, hp: 0, r: 2.4 },
+  { name: 'duck', gold: 777, hp: 777, r: 6.4, wait: 6 },
 ];
 
 export const COLORS = ['#e8452f', '#f2a71b', '#2f7de1', '#8a4bd6', '#1fa67a', '#e0568f', '#e9e2d0', '#2b2f3a'];

@@ -110,8 +110,54 @@ function pearl() {
   return b.ball(1.65, lit(C('#ffd3f4')), { at: [0, 2.6, 0.3] }).done();
 }
 
+/** A rubber duck as big as a ship, in a pirate hat. It looks along +z, like the ships. */
+function duck() {
+  const b = new Build(),
+    YELLOW = C('#ffbe0a'),
+    WING = C('#ffad00'),
+    BEAK = C('#ff7a14'),
+    FELT = C('#22252e'),
+    ball = (r, col, at, scale, rot) => b.add(new T.SphereGeometry(r, 32, 22), col, { at, scale, rot });
+  ball(6, YELLOW, [0, 2.6, -0.6], [0.98, 0.78, 1.2]);
+  ball(2.7, YELLOW, [0, 5.6, -7], [0.95, 0.75, 1.15], [0.75, 0, 0]);
+  ball(4.1, YELLOW, [0, 9.4, 3.2]);
+  for (const x of [-1, 1]) {
+    ball(3.3, WING, [x * 5.1, 4, -1.6], [0.42, 0.72, 1.15], [0.28, x * 0.12, x * -0.2]);
+    ball(0.95, C('#ffffff'), [x * 2.05, 10.2, 6.35], [0.9, 1.15, 0.6], [0, x * 0.45, 0]);
+    ball(0.58, C('#14161c'), [x * 2.1, 10.15, 6.85], [0.9, 1.15, 0.6], [0, x * 0.45, 0]);
+  }
+  ball(1.7, BEAK, [0, 8.7, 7.5], [1.25, 0.36, 1.15], [-0.16, 0, 0]);
+  ball(1.5, BEAK, [0, 8, 7.2], [1.05, 0.3, 1], [0.16, 0, 0]);
+  // The hat: a crown, and a brim turned up into three corners.
+  ball(3.1, FELT, [0, 12.7, 2.7], [1, 0.72, 1]);
+  const rim = u => {
+      const a = u * TAU,
+        corner = 0.5 + 0.5 * Math.cos(3 * a);
+      return [Math.sin(a), Math.cos(a), 4.3 + 1.5 * corner * corner, 13.4 + 1.5 * (1 - corner)];
+    },
+    edge = (u, v) => {
+      const [sn, cs, r, y] = rim(u),
+        R = lerp(2.9, r, v);
+      return [sn * R, lerp(12.4, y, v * v), 2.7 + cs * R];
+    };
+  cloth(b, edge, 48, 5, FELT);
+  for (let i = 0; i < 48; i++) b.rod(edge(i / 48, 1), edge((i + 1) / 48, 1), 0.24, GOLD);
+  ball(0.95, C('#f6f1e2'), [0, 13.5, 5.5], [1, 0.95, 0.4]);
+  for (const x of [-0.34, 0.34]) ball(0.24, FELT, [x, 13.55, 5.86], [1, 1.1, 0.5]);
+  b.box(0.8, 0.5, 0.3, C('#f6f1e2'), { at: [0, 12.65, 5.62] });
+  return b.done();
+}
+
 /** One model per kind of cargo, in the order of LOOT in shared/rules.js. */
-export const cargoModels = () => [barrelCargo(), raftOfCrates(), brokenBoat(), treasureHulk(), relic(), pearl()];
+export const cargoModels = () => [
+  barrelCargo(),
+  raftOfCrates(),
+  brokenBoat(),
+  treasureHulk(),
+  relic(),
+  pearl(),
+  duck(),
+];
 
 /** An attack boat, or a ghost boat. Its sail takes its owner's color. */
 export function skiffModel() {

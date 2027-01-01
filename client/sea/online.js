@@ -1,8 +1,21 @@
 // The browser's side of an online sea. It keeps a copy of the game running between messages,
 // steers your own ship at once, and quietly corrects it when the server says otherwise.
 import { clamp, lerp, wrap } from '../../shared/math.js';
-import { ARM_STATES, C, E, HOW, HULL, RELOAD, Reader, S, STEER_STEPS, TICK, VERSION } from '../../shared/protocol.js';
-import { STATS } from '../../shared/rules.js';
+import {
+  ARM_STATES,
+  C,
+  E,
+  HOW,
+  HULL,
+  RELOAD,
+  Reader,
+  S,
+  STEER_STEPS,
+  TICK,
+  VERSION,
+  cargoKind,
+} from '../../shared/protocol.js';
+import { DUCK, HULK, STATS } from '../../shared/rules.js';
 import { KINDS } from '../../shared/ships.js';
 import { Sim } from '../../shared/sim/index.js';
 import { KRAKEN } from '../../shared/sim/kraken.js';
@@ -219,7 +232,7 @@ export class OnlineSea {
     this.cargo = new Map();
     this.track = [];
     for (const d of m.ships) this.meet(d);
-    for (const [id, k, x, z, hp, still] of m.cargo) this.addCargo(id, k, x, z, hp, still);
+    for (const [id, k, x, z, hp, still, duck] of m.cargo) this.addCargo(id, cargoKind(k | duck), x, z, hp, still);
     this.setWeather(m.now);
     this.beCaptain(m.you);
     this.on.sea(sim, true);
@@ -496,10 +509,16 @@ export class OnlineSea {
         x = r.pos(),
         z = r.pos(),
         hp = r.u8() / 255,
-        l = cargo.get(id) || this.addCargo(id, k & 15, x, z, 0, k & 16);
+        l = cargo.get(id) || this.addCargo(id, cargoKind(k), x, z, 0, k & 16);
       if (l.maxHp) l.hp = hp * l.maxHp;
       if (Math.hypot(l.x - x, l.z - z) > 1.2) Object.assign(l, { x, z });
     }
+  }
+
+  /** Something broke. The message calls the duck a hulk, so that old pages know it; the cargo here knows better. */
+  broken(x, z, k) {
+    const duck = k === HULK && this.sim.loot.some(l => l.k === DUCK && Math.hypot(l.x - x, l.z - z) < 4);
+    this.sim.ev('break', { x, z, k: duck ? DUCK : k });
   }
 
   /** Bring a list in line with the server's: keep, add and drop by id. */
@@ -592,7 +611,7 @@ export class OnlineSea {
         s.tow = { e, t: 2.8 };
         ev('harpoon', { s, e });
       } else if (t === E.RAM) ev('ram', { x: r.pos(), z: r.pos() });
-      else if (t === E.BREAK) ev('break', { x: r.pos(), z: r.pos(), k: r.u8() });
+      else if (t === E.BREAK) this.broken(r.pos(), r.pos(), r.u8());
       else if (t === E.RELIC) ev('relic', { s: p });
       else if (t === E.MEND) ev('mend', { s: p });
       else if (t === E.DELIVER) {

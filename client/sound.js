@@ -4,6 +4,7 @@ import { Music } from './music.js';
 
 // The shortest time between two of the same, in seconds.
 const GAP = {
+  quack: 0.16,
   cannon: 0.035,
   volley: 0.05,
   pop: 0.055,
@@ -162,6 +163,13 @@ const RECIPES = {
   },
   coins(s, v) {
     for (let i = 0; i < 9; i++) s.tone(0.12 * v, 0.14, 1500 + Math.random() * 900, 1500, 'triangle', i * 0.075);
+  },
+  // A rubber duck: a squeeze of air, then two quacks through the nose.
+  quack(s, v) {
+    const f = 1 + (Math.random() - 0.5) * 0.16;
+    s.tone(0.1 * v, 0.07, 1150 * f, 1750 * f, 'triangle');
+    s.tone(0.3 * v, 0.11, 560 * f, 430 * f, 'sawtooth', 0.02, 1900);
+    s.tone(0.34 * v, 0.2, 600 * f, 330 * f, 'sawtooth', 0.14, 1500);
   },
   relic: (s, v) => [988, 1319, 1976].forEach((f, i) => s.tone(0.12 * v, 0.4, f, f, 'sine', i * 0.08)),
   bank: (s, v) => [784, 988, 1175, 1568].forEach((f, i) => s.tone(0.13 * v, 0.5, f, f, 'triangle', i * 0.07)),

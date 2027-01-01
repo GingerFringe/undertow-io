@@ -1,6 +1,6 @@
 // Turns what happens at sea into sounds, news and numbers. The pictures are in view/effects.js.
 import { clamp } from '../shared/math.js';
-import { PEARL_WORTH, RELICS, TEAMS, relicGold } from '../shared/rules.js';
+import { DUCK, PEARL_WORTH, RELICS, TEAMS, relicGold } from '../shared/rules.js';
 import { $, num } from './ui/dom.js';
 
 const STREAK = ['', '', 'Double!', 'Triple!', 'Rampage!', 'Unstoppable!', 'Terror of the seas!'],
@@ -118,6 +118,12 @@ export class Reporter {
   }
   break(e) {
     this.play(e.k > 2 ? 'boom' : 'break');
+    if (e.k !== DUCK) return;
+    this.play('quack', this.v * 1.6);
+    this.play('coins');
+  }
+  quack() {
+    this.play('quack');
   }
   skiff() {
     this.play('break', this.v * 0.6);

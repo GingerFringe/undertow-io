@@ -1,5 +1,5 @@
 // Packs what happened on a sea into small messages, one for each person, holding only what is near them.
-import { ARM_STATES, E, HOW, HULL, RELOAD, S, Writer, kindNumber, packState } from '../shared/protocol.js';
+import { ARM_STATES, E, HOW, HULL, RELOAD, S, Writer, cargoByte, kindNumber, packState } from '../shared/protocol.js';
 import { STATS } from '../shared/rules.js';
 
 const NEAR = 210, // ships this close are in every message
@@ -107,7 +107,7 @@ export class Broadcast {
     w.u8(list.length);
     for (const l of list) {
       w.u16(l.id);
-      w.u8(l.k | (l.still > 0 ? 16 : 0));
+      w.u8(cargoByte(l));
       w.pos(l);
       w.u8(l.maxHp ? Math.ceil((l.hp / l.maxHp) * 255) : 255);
     }
@@ -331,7 +331,7 @@ export class Broadcast {
           if (!near(e, eye, FAR)) break;
           w.u8(E.BREAK);
           w.pos(e);
-          w.u8(e.k);
+          w.u8(cargoByte(e) & 15);
           break;
         case 'relic':
         case 'mend':

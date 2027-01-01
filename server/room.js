@@ -1,7 +1,7 @@
 // One sea with people on it. It runs the real game, tells everyone what happens, and reports results to the harbor.
 import { pick } from '../shared/math.js';
 import { MODES } from '../shared/modes.js';
-import { C, EMOTES, SEND_EVERY, STEER_STEPS, TICK, VERSION } from '../shared/protocol.js';
+import { C, EMOTES, SEND_EVERY, STEER_STEPS, TICK, VERSION, cargoByte } from '../shared/protocol.js';
 import { COLORS, STATS, headStart, ransom } from '../shared/rules.js';
 import { KINDS, next } from '../shared/ships.js';
 import { newBrain } from '../shared/sim/bots.js';
@@ -150,7 +150,7 @@ export class Room {
       ships: sim.ships.map(describe),
       cargo: sim.loot
         .filter(l => !(l.wait > 0) && !l.dead)
-        .map(l => [l.id, l.k, l.x | 0, l.z | 0, l.hp | 0, +(l.still > 0)]),
+        .map(l => [l.id, cargoByte(l) & 15, l.x | 0, l.z | 0, l.hp | 0, +(l.still > 0), cargoByte(l) & 32]),
       now: this.weather(),
     };
   }

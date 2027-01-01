@@ -1,5 +1,5 @@
 // The round map in the corner. North (+z) is always up.
-import { BARREL, PEARL, TEAMS, WORLD } from '../../shared/rules.js';
+import { BARREL, DUCK, PEARL, TEAMS, WORLD } from '../../shared/rules.js';
 import { EDDY } from '../../shared/sim/weather.js';
 import { $ } from './dom.js';
 
@@ -94,6 +94,11 @@ export class SeaMap {
     for (const w of sim.wrecks) c.fillRect(X(w.x) - 6, Y(w.z) - 6, 12, 12);
     for (const l of sim.loot)
       if (l.k !== BARREL && l.k !== PEARL && l.ttl > 0) c.fillRect(X(l.x) - 3, Y(l.z) - 3, 6, 6);
+    for (const l of sim.loot)
+      if (l.k === DUCK && !(l.wait > 0)) {
+        this.dot(c, l.x, l.z, 8, '#1b2a33');
+        this.dot(c, l.x, l.z, 6, '#ffe02e');
+      }
     for (const e of sim.eddies) {
       this.dot(c, e.x, e.z, EDDY.r * K, '#c8fff52e');
       this.dot(c, e.x, e.z, EDDY.eye * K, '#021318');

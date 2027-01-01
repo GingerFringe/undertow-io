@@ -1,6 +1,6 @@
 // How bot captains think: what to go for, how to fight, and how to stay out of trouble.
 import { clamp, lerp, rnd, smooth, wrap } from '../math.js';
-import { PEARL, PEARL_WORTH, RELIC, RELICS, need, relicGold } from '../rules.js';
+import { DUCK, PEARL, PEARL_WORTH, RELIC, RELICS, need, relicGold } from '../rules.js';
 import { SHIPS } from '../ships.js';
 import { suck } from './sea.js';
 import { BOLT, EDDY } from './weather.js';
@@ -160,7 +160,8 @@ export const bots = {
       }
     };
     for (const l of this.loot) {
-      if (l.wait > 0 || l.dead || Math.abs(l.x - s.x) + Math.abs(l.z - s.z) > (l.k === PEARL ? 520 : 330)) continue;
+      if (l.wait > 0 || l.dead || l.k === DUCK) continue; // the duck is for people
+      if (Math.abs(l.x - s.x) + Math.abs(l.z - s.z) > (l.k === PEARL ? 520 : 330)) continue;
       const r = Math.hypot(l.x, l.z),
         prize = l.k === RELIC ? 0.4 : l.k === PEARL ? 0.55 * PEARL_WORTH : 0; // it still has to be carried home
       if (r > b.deep + (l.maxHp ? 10 : 0)) weigh(l, prize ? relicGold(s.level) * prize : l.gold, r);

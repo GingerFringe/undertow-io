@@ -1,7 +1,7 @@
 // The rules of the game, played by bots.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COLORS, PEARL_WORTH, gives, grown, need, ransom, relicGold, statCap } from '../shared/rules.js';
+import { COLORS, DUCK, LOOT, PEARL_WORTH, gives, grown, need, ransom, relicGold, statCap } from '../shared/rules.js';
 import { SHIPS, TIERS, next } from '../shared/ships.js';
 import { KRAKEN } from '../shared/sim/kraken.js';
 import { Sim } from '../shared/sim/index.js';
@@ -280,4 +280,29 @@ test('sinking the same friend again and again does not count as sinking captains
   sim.gain(friend, 300, 0, 0); // earned at sea, not a head start
   sim.payKill(me, friend);
   assert.deepEqual([me.log.people, me.log.bots], [1, 1]);
+});
+
+test('every sea has one duck: it quacks, pays when it pops, and comes back', () => {
+  for (const mode of ['ffa', 'teams', 'royale']) {
+    const sim = new Sim({ mode });
+    sim.fillLoot();
+    const ducks = sim.loot.filter(l => l.k === DUCK);
+    assert.equal(ducks.length, 1, mode);
+  }
+  const sim = new Sim({ mode: 'ffa' });
+  sim.fillLoot();
+  const s = sim.addCaptain('Ann', look),
+    d = sim.loot.find(l => l.k === DUCK),
+    gold = s.xp;
+  sim.events.length = 0;
+  sim.hurtLoot(d, 10, s);
+  assert.ok(sim.events.some(e => e.t === 'quack'));
+  sim.hurtLoot(d, d.maxHp, s);
+  assert.equal(Math.round(s.xp - gold), LOOT[DUCK].gold);
+  assert.ok(d.wait > 0);
+  for (let t = 0; t < 90 && d.wait > 0; t += 0.05) sim.moveLoot(0.05);
+  assert.ok(
+    sim.loot.some(l => l.k === DUCK && !(l.wait > 0)),
+    'a new one floats up',
+  );
 });
