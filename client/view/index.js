@@ -3,7 +3,8 @@ import * as T from 'three';
 import { TAU, rnd } from '../../shared/math.js';
 import { TEAMS } from '../../shared/rules.js';
 import { C } from '../models/build.js';
-import { CLOCK, solidMat } from '../models/materials.js';
+import { CLOCK } from '../models/materials.js';
+import { CARGO } from '../models/things.js';
 import { Cargo } from './cargo.js';
 import { Effects } from './effects.js';
 import { Fireworks } from './fireworks.js';
@@ -21,20 +22,53 @@ import { Marks, Water } from './water.js';
 const SHADOW_HALF = 78, // half the width of the area with shadows
   PIXELS = [0.9e6, 1.6e6, 2.5e6], // at most this many, for low, medium and high
   SHADOW_MAP = [768, 1024, 1536];
+// What three.js draws shadows with.
+const SHADOW = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }),
+  SHADOW_SIDE = { [T.FrontSide]: T.BackSide, [T.BackSide]: T.FrontSide, [T.DoubleSide]: T.DoubleSide };
 const point = new T.Vector3();
 const pause = ms => new Promise(done => setTimeout(done, ms));
 
+/** A lot of work in steps. Every now and then the page gets a moment to answer a tap. */
+async function inSteps(steps) {
+  let began = performance.now();
+  while (!steps.next().done) {
+    if (performance.now() - began < 12) continue;
+    await pause(0);
+    began = performance.now();
+  }
+}
+
 export class View {
-  /** Takes a moment on a phone, so it happens in steps. In between, the page can answer a tap. */
+  /**
+   * Takes a moment on a phone, so it happens in steps. In between, the page can answer a tap. First comes only what the
+   * title page shows, see finish() for the rest.
+   */
   static async open(canvas, sim, tier) {
     const view = new View(canvas, sim);
-    for (const part = view.parts(tier); !part.next().done;) await pause(0);
-    await view.programs();
+    await inSteps(view.picture(tier));
+    await view.settle();
+    view.sky.photograph(view.renderer);
+    // These show nothing yet, so the graphics chip gets to them in finish().
+    view.marks = new Marks(view);
+    view.kraken = new KrakenView(view);
+    view.storm = new StormView(view);
+    view.shield = view.buildShield();
     return view;
+  }
+
+  /** Everything else a voyage needs. To be called when the first picture is on screen. */
+  finish() {
+    return (this.finishing ??= (async () => {
+      await inSteps(this.rest());
+      while (this.waiting.length) await this.settle();
+      this.whole = true;
+    })());
   }
 
   constructor(canvas, sim) {
     Object.assign(this, { canvas, sim, t: 0, focus: null, share: 1 });
+    this.whole = false;
+    this.waiting = []; // things the graphics chip cannot draw yet
     this.sound = () => {}; // (name, x, z) is called for noises only the picture knows about, like thunder
     const r = (this.renderer = new T.WebGLRenderer({ canvas, antialias: true, stencil: false }));
     if (!r.capabilities.isWebGL2) throw new Error('This game needs WebGL 2.');
@@ -53,30 +87,87 @@ export class View {
     this.buildLights();
   }
 
-  *parts(tier) {
-    const { renderer, scene, sim } = this;
-    this.sky = new Sky(renderer, scene);
+  *picture(tier) {
+    const { sim } = this;
+    this.sky = new Sky(this);
     yield;
-    this.water = new Water(scene, sim.ports, this.sky.mirror);
-    this.marks = new Marks(scene);
+    this.water = new Water(this, sim.ports, this.sky.mirror);
     yield;
-    this.particles = new Particles(scene);
+    this.particles = new Particles(this);
     this.effects = new Effects(this);
     this.fireworks = new Fireworks(this);
-    yield;
-    this.land = new Land(this);
-    yield;
     this.fleet = new Fleet(this);
-    this.cargo = new Cargo(this);
-    yield;
-    this.kraken = new KrakenView(this);
-    this.storm = new StormView(this);
-    this.shield = this.buildShield();
     this.rig = new Rig(this);
-    this.stage = new Stage(this);
     this.quality(tier);
-    yield;
-    this.warmUp();
+    this.land = new Land(this);
+    this.tryCamera();
+    while (this.land.more(true)) yield;
+    this.stage = new Stage(this);
+    this.stage.on = true;
+  }
+
+  /** Point the camera where the title page will, to know what is in sight. */
+  tryCamera() {
+    this.stage = new Stage(this);
+    this.stage.on = true;
+    this.stage.cast('rowboat', {});
+    this.stage.sail(0);
+    this.aimCamera(null, 0);
+  }
+
+  *rest() {
+    while (this.land.more()) yield;
+    const models = [];
+    for (const build of CARGO) {
+      models.push(build());
+      yield;
+    }
+    this.cargo = new Cargo(this, models);
+    this.fleet.expectLooks();
+  }
+
+  /** For the parts: show these as soon as the graphics chip can draw them. */
+  add(...things) {
+    if (this.whole) this.scene.add(...things);
+    else for (const thing of things) this.waiting.push({ thing, show: true });
+  }
+  /** Something the graphics chip will have to draw later. scene: another one, which is drawn into a texture. */
+  expect(thing, scene) {
+    this.waiting.push({ thing, scene });
+  }
+
+  /** Get the programs ready for everything that waits. */
+  async settle() {
+    const all = this.waiting.splice(0);
+    await inSteps(this.compile(all));
+    await this.programs();
+    for (const { thing, show } of all) if (show) this.scene.add(thing);
+  }
+
+  *compile(all) {
+    const { renderer, camera, water } = this;
+    for (const { thing, scene = this.scene } of all) {
+      const tell = (o, texture) => {
+        renderer.setRenderTarget(texture ? water.foamTarget : null);
+        renderer.compile(
+          {
+            isScene: true,
+            fog: scene.fog,
+            traverseVisible: f => scene.traverseVisible(f),
+            traverse: f => f(o),
+          },
+          camera,
+        );
+      };
+      thing.traverse(o => {
+        tell(o, scene !== this.scene);
+        if (!o.castShadow) return;
+        SHADOW.side = SHADOW_SIDE[o.material.side];
+        tell(Object.assign(Object.create(o), { material: SHADOW }), true);
+      });
+      renderer.setRenderTarget(null);
+      yield;
+    }
   }
 
   /** The graphics chip gets its programs ready by itself. Drawing before that would freeze the page. */
@@ -124,24 +215,8 @@ export class View {
       }),
     );
     m.visible = false;
-    this.scene.add(m);
+    this.add(m);
     return m;
-  }
-
-  /** Build every shader now, so nothing stutters the first time it appears. */
-  warmUp() {
-    const hidden = [],
-      spare = [solidMat('#ffffff', { transparent: true })].map(m => new T.Mesh(this.cargo.crown.geometry, m));
-    this.scene.add(...spare);
-    this.scene.traverse(o => {
-      if (!o.visible) {
-        hidden.push(o);
-        o.visible = true;
-      }
-    });
-    this.renderer.compile(this.scene, this.camera);
-    for (const o of hidden) o.visible = false;
-    this.scene.remove(...spare);
   }
 
   /* ---------- Sharpness ---------- */
@@ -255,13 +330,13 @@ export class View {
     if (stage.on) stage.sail(dt);
     const star = stage.on ? stage.ship : this.focus;
     if (star) Object.assign(this.mid, { x: star.x, z: star.z });
-    this.fleet.update(stage.on ? [...sim.ships, stage.ship] : sim.ships, dt);
+    this.fleet.update(stage.on ? [...sim.ships, stage.ship] : sim.ships, star, dt);
     this.aimCamera(star, dt);
     this.marksFor(stage.on ? null : this.focus);
     this.marks.weather(sim);
     this.kraken.update(dt);
     this.storm.update(dt);
-    this.cargo.update(dt);
+    this.cargo?.update(dt);
     this.land.update(dt);
     this.mist(dt);
     this.stirFoam(dt);

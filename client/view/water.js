@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { lerp, wrap } from '../../shared/math.js';
 import { BOLT, EDDY } from '../../shared/sim/weather.js';
-import { FOG, GLOOM, HEIGHT, OUTPUT, VIGNETTE, shared } from './shaders.js';
+import { FOG, GLOOM, HEIGHT, OUTPUT, VIGNETTE, bothSides, shared } from './shaders.js';
 
 const FOAM_HALF = 150, // half the width of the water the foam map covers
   FOAM_DOTS = 1100,
@@ -185,7 +185,7 @@ function shoreMap(ports) {
 const drift = {};
 
 export class Water {
-  constructor(scene, ports, skyTexture) {
+  constructor(view, ports, skyTexture) {
     this.blank = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     this.blank.needsUpdate = true;
     this.foamTarget = new T.WebGLRenderTarget(512, 512, { depthBuffer: false });
@@ -211,8 +211,9 @@ export class Water {
     );
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
-    scene.add(this.mesh);
+    view.add(this.mesh);
     this.buildFoam();
+    view.expect(this.foam, this.foamScene);
   }
 
   /** Foam map: ships, splashes and rocks leave soft white dots that drift with the current and fade. */
@@ -358,7 +359,7 @@ function patch(across, along, from = -1) {
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(points, 3));
   g.setIndex(index);
-  return g;
+  return bothSides(g);
 }
 
 // A round patch. uMe: x, z, radius, how strong.
@@ -391,14 +392,13 @@ void main() {
 
 /** Firing arcs, the ring around your target, and warnings of what is about to hurt. */
 export class Marks {
-  constructor(scene) {
+  constructor(view) {
     const make = (geo, vertexShader, fragmentShader, own) => {
       const m = new T.Mesh(
         geo,
         new T.ShaderMaterial({
           transparent: true,
           depthWrite: false,
-          side: T.DoubleSide,
           uniforms: {
             uTime: shared.uTime,
             uSurge: shared.uSurge,
@@ -413,7 +413,7 @@ export class Marks {
       m.frustumCulled = false;
       m.renderOrder = 3;
       m.visible = false;
-      scene.add(m);
+      view.add(m);
       return m;
     };
     const wedge = patch(44, 16),

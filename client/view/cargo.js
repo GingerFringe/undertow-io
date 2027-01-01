@@ -5,9 +5,9 @@ import { CRATES, DUCK, HULK, PEARL, RELIC, WRECK } from '../../shared/rules.js';
 import { C } from '../models/build.js';
 import { shipModel } from '../models/ship.js';
 import { solidMat } from '../models/materials.js';
-import { cargoModels, crownModel, mineModel, skiffModel } from '../models/things.js';
+import { crownModel, mineModel, skiffModel } from '../models/things.js';
 import { SMOKE } from './particles.js';
-import { shared } from './shaders.js';
+import { bothSides, shared } from './shaders.js';
 
 const MOST = [130, 120, 70, 16, 40, 2, 4], // of each kind of cargo
   SIGHT = [250, 300, 420, 480, 480, 700, 620], // how far away each kind is still drawn
@@ -42,12 +42,11 @@ function hotIron() {
 function lightBeam() {
   const g = new T.CylinderGeometry(2.6, 1.6, BEAM, 20, 1, true).translate(0, BEAM / 2, 0);
   return new T.Mesh(
-    g,
+    bothSides(g),
     new T.ShaderMaterial({
       uniforms: { uTime: shared.uTime },
       transparent: true,
       depthWrite: false,
-      side: T.DoubleSide,
       blending: T.AdditiveBlending,
       vertexShader: `varying vec3 vP; varying float vF;
         void main() {
@@ -66,20 +65,20 @@ function lightBeam() {
 }
 
 export class Cargo {
-  constructor(view) {
+  /** models: one for each kind of cargo, see CARGO in client/models/things.js. */
+  constructor(view, models) {
     this.view = view;
     this.grown = new WeakMap(); // new cargo bobs up instead of popping in
     this.colors = {};
-    const { scene } = view,
-      many = (geo, mat, n, shadow = false) => {
-        const m = new T.InstancedMesh(geo, mat, n);
-        m.frustumCulled = false;
-        m.castShadow = shadow;
-        m.count = 0;
-        scene.add(m);
-        return m;
-      };
-    this.kinds = cargoModels().map((g, k) => many(g, solidMat(), MOST[k], true));
+    const many = (geo, mat, n, shadow = false) => {
+      const m = new T.InstancedMesh(geo, mat, n);
+      m.frustumCulled = false;
+      m.castShadow = shadow;
+      m.count = 0;
+      view.add(m);
+      return m;
+    };
+    this.kinds = models.map((g, k) => many(g, solidMat(), MOST[k], true));
     this.shots = many(new T.IcosahedronGeometry(0.62, 2), hotIron(), SHOTS);
     this.mines = many(mineModel(), solidMat(), MINES);
     this.boats = many(skiffModel(), solidMat(), BOATS, true);
@@ -89,7 +88,7 @@ export class Cargo {
       const m = new T.Mesh(shipModel('galleon').geo, solidMat('#5f7a6c', { color: C('#8fa898'), vertexColors: true }));
       m.castShadow = true;
       m.visible = false;
-      scene.add(m);
+      view.add(m);
       return m;
     });
     this.crown = new T.Mesh(crownModel(), solidMat());
@@ -100,12 +99,12 @@ export class Cargo {
         new T.LineBasicMaterial({ color: C('#ffe6b0') }),
       );
       l.frustumCulled = false;
-      scene.add(l);
+      view.add(l);
       return l;
     });
     this.beam = lightBeam();
     this.beam.renderOrder = 6;
-    scene.add(this.crown, this.beam);
+    view.add(this.crown, this.beam);
   }
 
   update(dt) {

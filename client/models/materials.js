@@ -81,6 +81,14 @@ export function solidMat(flag = '#ffffff', { cut = false, ship = false, ...optio
   return m;
 }
 
+/** One for each program that ships need, to get those ready in advance: plain, with a skin, and the same for ghosts. */
+export const shipPrograms = () =>
+  [false, true].flatMap(transparent => {
+    const skin = solidMat('#ffffff', { ship: true, transparent });
+    skin.defines.ART = 1;
+    return [solidMat('#ffffff', { ship: true, transparent }), skin];
+  });
+
 const CLOTH = '#f6ecd6',
   DECK = '#c79a63',
   TRIM = '#d9a35c';

@@ -22,6 +22,31 @@ const FIRST = {
     <script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"></script>`,
 };
 
+// Three.js 0.147 waits for each graphics program before it begins the next one. Later versions first ask a program for its
+// uniforms when it is used, so the graphics chip can prepare many at once. This brings that here.
+const LIST = 'materialProperties.uniformsList',
+  THREE = [
+    [/const progUniforms = program\.getUniforms\(\);\s+const uniformsList = .+;/, ''],
+    [`${LIST} = uniformsList;`, `${LIST} = null;`],
+    ...Array(2).fill([
+      `upload( _gl, ${LIST}, m_uniforms`,
+      `upload( _gl, ${LIST} ||= WebGLUniforms.seqWithValue( p_uniforms.seq, m_uniforms ), m_uniforms`,
+    ]),
+  ],
+  inParallel = {
+    name: 'three-in-parallel',
+    setup: ({ onLoad }) =>
+      onLoad({ filter: /three\.module\.js$/ }, ({ path }) => {
+        let contents = readFileSync(path, 'utf8');
+        for (const [from, to] of THREE) {
+          const next = contents.replace(from, to);
+          if (next === contents) throw new Error(`Three.js has changed: ${from} is not in it.`);
+          contents = next;
+        }
+        return { contents };
+      }),
+  };
+
 /** The public guide, which also helps people find the game in a search. Modes and ships come from the game itself. */
 function howToPlay() {
   const list = (all, css = '') => `<ul${css}>${all.map(q => `<li><b>${q.name}</b>: ${q.tip}</li>`).join('\n')}</ul>`,
@@ -51,6 +76,7 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
     chunkNames: '[name]-[hash]',
     assetNames: '[name]-[hash]',
     loader: { '.woff2': 'file', '.webp': 'file' },
+    plugins: [inParallel],
     legalComments: 'none',
     metafile: true,
     logLevel: 'warning',

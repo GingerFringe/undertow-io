@@ -4,8 +4,8 @@ import { clamp, rnd, wrap } from '../../shared/math.js';
 import { SHIPS } from '../../shared/ships.js';
 import { SKIN } from '../../shared/skins.js';
 import { C } from '../models/build.js';
-import { shipMat } from '../models/materials.js';
-import { shipModel } from '../models/ship.js';
+import { shipMat, shipPrograms } from '../models/materials.js';
+import { isBuilt, shipModel } from '../models/ship.js';
 import { KrakenView } from './kraken.js';
 import { FIRE, SOOT, SPRAY } from './particles.js';
 
@@ -15,6 +15,14 @@ export class Fleet {
   constructor(view) {
     this.view = view;
     this.models = new Map();
+    this.room = 1; // new kinds of ships that may be built in this frame
+    this.looks = shipPrograms().map(m => new T.Mesh(new T.BufferGeometry(), m));
+    view.expect(this.looks.shift());
+  }
+
+  /** Skins and ghosts come after the first picture. */
+  expectLooks() {
+    for (const look of this.looks) this.view.expect(look);
   }
 
   reset() {
@@ -28,11 +36,16 @@ export class Fleet {
     this.models.delete(id);
   }
 
-  /** The model for a ship, rebuilt when its kind or looks changed. */
-  model(s) {
+  /** The model for a ship, rebuilt when its kind or looks changed. None yet while it is out of sight, or has to wait. */
+  model(s, star) {
     const old = this.models.get(s.id),
-      look = `${s.kind} ${s.color} ${s.skin} ${s.team}`;
+      look = `${s.kind} ${s.color} ${s.skin} ${s.team}`,
+      { view } = this;
     if (old && old.look === look) return old;
+    if (s !== star) {
+      if (!old && !view.near(s.x, s.z) && !view.inView(s.x, s.z, 40, 1100)) return;
+      if (!isBuilt(s.kind) && --this.room < 0) return old;
+    }
     const g = shipModel(s.kind),
       mesh = new T.Mesh(g.geo, shipMat(s));
     mesh.castShadow = mesh.receiveShadow = true;
@@ -54,15 +67,18 @@ export class Fleet {
 
   /** Height a ship is drawn at. */
   y(s) {
-    return this.models.get(s.id)?.y ?? 0;
+    return this.models.get(s.id)?.y ?? this.view.sim.height(s.x, s.z);
   }
 
-  update(ships, dt) {
+  /** star: the one the camera follows. */
+  update(ships, star, dt) {
     const seen = new Set();
+    this.room = 1;
     for (const s of ships) {
       if (s.away) continue;
       seen.add(s.id);
-      const m = this.model(s);
+      const m = this.model(s, star);
+      if (!m) continue;
       this.ride(s, m, dt);
       if (s.alive) this.sail(s, m, dt);
       else this.sink(s, m, dt);

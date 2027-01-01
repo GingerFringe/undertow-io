@@ -1,7 +1,7 @@
 // The sky, the storm that turns above the whirlpool, and lightning.
 import * as T from 'three';
 import { TAU, rnd } from '../../shared/math.js';
-import { GLOOM, OUTPUT, SKY, VIGNETTE, shared } from './shaders.js';
+import { GLOOM, OUTPUT, SKY, VIGNETTE, bothSides, shared } from './shaders.js';
 
 const DOME_VERTEX = `varying vec3 vD;
 void main() { vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }`;
@@ -47,7 +47,7 @@ const BOLT_FRAGMENT =
   'uniform float uK; varying float vA; void main() { float e = 1. - abs(vA); gl_FragColor = vec4(vec3(.75,.85,1.3) * (e * e * 1.4 + pow(e, 8.) * 3.) * uK, 1.); }';
 
 export class Sky {
-  constructor(renderer, scene) {
+  constructor(view) {
     this.murk = { value: 0 };
     // Drawn after everything solid, so only the sky you can actually see costs anything.
     this.dome = new T.Mesh(
@@ -64,33 +64,34 @@ export class Sky {
     this.dome.renderOrder = 2;
     this.storm = this.buildStorm();
     this.bolt = this.buildBolt();
-    scene.add(this.dome, this.storm, this.bolt);
-    this.mirror = this.photograph(renderer);
+    view.add(this.dome, this.storm, this.bolt);
+    this.photo = this.buildPhoto();
+    this.mirror = this.photo.target.texture;
+    view.expect(this.photo.ball, this.photo.scene);
     this.wait = 3;
   }
 
-  /** One small picture of the sky for the water to reflect, taken once. */
-  photograph(renderer) {
+  /** What the water reflects: one small picture of the sky. */
+  buildPhoto() {
     const scene = new T.Scene(),
       target = new T.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }),
-      camera = new T.CubeCamera(1, 200, target),
-      tone = renderer.toneMapping;
-    scene.add(
-      new T.Mesh(
+      ball = new T.Mesh(
         new T.SphereGeometry(100, 32, 16),
         new T.ShaderMaterial({
           uniforms: shared,
           side: T.BackSide,
+          toneMapped: false,
           vertexShader:
             'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
           fragmentShader: MIRROR_FRAGMENT,
         }),
-      ),
-    );
-    renderer.toneMapping = T.NoToneMapping;
-    camera.update(renderer, scene);
-    renderer.toneMapping = tone;
-    return target.texture;
+      );
+    scene.add(ball);
+    return { scene, target, ball };
+  }
+
+  photograph(renderer) {
+    new T.CubeCamera(1, 200, this.photo.target).update(renderer, this.photo.scene);
   }
 
   buildStorm() {
@@ -99,12 +100,11 @@ export class Sky {
       uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setX(i, (i % (AROUND + 1)) / AROUND);
     const m = new T.Mesh(
-      g,
+      bothSides(g),
       new T.ShaderMaterial({
         uniforms: shared,
         transparent: true,
         depthWrite: false,
-        side: T.DoubleSide,
         vertexShader: STORM_VERTEX,
         fragmentShader: STORM_FRAGMENT,
       }),
@@ -130,12 +130,11 @@ export class Sky {
     for (let i = 0; i < N - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     g.setIndex(index);
     const m = new T.Mesh(
-      g,
+      bothSides(g),
       new T.ShaderMaterial({
         uniforms: { uK: { value: 0 } },
         transparent: true,
         depthWrite: false,
-        side: T.DoubleSide,
         blending: T.AdditiveBlending,
         vertexShader: BOLT_VERTEX,
         fragmentShader: BOLT_FRAGMENT,

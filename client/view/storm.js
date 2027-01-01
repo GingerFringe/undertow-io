@@ -1,7 +1,7 @@
 // Rain, gloom, and battle royale's closing storm.
 import * as T from 'three';
 import { clamp, lerp, rnd } from '../../shared/math.js';
-import { FOG, OUTPUT, shared } from './shaders.js';
+import { FOG, OUTPUT, bothSides, shared } from './shaders.js';
 
 const TALL = 190,
   DROPS = 900,
@@ -43,12 +43,11 @@ export class StormView {
     this.deep = 0; // 1: deep inside the closing storm
     this.gloom = this.damp = 0; // the weather, easing in and out
     this.wall = new T.Mesh(
-      new T.CylinderGeometry(1, 1, TALL, 90, 1, true),
+      bothSides(new T.CylinderGeometry(1, 1, TALL, 90, 1, true)),
       new T.ShaderMaterial({
         uniforms: { ...shared, uHurt: { value: 0 } },
         transparent: true,
         depthWrite: false,
-        side: T.DoubleSide,
         vertexShader: WALL_VERTEX,
         fragmentShader: WALL_FRAGMENT,
       }),
@@ -78,7 +77,7 @@ export class StormView {
     );
     this.rain.frustumCulled = false;
     this.rain.renderOrder = 7;
-    view.scene.add(this.wall, this.rain);
+    view.add(this.wall, this.rain);
   }
 
   update(dt) {

@@ -26,7 +26,7 @@ export class KrakenView {
     this.arms = new Map(); // arm id -> { tentacle, pose }
     this.eye = 0;
     this.grabs = [];
-    this.wavers = Array.from({ length: 4 }, (_, i) => ({ arm: new Tentacle(view.scene), a: (i / 4) * TAU, up: 0 }));
+    this.wavers = Array.from({ length: 4 }, (_, i) => ({ arm: new Tentacle(view), a: (i / 4) * TAU, up: 0 }));
   }
 
   reset() {
@@ -39,7 +39,7 @@ export class KrakenView {
   }
 
   take() {
-    const t = this.pool.pop() || new Tentacle(this.view.scene);
+    const t = this.pool.pop() || new Tentacle(this.view);
     t.flash(0);
     t.show(true);
     return t;

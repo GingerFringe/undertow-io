@@ -35,7 +35,8 @@ export const cls = (e, v) => {
   if (e.className !== v) e.className = v;
 };
 
-export const num = n => Math.round(n).toLocaleString('en-US');
+/** 12,345. The browser's own way takes long to get ready, and the page needs this to start. */
+export const num = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 const FRESH = 450; // ms

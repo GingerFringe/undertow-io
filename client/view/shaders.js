@@ -76,6 +76,15 @@ T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment.re
     mix(texture2DCompare(shadowMap, sb + vec2(0., se.y), sz), texture2DCompare(shadowMap, sb + se, sz), sf.x), sf.y); }`,
 );
 
+/** See-through shapes that show from both sides, the far side first. Three.js would need two programs and two turns. */
+export function bothSides(geo) {
+  const all = Array.from(geo.index.array),
+    far = [];
+  for (let i = 0; i < all.length; i += 3) far.push(all[i], all[i + 2], all[i + 1]);
+  geo.setIndex(far.concat(all));
+  return geo;
+}
+
 /** For every pixel, how close the two nearest of some random spots are to being equally far: 0 is a wall between two cells. */
 function foamWalls(N) {
   const CELLS = 14,

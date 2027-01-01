@@ -27,6 +27,9 @@ import {
 const made = {},
   SIDES = [-1, 1];
 
+/** Whether that is quick, because it was built before. */
+export const isBuilt = kind => kind in made;
+
 /** { geo, turret, ty, tz }: turret is a second model that turns on its own, at that spot. */
 export function shipModel(kind) {
   if (made[kind]) return made[kind];

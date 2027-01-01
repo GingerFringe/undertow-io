@@ -22,6 +22,17 @@ export function count(step, ms) {
   tell({ step, from: done.from, ms });
 }
 
+// Instagram and others load a page before anybody taps the link, and often nobody does. Such a page never draws a frame.
+let seen = 0;
+/** Resolves as soon as somebody really looks at this page. */
+export async function look() {
+  const asked = performance.now();
+  await new Promise(requestAnimationFrame);
+  if (performance.now() - asked > 2000) seen = performance.now(); // it was loaded in advance
+}
+/** Milliseconds since somebody opened this page. */
+export const waited = () => performance.now() - seen;
+
 export function announce(profile) {
   if (secret()) return;
   const page = Math.random().toString(36).slice(2, 12).padEnd(4, '0');

@@ -60,6 +60,7 @@ function showSteps() {
     t.ms += s.ms;
   }
   const n = step => sum[step]?.n || 0,
+    seconds = step => `${(sum[step].ms / n(step) / 1000).toFixed(1)} seconds on average`,
     most = Math.max(1, n('opened'));
   $('steps').replaceChildren(
     ...Object.entries(STEP_NAMES).map(([step, name]) => {
@@ -75,9 +76,11 @@ function showSteps() {
     }),
   );
   $('wait').textContent = [
-    n('ready') && `The game was ready after ${(sum.ready.ms / n('ready') / 1000).toFixed(1)} seconds on average.`,
+    n('ready') && `The game was ready after ${seconds('ready')}.`,
+    n('left') && `${num(n('left'))} looked away or left before that, after ${seconds('left')}.`,
+    n('failed') && `On ${num(n('failed'))} devices it did not work.`,
     n('practiced') && `${num(n('practiced'))} practiced with bots.`,
-    'Counted since the afternoon of December 30, 2026.',
+    'Counted since December 30, 2026. Apps like Instagram load pages that nobody ever looks at. Those no longer count since January 1, 2027.',
   ]
     .filter(Boolean)
     .join(' ');

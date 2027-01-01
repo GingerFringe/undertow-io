@@ -6,59 +6,79 @@ import { BOWL } from '../../shared/sim/sea.js';
 import { C } from '../models/build.js';
 import { islandModel, rockModel } from '../models/land.js';
 import { solidMat } from '../models/materials.js';
+import { bothSides } from './shaders.js';
 
 const FLAGS = ['#d5553a', '#2f7de1', '#d99a3a', '#1fa67a', '#8a4bd6', '#e0568f'],
   BEAM = 170;
 
+/** The beam of a lighthouse. */
+function lighthouse() {
+  const g = new T.ConeGeometry(15, BEAM, 14, 1, true);
+  g.translate(0, -BEAM / 2, 0);
+  g.rotateX(-Math.PI / 2 - 0.05);
+  return new T.Mesh(
+    bothSides(g),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      vertexShader: `varying float vL;
+        void main() { vL = length(position) / ${BEAM}.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+      fragmentShader:
+        'varying float vL; void main() { gl_FragColor = vec4(vec3(1.,.78,.5) * .20 * pow(1. - vL, 2.2), 1.); }',
+    }),
+  );
+}
+
 export class Land {
   constructor(view) {
     this.view = view;
-    const { scene, sim } = view;
+    this.islands = []; // by harbor
     this.beams = [];
-    this.islands = sim.ports.map(p => {
-      const g = islandModel(p),
-        m = new T.Mesh(g.geo, solidMat(FLAGS[p.i]));
-      m.position.set(p.ix, 0, p.iz);
-      m.castShadow = m.receiveShadow = true;
-      scene.add(m);
-      this.beams.push(this.beam(g.light));
-      return m;
-    });
+    this.shine = lighthouse();
     this.rockMat = solidMat('#ffffff', { cut: true });
-    for (const o of sim.rocks) {
-      const m = new T.Mesh(rockModel(o), this.rockMat);
-      m.position.set(o.x, -BOWL * (1 - smooth(0, WORLD.bowl, Math.hypot(o.x, o.z))), o.z);
-      m.castShadow = m.receiveShadow = true;
-      scene.add(m);
-    }
+    const { ports, rocks } = view.sim,
+      spot = (x, z, r, build) => ({ x, z, r, build });
+    this.todo = [
+      ...ports.map(p => spot(p.ix, p.iz, p.ir, () => this.island(p))),
+      ...rocks.map(o => spot(o.x, o.z, o.r, () => this.rock(o))),
+    ];
   }
 
-  beam(light) {
-    const g = new T.ConeGeometry(15, BEAM, 14, 1, true);
-    g.translate(0, -BEAM / 2, 0);
-    g.rotateX(-Math.PI / 2 - 0.05);
-    const m = new T.Mesh(
-      g,
-      new T.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-        side: T.DoubleSide,
-        vertexShader: `varying float vL;
-          void main() { vL = length(position) / ${BEAM}.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-        fragmentShader:
-          'varying float vL; void main() { gl_FragColor = vec4(vec3(1.,.78,.5) * .20 * pow(1. - vL, 2.2), 1.); }',
-      }),
-    );
-    m.position.set(...light);
-    this.view.scene.add(m);
-    return m;
+  /** Build the next island or rock. seen: only one that is in sight. Returns whether there was any. */
+  more(seen) {
+    const i = this.todo.findIndex(o => !seen || this.view.inView(o.x, o.z, o.r, 2000));
+    if (i < 0) return false;
+    this.todo.splice(i, 1)[0].build();
+    return true;
+  }
+
+  island(p) {
+    const { geo, light } = islandModel(p),
+      m = new T.Mesh(geo, solidMat(FLAGS[p.i])),
+      beam = new T.Mesh(this.shine.geometry, this.shine.material);
+    m.position.set(p.ix, 0, p.iz);
+    m.castShadow = m.receiveShadow = true;
+    beam.position.set(...light);
+    this.islands[p.i] = m;
+    this.beams[p.i] = beam;
+    this.view.add(m, beam);
+  }
+
+  rock(o) {
+    const m = new T.Mesh(rockModel(o), this.rockMat);
+    m.position.set(o.x, -BOWL * (1 - smooth(0, WORLD.bowl, Math.hypot(o.x, o.z))), o.z);
+    m.castShadow = m.receiveShadow = true;
+    this.view.add(m);
   }
 
   /** In teams, harbors fly the color of the side they belong to. */
   reset() {
-    for (const p of this.view.sim.ports)
-      this.islands[p.i].material.userData.uFlag.value = C(p.team ? TEAMS[p.team].color : FLAGS[p.i]);
+    const { ports } = this.view.sim;
+    this.islands.forEach((m, i) => {
+      const { team } = ports[i];
+      m.material.userData.uFlag.value = C(team ? TEAMS[team].color : FLAGS[i]);
+    });
   }
 
   update(dt) {

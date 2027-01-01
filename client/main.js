@@ -8,7 +8,7 @@ import { Sim } from '../shared/sim/index.js';
 import { shipModel } from './models/ship.js';
 import { Input } from './input.js';
 import { Portal } from './portal.js';
-import { announce, count } from './presence.js';
+import { announce, count, waited } from './presence.js';
 import { Profile } from './profile.js';
 import { Reporter } from './reporter.js';
 import { OnlineSea } from './sea/online.js';
@@ -78,7 +78,6 @@ class App {
     this.sound = new Sound();
     this.view = view;
     this.view.sound = (name, x, z) => this.noise(name, x, z);
-    this.view.stage.on = true;
     this.studio = new Studio(this.view.renderer);
     this.sharp = new Sharpness(this.view);
     this.input = new Input(this);
@@ -244,12 +243,19 @@ class App {
     this.leave();
     this.sea = new PracticeSea(mode, { name: this.profile.captain, ...this.look }, this.hooks());
     // The sea calls back while it is being made, so this.sea was still empty then.
-    this.enter(this.sea.sim, true);
+    this.arrive(this.sea.sim, true);
+  }
+
+  /** Somebody quick can find a sea before everything in it can be drawn. */
+  arrive(sim, fresh) {
+    const { sea, view } = this;
+    if (view.whole) this.enter(sim, fresh);
+    else view.finish().then(() => sea === this.sea && this.enter(sim, fresh));
   }
 
   hooks(more) {
     return {
-      sea: (sim, fresh) => this.sea && this.enter(sim, fresh),
+      sea: (sim, fresh) => this.sea && this.arrive(sim, fresh),
       over: over => {
         this.over = over;
         this.offer = null;
@@ -566,22 +572,20 @@ class App {
 
   /* ---------- Every frame ---------- */
 
-  start(eager) {
+  async start(eager) {
     this.last = this.drawn = 0;
     this.dt = 0.016;
     this.title.open();
     this.portal.open();
-    requestAnimationFrame(now => {
-      this.frame(now);
-      count('ready', performance.now());
-      document.body.classList.remove('wait', 'eager'); // the real sea takes over from the picture
-      const code = this.followLink();
-      addEventListener('hashchange', () => this.phase === 'title' && this.followLink()); // pasted into this very tab
-      if (!eager()) return;
-      if (code) this.crew.join(code);
-      else this.sail(this.title.mode);
-    });
-    this.prepare();
+    this.frame(await new Promise(requestAnimationFrame));
+    count('ready', waited());
+    document.body.classList.remove('wait', 'eager'); // the real sea takes over from the picture
+    this.view.finish().then(() => this.prepare());
+    const code = this.followLink();
+    addEventListener('hashchange', () => this.phase === 'title' && this.followLink()); // pasted into this very tab
+    if (!eager()) return;
+    if (code) this.crew.join(code);
+    else this.sail(this.title.mode);
   }
 
   /** Build every ship while nothing else is going on, so a new kind never causes a hitch in a fight. */
@@ -594,7 +598,7 @@ class App {
         shipModel(kind);
         idle(next);
       };
-    setTimeout(() => idle(next), 1200);
+    setTimeout(() => idle(next), 500);
   }
 
   frame(now) {
@@ -680,7 +684,7 @@ export async function open(eager) {
       document.fonts.load('400 20px "Lilita One"').catch(() => {}),
     ]),
     app = new App(view, demo);
-  app.start(eager);
+  await app.start(eager);
   announce(app.profile);
   if (!PORTAL && load('dev', false)) (await import('./owner/panel.js')).start(app);
   if (new URLSearchParams(location.search).has('debug')) window.undertow = app;

@@ -2,7 +2,7 @@
 // before the game has loaded sets sail as soon as it has.
 /* global PORTAL */
 import { moveIn, moveOut } from './moving.js';
-import { count } from './presence.js';
+import { count, look, waited } from './presence.js';
 import { load } from './store.js';
 
 const $ = id => document.getElementById(id),
@@ -51,7 +51,11 @@ async function start() {
   const known = load('name', '') || load('seen', []).length;
   page.toggle('new', !known);
   if (known && !waiting) $('play').textContent = 'Set sail';
-  count('opened');
+  look().then(() => {
+    count('opened');
+    const left = () => document.hidden && page.contains('wait') && count('left', waited());
+    document.addEventListener('visibilitychange', left);
+  });
   const { open } = await import('./main.js').catch(again);
   if (history.state?.again) history.replaceState(null, '');
   await open(() => waiting);
@@ -59,6 +63,7 @@ async function start() {
 
 start().catch(err => {
   console.error(err);
+  count('failed', waited());
   $('failText').textContent = history.state?.again
     ? 'A part of it did not arrive. Check your connection and open this page again.'
     : `${err.message} Try another browser, or update this one.`;

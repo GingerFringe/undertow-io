@@ -57,7 +57,7 @@ const euler = new T.Euler(),
   matrix = new T.Matrix4();
 
 export class Particles {
-  constructor(scene) {
+  constructor(view) {
     const g = new T.BufferGeometry();
     for (const [name, n] of [
       ['position', 3],
@@ -92,7 +92,7 @@ export class Particles {
     this.wood.count = 0;
     this.planks = Array.from({ length: PLANKS }, () => ({ t: 1, life: 0 }));
     this.next = 0;
-    scene.add(this.points, this.wood);
+    view.add(this.points, this.wood);
   }
 
   /** from, to: size at birth and death. g: gravity. drag. glow: a spark of light. */

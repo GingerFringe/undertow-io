@@ -151,16 +151,8 @@ function duck() {
   return b.done();
 }
 
-/** One model per kind of cargo, in the order of LOOT in shared/rules.js. */
-export const cargoModels = () => [
-  barrelCargo(),
-  raftOfCrates(),
-  brokenBoat(),
-  treasureHulk(),
-  relic(),
-  pearl(),
-  duck(),
-];
+/** What builds each kind of cargo, in the order of LOOT in shared/rules.js. */
+export const CARGO = [barrelCargo, raftOfCrates, brokenBoat, treasureHulk, relic, pearl, duck];
 
 /** An attack boat, or a ghost boat. Its sail takes its owner's color. */
 export function skiffModel() {

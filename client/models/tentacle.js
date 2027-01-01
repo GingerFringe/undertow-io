@@ -56,7 +56,7 @@ for (let i = 0; i < ALONG; i++)
   }
 
 export class Tentacle {
-  constructor(scene) {
+  constructor(view) {
     const n = (ALONG + 1) * RING,
       g = new T.BufferGeometry(),
       arm = new Float32Array(n * 2);
@@ -71,7 +71,7 @@ export class Tentacle {
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     this.path = new Float32Array((ALONG + 1) * 4); // x, y, z, radius
-    scene.add(this.mesh);
+    view.add(this.mesh);
   }
 
   /**
