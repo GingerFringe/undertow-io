@@ -18,5 +18,7 @@
     ]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HarborObject", "SeaObject"] }],
+  // The game's client ID at Google, for "Sign in with Google". Public: every browser that signs in sees it.
+  "vars": { "GOOGLE_ID": "1082883458378-ca5pr4loq36f8dsmcdjpbpv2v78atkkp.apps.googleusercontent.com" },
   "observability": { "enabled": true }
 }
