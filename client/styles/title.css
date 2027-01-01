@@ -190,6 +190,17 @@ button.purse:hover,
 #toBoards {
   display: none;
 }
+#toAccount {
+  background: var(--gold);
+  color: var(--deep);
+}
+#toAccount:hover {
+  background: #ffdc85;
+}
+#toAccount svg {
+  width: 20px;
+  fill: currentColor;
+}
 
 /* The captain's papers: a light sheet, the only light thing on the page. */
 #papers {
@@ -776,7 +787,8 @@ li.done .pay {
     padding: 0 9px;
     font-size: 15px;
   }
-  #top .purse span {
+  #top .purse span,
+  #toAccount span {
     display: none;
   }
   #papers {

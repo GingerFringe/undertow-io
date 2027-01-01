@@ -102,6 +102,7 @@ export class Title {
 
   async refresh() {
     this.news();
+    await this.app.account.arrive();
     await this.app.profile.refresh();
     const { top } = this.app.profile;
     if (top && !top.week.length) this.list = 'top';
@@ -116,6 +117,7 @@ export class Title {
       n = top?.online || 0;
     text($('coins'), num(me.coins));
     this.app.shop.signs();
+    this.app.account.signs();
     text($('rankName'), `Rank ${r.n} ${r.title}`);
     text($('rankNext'), `${num(r.to - me.fame)} fame to go`);
     $('rankLine').lastElementChild.style.setProperty('--v', ((me.fame - r.from) / (r.to - r.from)) * 100 + '%');

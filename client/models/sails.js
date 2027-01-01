@@ -259,6 +259,42 @@ const ART = {
     g.fillStyle = '#000';
     for (const x of [88, 128, 168]) dot(g, x, 104, 8);
   },
+  compass(g) {
+    // A compass rose: a ring, eight points, and a bigger one up to the north
+    const point = (a, long, wide) => {
+      for (const side of [-1, 1]) {
+        g.fillStyle = side > 0 ? '#fff' : '#8a8a8a';
+        g.beginPath();
+        g.moveTo(128, 122);
+        g.lineTo(128 + Math.sin(a + side * 0.785) * wide, 122 + Math.cos(a + side * 0.785) * wide);
+        g.lineTo(128 + Math.sin(a) * long, 122 + Math.cos(a) * long);
+        g.fill();
+      }
+    };
+    g.lineWidth = 7;
+    g.beginPath();
+    g.arc(128, 122, 74, 0, TAU);
+    g.stroke();
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(128, 122, 62, 0, TAU);
+    g.stroke();
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * TAU;
+      line(
+        g,
+        [
+          [128 + Math.sin(a) * 62, 122 + Math.cos(a) * 62],
+          [128 + Math.sin(a) * 74, 122 + Math.cos(a) * 74],
+        ],
+        3,
+      );
+    }
+    for (let i = 0; i < 4; i++) point(((i + 0.5) / 4) * TAU, 66, 17);
+    for (let i = 0; i < 4; i++) point((i / 4) * TAU, i ? 94 : 116, 26);
+    g.fillStyle = '#000';
+    dot(g, 128, 122, 9);
+  },
   bolts(g) {
     const bolt = (x, y, k) => {
       g.beginPath();

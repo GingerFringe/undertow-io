@@ -4,7 +4,7 @@ import { MEDALS, rankOf } from '../../shared/rewards.js';
 import { headStart } from '../../shared/rules.js';
 import { SHIPS } from '../../shared/ships.js';
 import { nextSkin } from '../../shared/skins.js';
-import { $, clock, el, num, openDialog, show, text } from './dom.js';
+import { $, button, clock, el, num, openDialog, show, text } from './dom.js';
 import { goalRow } from './title.js';
 
 const ordinal = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
@@ -103,6 +103,7 @@ export class Results {
     box.replaceChildren(
       el('div', 'total', el('i', 'coin'), total, el('span', 'dim', `${num(pay.me.coins)} in your purse`)),
       this.saving(pay.me),
+      this.keep(),
       rankRow(pay.me.fame, pay.fame),
       el('ul', 'parts', ...pay.parts.map(([why, n]) => el('li', '', el('span', '', why), el('b', 'num', '+' + n)))),
       ...(medals.length
@@ -112,6 +113,18 @@ export class Results {
     );
     this.count(total, pay.coins);
     if (pay.coins) app.sound.play('coins');
+  }
+
+  /** Guests can keep what they earned. */
+  keep() {
+    const { account } = this.app;
+    if (!account.offers) return '';
+    return el(
+      'p',
+      'keep',
+      'These coins are only on this device.',
+      button('', 'Sign in to keep them', () => account.open()),
+    );
   }
 
   /** How close the next skin is. */

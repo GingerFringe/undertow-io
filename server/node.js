@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { TICK } from '../shared/protocol.js';
+import { openDoor } from './door.js';
 import { Harbor } from './harbor.js';
 import { Room } from './room.js';
 import { openTill } from './till.js';
@@ -48,7 +49,7 @@ export function startServer({ port = 8080, host = '0.0.0.0', data = 'data/harbor
       if (!prepared.has(q)) prepared.set(q, db.prepare(q));
       return prepared.get(q).all(...a);
     },
-    harbor = new Harbor(sql, undefined, undefined, openTill(process.env)),
+    harbor = new Harbor(sql, undefined, undefined, openTill(process.env), openDoor(process.env)),
     rooms = new Map(),
     files = readSite(site || join(dirname(fileURLToPath(import.meta.url)), '../dist'));
 

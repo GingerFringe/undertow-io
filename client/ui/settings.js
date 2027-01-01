@@ -80,6 +80,7 @@ export class Settings {
           ...(app.input.touch ? THUMBS : KEYS).flatMap(([k, what]) => [el('dt', '', k), el('dd', '', what)]),
         ),
       ),
+      this.account(),
       code,
       this.group(
         'About',
@@ -156,6 +157,12 @@ export class Settings {
       }
     });
     return b;
+  }
+
+  /** Signing in with Google, or out again. */
+  account() {
+    const rows = this.app.account.settings();
+    return rows ? this.group('Your account', ...rows) : '';
   }
 
   /** The private code that carries coins and skins to another device. */

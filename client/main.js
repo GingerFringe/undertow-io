@@ -16,6 +16,7 @@ import { PracticeSea } from './sea/practice.js';
 import { Sharpness } from './sharpness.js';
 import { Sound } from './sound.js';
 import { load, save } from './store.js';
+import { Account } from './ui/account.js';
 import { Choose } from './ui/choose.js';
 import { Crew } from './ui/crew.js';
 import { Deal } from './ui/deal.js';
@@ -91,6 +92,7 @@ class App {
     this.guide = new Guide(this);
     this.settings = new Settings(this);
     this.crew = new Crew(this);
+    this.account = new Account(this);
     this.yard = new Yard(this);
     this.shop = new Shop(this);
     this.title = new Title(this);

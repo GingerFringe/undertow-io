@@ -37,8 +37,8 @@ export class Yard {
   }
 
   draw() {
-    const { studio, profile, shop } = this.app,
-      onSale = SKINS.filter(s => !s.cost || shop.isOpen || ownsSkin(profile.me, s.id));
+    const { studio, profile, shop, account } = this.app,
+      onSale = SKINS.filter(s => (!s.cost || shop.isOpen || ownsSkin(profile.me, s.id)) && !account.hides(s));
     shop.signs();
     $('skins').replaceChildren(
       ...onSale.map(s => {
@@ -86,22 +86,25 @@ export class Yard {
       );
     }
     text($('skinName'), s.name);
-    const count = s.earn && !own ? ` You have ${num(me.stats[s.earn] || 0)} of ${s.need}.` : '';
+    const signIn = s.earn === 'signed' && !own,
+      count = s.earn && !own && !signIn ? ` You have ${num(me.stats[s.earn] || 0)} of ${s.need}.` : '';
     text($('skinTip'), problem || s.tip + count);
-    go.disabled = worn || (!own && (!!s.earn || (short && !s.cost)));
+    go.disabled = worn || (!own && !signIn && (!!s.earn || (short && !s.cost)));
     text(
       go,
       worn
         ? 'Wearing'
         : own
           ? 'Wear it'
-          : s.earn
-            ? 'Locked'
-            : short
-              ? s.cost
-                ? 'Get rubies'
-                : `${num(s.price - me.coins)} coins short`
-              : `Buy for ${num(s.cost || s.price)}${s.cost ? ' rubies' : ''}`,
+          : signIn
+            ? 'Sign in'
+            : s.earn
+              ? 'Locked'
+              : short
+                ? s.cost
+                  ? 'Get rubies'
+                  : `${num(s.price - me.coins)} coins short`
+                : `Buy for ${num(s.cost || s.price)}${s.cost ? ' rubies' : ''}`,
     );
   }
 
@@ -110,6 +113,7 @@ export class Yard {
       { me } = app.profile,
       buying = !ownsSkin(me, trying),
       { cost } = SKIN[trying];
+    if (buying && SKIN[trying].earn === 'signed') return app.account.open();
     if (buying && cost > (me.credits || 0)) return app.shop.open();
     $('skinGo').disabled = true;
     let problem;

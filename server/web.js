@@ -82,6 +82,8 @@ export function connect(ws, room, { ads, from }) {
   ws.addEventListener('error', leave);
 }
 
+const RARE = ['pay', 'signin']; // nobody needs these often
+
 /** Answer /api/... requests. harbor.api returns null for anything it does not know. */
 export async function answer(request, harbor, ip) {
   const origin = request.headers.get('origin'),
@@ -106,10 +108,10 @@ export async function answer(request, harbor, ip) {
       return json({ ok: false }, 500);
     }
   }
-  if (!allow(ip, 60, 60) || (path === 'pay' && !allow(ip + path, 10, 300))) return json({ error: 'slow' }, 429);
+  if (!allow(ip, 60, 60) || (RARE.includes(path) && !allow(ip + path, 10, 300))) return json({ error: 'slow' }, 429);
   let body = {};
   if (request.method === 'POST') {
-    body = plain(await read(request, 8000), 2000);
+    body = plain(await read(request, 8000), path === 'signin' ? 6000 : 2000); // a note from Google is long
     if (!body) return json({ error: 'bad' }, 400);
   } else if (path !== 'top') return json({ error: 'bad' }, 405);
   try {

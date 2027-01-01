@@ -76,7 +76,8 @@ const SEARCH = /(^|\.)(google|bing|duckduckgo|yahoo|ecosia|brave|yandex|startpag
   ],
   // What ad networks add to a link by themselves.
   CLICKS = { ttclid: 'tiktok-ad', gclid: 'google-ad', gbraid: 'google-ad', wbraid: 'google-ad' },
-  OURS = /(^|\.)undertow(io\.com|game\.workers\.dev)$/;
+  // Our own pages, and Google's page for signing in, which people only visit on the way back to us.
+  OURS = /(^|\.)undertow(io\.com|game\.workers\.dev)$|^accounts\.google\./;
 
 /** The word for a web address, or '' when there is none, or when it is our own. */
 export function siteOf(address) {

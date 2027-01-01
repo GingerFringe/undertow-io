@@ -402,6 +402,84 @@ input[type='range'] {
   border-radius: 4px;
   background: linear-gradient(var(--gold), var(--gold)) 0 / var(--v) 100% no-repeat #ffffff24;
 }
+.keep {
+  width: 100%;
+  font-size: 15px;
+  color: var(--dim);
+}
+.keep button {
+  min-height: 40px;
+  padding: 0 6px;
+  background: none;
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Signing in */
+#account {
+  max-width: min(460px, calc(100vw - 24px));
+}
+#account h2 {
+  font-size: clamp(27px, 5vw, 34px);
+}
+#account .dim {
+  font-size: 14px;
+}
+#accountGift {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+}
+#accountGift div {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  height: 128px;
+  border-radius: 18px;
+  background: #06303a;
+  font-size: 15px;
+}
+#accountGift .coin {
+  width: 40px;
+  height: 40px;
+}
+#accountGift b {
+  font-size: 34px;
+  line-height: 1.1;
+  color: var(--gold);
+}
+#accountGift .pic {
+  width: 112px;
+  height: 84px;
+}
+/* The colors, letters and distances are Google's. */
+.google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 16px 0 14px;
+  border: 1px solid #747775;
+  border-radius: 23px;
+  background: #fff;
+  color: #1f1f1f;
+  font:
+    500 16px/1.25 'Google Sans',
+    Roboto,
+    Arial,
+    sans-serif;
+}
+.google:hover {
+  background: #f3f6fb;
+}
+.google svg {
+  width: 20px;
+  height: 20px;
+  margin-right: 10px;
+}
+
 .rankup {
   display: grid;
   grid-template-columns: auto 1fr;

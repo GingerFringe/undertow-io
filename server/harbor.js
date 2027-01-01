@@ -1,5 +1,6 @@
 // Everything that outlives a match: captains, coins, fame, skins, goals, the top 10, and the list of open seas.
 // Data lives in SQLite. The "sql" function is given by the host (see cloudflare.js and node.js).
+import { SIGN_IN_COINS, fingerprint, nonceFor } from '../shared/account.js';
 import { pick } from '../shared/math.js';
 import { MODES } from '../shared/modes.js';
 import {
@@ -27,6 +28,7 @@ const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, so codes never spell anyth
 const STALE = 50e3; // a sea that has not reported for this long is gone
 const TOKEN = /^[0-9A-Z]{20}$/;
 const DARES_LAST = 60 * 864e5; // a challenge is forgotten after two months
+const GUESTS = 5; // an account takes in the coins of this many captains, so nobody collects them on purpose
 
 // stamps: days sailed on the seven-day card, and the last of them. sailed: the logbook. last: see numbers.js.
 // voyage: the last one that counted, to challenge a friend with. rival: the challenge to beat, see "Challenges".
@@ -49,13 +51,37 @@ const newProfile = () => ({
   rival: null,
 });
 
+/** Somebody signs in on a device where they already sailed as a guest: p keeps the best of both. */
+function takeIn(p, guest) {
+  const most = (a, b) =>
+    Object.fromEntries([...Object.keys(a), ...Object.keys(b)].map(k => [k, Math.max(a[k] || 0, b[k] || 0)]));
+  p.guests = (p.guests || 0) + 1;
+  if (p.guests <= GUESTS) p.coins += guest.coins;
+  p.credits += guest.credits; // paid for with real money, so always
+  p.noads ||= guest.noads;
+  p.best = Math.max(p.best, guest.best);
+  p.fame = Math.max(p.fame, guest.fame);
+  p.last = Math.max(p.last, guest.last);
+  // The most, not the sum: every medal on the way has been paid already.
+  p.stats = most(p.stats, guest.stats);
+  p.skins = [...new Set([...p.skins, ...guest.skins])];
+  p.sailed = [...new Set([...p.sailed, ...guest.sailed])];
+  if (p.goals.day === guest.goals.day) p.goals.got = p.goals.got.map((n, i) => Math.max(n, guest.goals.got[i]));
+  if (guest.stamps.day > p.stamps.day) p.stamps = guest.stamps;
+  p.name ||= guest.name;
+  p.skin ||= guest.skin;
+  p.voyage = guest.voyage || p.voyage;
+  p.rival ||= guest.rival;
+}
+
 export class Harbor {
-  /** till: takes payments, see till.js. Without one the shop is closed. */
-  constructor(sql, now = Date.now, owner = OWNER, till = null) {
+  /** till: takes payments, see till.js. Without one the shop is closed. door: signs people in, see door.js. */
+  constructor(sql, now = Date.now, owner = OWNER, till = null, door = null) {
     this.sql = sql;
     this.now = now;
     this.owner = owner;
     this.till = till;
+    this.door = door;
     this.top = this.week = null;
     sql(
       'CREATE TABLE IF NOT EXISTS captains (id TEXT PRIMARY KEY, name TEXT, best INTEGER, data TEXT, seen INTEGER) WITHOUT ROWID',
@@ -74,16 +100,30 @@ export class Harbor {
     sql(
       'CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, captain TEXT, pack TEXT, credits INTEGER, payment TEXT, state TEXT, at INTEGER) WITHOUT ROWID',
     );
+    // Who signed in, and which devices sail as that captain. Every id here is a fingerprint.
+    sql('CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, captain TEXT, at INTEGER) WITHOUT ROWID');
+    sql('CREATE INDEX IF NOT EXISTS accounts_captain ON accounts (captain)');
+    sql('CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, captain TEXT) WITHOUT ROWID');
+    sql('CREATE INDEX IF NOT EXISTS devices_captain ON devices (captain)');
     this.numbers = new Numbers(sql, now);
   }
 
   /* ---------- Captains ---------- */
 
-  /** The server never keeps the private code itself, only a fingerprint of it. */
+  /** What a device's private code stands for, or null when it is none. */
+  async deviceOf(token) {
+    return typeof token === 'string' && TOKEN.test(token) ? fingerprint('undertow', token) : null;
+  }
+
+  /** The captain a device sails as. Without an account the two are the same. */
+  captainOf(device) {
+    const [row] = this.sql('SELECT captain FROM devices WHERE id = ?', device);
+    return row ? row.captain : device;
+  }
+
   async idFor(token) {
-    if (typeof token !== 'string' || !TOKEN.test(token)) return null;
-    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('undertow:' + token));
-    return [...new Uint8Array(hash).slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
+    const device = await this.deviceOf(token);
+    return device && this.captainOf(device);
   }
 
   load(id) {
@@ -110,7 +150,7 @@ export class Harbor {
 
   /** The player's own view of their profile. */
   view(p) {
-    return { ...p, rival: this.rivalOf(p), shop: !!this.till || !!p.dev };
+    return { ...p, rival: this.rivalOf(p), shop: !!this.till || !!p.dev, google: this.door?.client || '' };
   }
 
   async me(token) {
@@ -127,7 +167,65 @@ export class Harbor {
     this.sql('DELETE FROM captains WHERE id = ?', id);
     this.sql('DELETE FROM weeks WHERE id = ?', id);
     this.sql('DELETE FROM dares WHERE captain = ?', id);
+    this.sql('DELETE FROM accounts WHERE captain = ?', id);
+    this.sql('DELETE FROM devices WHERE captain = ?', id);
     this.top = this.week = null;
+    return { gone: true };
+  }
+
+  /* ---------- Accounts ---------- */
+
+  /**
+   * Google says who this is. The first time, this device's captain becomes the account's. After that, the account's
+   * captain takes in what this device's captain has. how: first, back, or joined when there was something to take in.
+   */
+  async signIn({ token, note }) {
+    const device = await this.deviceOf(token);
+    if (!device || !this.door) return { error: device ? 'closed' : 'badcode' };
+    const number = await this.door.who(note, await nonceFor(token), this.now());
+    if (!number) return { error: 'refused' };
+    const account = await fingerprint('google', number),
+      here = this.captainOf(device); // nothing may wait from here on, so that two devices never get in each other's way
+    if (here === this.owner) return { error: 'owner' };
+    const [known] = this.sql('SELECT captain FROM accounts WHERE id = ?', account),
+      [taken] = this.sql('SELECT 1 AS yes FROM accounts WHERE captain = ?', here),
+      captain = known?.captain || (taken ? account : here),
+      p = this.load(captain);
+    let how = known ? 'back' : 'first';
+    if (!known) {
+      this.sql('INSERT INTO accounts (id, captain, at) VALUES (?, ?, ?)', account, captain, this.now());
+      p.stats.signed = 1;
+      p.coins += SIGN_IN_COINS;
+    } else if (!taken && here !== captain && this.sql('SELECT 1 FROM captains WHERE id = ?', here).length) {
+      takeIn(p, this.load(here));
+      this.handOver(here, captain);
+      how = 'joined';
+    }
+    this.save(captain, p);
+    this.sql('DELETE FROM devices WHERE id = ?', device);
+    if (captain !== device) this.sql('INSERT INTO devices (id, captain) VALUES (?, ?)', device, captain);
+    this.top = this.week = null;
+    return { ...this.view(p), how };
+  }
+
+  /** Everything kept under one captain's id goes to another's. */
+  handOver(from, to) {
+    this.sql(
+      'INSERT INTO weeks (week, id, name, best) SELECT week, ?, name, best FROM weeks WHERE id = ? ON CONFLICT (week, id) DO UPDATE SET best = MAX(best, excluded.best)',
+      to,
+      from,
+    );
+    this.sql('DELETE FROM weeks WHERE id = ?', from);
+    for (const list of ['dares', 'orders', 'devices'])
+      this.sql(`UPDATE ${list} SET captain = ? WHERE captain = ?`, to, from);
+    this.sql('DELETE FROM captains WHERE id = ?', from);
+  }
+
+  /** This device is on its own again. Its page makes up a new private code. */
+  async signOut(token) {
+    const device = await this.deviceOf(token);
+    if (!device) return { error: 'badcode' };
+    this.sql('DELETE FROM devices WHERE id = ?', device);
     return { gone: true };
   }
 
@@ -168,6 +266,7 @@ export class Harbor {
 
   /** A voyage ended: pay coins, move everything along that takes many voyages, and keep the best score. */
   finish(id, v) {
+    id = this.captainOf(id); // they may have signed in since
     const p = this.load(id),
       parts = coinsFor(v, p.best),
       before = { ...p.stats },
@@ -271,12 +370,13 @@ export class Harbor {
   /** Teams: everyone on the winning side gets coins, right away. */
   tide(ids, won) {
     return ids.map(id => {
-      const p = this.load(id);
+      const captain = this.captainOf(id),
+        p = this.load(captain);
       p.streak = won ? p.streak + 1 : 0;
       const coins = won ? TIDE_COINS + streakCoins(p.streak) : 0;
       p.coins += coins;
       if (won) p.stats.tides = (p.stats.tides || 0) + 1;
-      this.save(id, p);
+      this.save(captain, p);
       return { id, coins, streak: p.streak, total: p.coins };
     });
   }
@@ -344,6 +444,7 @@ export class Harbor {
   deliver({ id, client_reference_id: captain, metadata, payment_intent }) {
     const pack = Object.hasOwn(PACK, metadata?.pack ?? '') && PACK[metadata.pack];
     if (!pack || !/^[0-9a-f]{32}$/.test(captain)) throw new Error(`Paid, but for what? ${id}`);
+    captain = this.captainOf(captain); // they may have signed in since
     const [fresh] = this.sql(
       'INSERT INTO orders (id, captain, pack, credits, payment, state, at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id',
       id,
@@ -398,7 +499,7 @@ export class Harbor {
    * to a captain (to: that captain's own code).
    */
   async rule({ key, do: what, id, to, coins, credits }) {
-    if ((await this.idFor(key)) !== this.owner) return { error: 'locked' };
+    if ((await this.deviceOf(key)) !== this.owner) return { error: 'locked' };
     if (what === 'orders') return { orders: this.orders() };
     if (what === 'give') id = await this.idFor(to);
     if (what !== 'list') {
@@ -426,7 +527,7 @@ export class Harbor {
 
   /** How many people visit and play. Only for the owner. */
   async stats(key) {
-    return (await this.idFor(key)) === this.owner ? this.numbers.all(this.crowd().online) : { error: 'locked' };
+    return (await this.deviceOf(key)) === this.owner ? this.numbers.all(this.crowd().online) : { error: 'locked' };
   }
 
   /* ---------- Challenges ---------- */
@@ -558,6 +659,8 @@ export class Harbor {
     if (path === 'me') return this.me(body.token);
     if (path === 'stats') return this.stats(body.key);
     if (path === 'forget') return this.forget(body.token);
+    if (path === 'signin') return this.signIn(body);
+    if (path === 'signout') return this.signOut(body.token);
     if (path === 'dare') return this.dares(body);
     if (path === 'pay') return this.pay(body);
     if (path === 'quiet') return this.quiet(body.token);

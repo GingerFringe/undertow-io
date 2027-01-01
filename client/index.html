@@ -68,6 +68,12 @@
         <button id="toBoards" class="chip">Top 10</button>
         <button id="toGuide" class="chip">Ships</button>
         <button id="toSettings" class="chip">Settings</button>
+        <button id="toAccount" class="chip" aria-label="Sign in" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10m0 2c-5 0-9 2.7-9 6v2h18v-2c0-3.3-4-6-9-6" />
+          </svg>
+          <span>Sign in</span>
+        </button>
       </nav>
 
       <form id="papers" autocomplete="off">
@@ -270,6 +276,17 @@
       </form>
       <p id="crewError" class="error" role="alert"></p>
       <p class="dim">Private seas are for fun: they do not pay coins or count for the top 10.</p>
+    </dialog>
+
+    <dialog id="account">
+      <h2>Your captain, on every device</h2>
+      <p>Sign in once, and your coins, skins and scores follow you to any phone or computer.</p>
+      <div id="accountGift"></div>
+      <div id="accountGo"></div>
+      <p class="dim">
+        Google only tells us the number of your account. We never get your name, email address or picture.
+      </p>
+      <button id="accountX" class="alt">Not now</button>
     </dialog>
 
     <dialog id="notice">

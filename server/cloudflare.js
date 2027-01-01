@@ -1,6 +1,7 @@
 // Runs the game on Cloudflare. One "harbor" object keeps profiles and scores; every sea is an object of its own.
 import { DurableObject } from 'cloudflare:workers';
 import { TICK } from '../shared/protocol.js';
+import { openDoor } from './door.js';
 import { Harbor } from './harbor.js';
 import { Room } from './room.js';
 import { openTill } from './till.js';
@@ -9,7 +10,8 @@ import { HEADERS, aboard, allow, answer, connect, dareCode, dress, roomCode, sam
 export class HarborObject extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.harbor = new Harbor((q, ...a) => ctx.storage.sql.exec(q, ...a).toArray(), undefined, undefined, openTill(env));
+    const sql = (q, ...a) => ctx.storage.sql.exec(q, ...a).toArray();
+    this.harbor = new Harbor(sql, undefined, undefined, openTill(env), openDoor(env));
   }
   api(path, body) {
     return this.harbor.api(path, body);

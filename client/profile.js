@@ -132,10 +132,27 @@ export class Profile {
     this.me = me;
   }
 
+  /** note: what Google's page sent along. Returns the captain from now on, and how that came about. */
+  async signIn(note) {
+    const me = await this.ask('signin', { token: this.token, note });
+    if (me.error) return me;
+    this.me = me;
+    if (me.name && me.name !== 'Captain') this.setName(me.name);
+    return me;
+  }
+
+  /** This device starts over with a new code. The captain stays with the account. */
+  async signOut() {
+    const { gone } = await this.ask('signout', { token: this.token });
+    return !!gone && this.blankPage();
+  }
+
   /** Erase this captain on the server and on this device, and start over with a new code. */
   async forget() {
     const { gone } = await this.ask('forget', { token: this.token });
-    if (!gone) return false;
+    return !!gone && this.blankPage();
+  }
+  blankPage() {
     save('token', '');
     save('name', '');
     return true;
