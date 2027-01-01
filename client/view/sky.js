@@ -91,6 +91,8 @@ export class Sky {
   }
 
   photograph(renderer) {
+    if (this.taken) return;
+    this.taken = true;
     new T.CubeCamera(1, 200, this.photo.target).update(renderer, this.photo.scene);
   }
 

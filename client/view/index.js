@@ -42,13 +42,13 @@ async function inSteps(steps) {
 export class View {
   /**
    * Takes a moment on a phone, so it happens in steps. In between, the page can answer a tap. First comes only what the
-   * title page shows, see finish() for the rest.
+   * title page shows, see finish() for the rest. hurry(): whether nobody is going to look at the title page. Then the
+   * graphics chip can get everything ready in one go.
    */
-  static async open(canvas, sim, tier) {
+  static async open(canvas, sim, tier, hurry) {
     const view = new View(canvas, sim);
     await inSteps(view.picture(tier));
-    await view.settle();
-    view.sky.photograph(view.renderer);
+    await view.settle(hurry());
     // These show nothing yet, so the graphics chip gets to them in finish().
     view.marks = new Marks(view);
     view.kraken = new KrakenView(view);
@@ -70,7 +70,8 @@ export class View {
   constructor(canvas, sim) {
     Object.assign(this, { canvas, sim, t: 0, focus: null, share: 1 });
     this.whole = false;
-    this.waiting = []; // things the graphics chip cannot draw yet
+    this.waiting = []; // things the graphics chip does not know yet
+    this.coming = []; // it is getting these ready
     this.sound = () => {}; // (name, x, z) is called for noises only the picture knows about, like thunder
     const r = (this.renderer = new T.WebGLRenderer({ canvas, antialias: true, stencil: false }));
     if (!r.capabilities.isWebGL2) throw new Error('This game needs WebGL 2.');
@@ -138,12 +139,15 @@ export class View {
     this.waiting.push({ thing, scene });
   }
 
-  /** Get the programs ready for everything that waits. */
-  async settle() {
+  /** Get the programs ready for everything that waits. later: do not wait for them, there is more to come. */
+  async settle(later) {
     const all = this.waiting.splice(0);
     await inSteps(this.compile(all));
+    this.coming.push(...all);
+    if (later) return;
     await this.programs();
-    for (const { thing, show } of all) if (show) this.scene.add(thing);
+    for (const { thing, show } of this.coming.splice(0)) if (show) this.scene.add(thing);
+    this.sky.photograph(this.renderer);
   }
 
   *compile(all) {

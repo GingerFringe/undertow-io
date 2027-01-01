@@ -6,6 +6,7 @@ import { PAPERS } from '../client/papers.js';
 import { HEADERS, NOT_GAMEPIX } from '../server/web.js';
 import { MODES } from '../shared/modes.js';
 import { SHIPS, TIERS } from '../shared/ships.js';
+import { slimThree } from './three.js';
 
 // "homepage" in package.json is the game's real address. Shared links only show the cover picture with the full address,
 // copies on game sites play on the server there, and visitors of older addresses are sent there.
@@ -22,31 +23,6 @@ const FIRST = {
     </script>
     <script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"></script>`,
 };
-
-// Three.js 0.147 waits for each graphics program before it begins the next one. Later versions first ask a program for its
-// uniforms when it is used, so the graphics chip can prepare many at once. This brings that here.
-const LIST = 'materialProperties.uniformsList',
-  THREE = [
-    [/const progUniforms = program\.getUniforms\(\);\s+const uniformsList = .+;/, ''],
-    [`${LIST} = uniformsList;`, `${LIST} = null;`],
-    ...Array(2).fill([
-      `upload( _gl, ${LIST}, m_uniforms`,
-      `upload( _gl, ${LIST} ||= WebGLUniforms.seqWithValue( p_uniforms.seq, m_uniforms ), m_uniforms`,
-    ]),
-  ],
-  inParallel = {
-    name: 'three-in-parallel',
-    setup: ({ onLoad }) =>
-      onLoad({ filter: /three\.module\.js$/ }, ({ path }) => {
-        let contents = readFileSync(path, 'utf8');
-        for (const [from, to] of THREE) {
-          const next = contents.replace(from, to);
-          if (next === contents) throw new Error(`Three.js has changed: ${from} is not in it.`);
-          contents = next;
-        }
-        return { contents };
-      }),
-  };
 
 /** The public guide, which also helps people find the game in a search. Modes and ships come from the game itself. */
 function howToPlay() {
@@ -77,7 +53,7 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
     chunkNames: '[name]-[hash]',
     assetNames: '[name]-[hash]',
     loader: { '.woff2': 'file', '.webp': 'file' },
-    plugins: [inParallel],
+    plugins: [slimThree],
     legalComments: 'none',
     metafile: true,
     logLevel: 'warning',
@@ -88,9 +64,14 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
     early = files
       .map(([f]) => f.slice(out.length + 1))
       .filter(f => f.endsWith('.js') && f !== named('client/start.js', '.js')),
+    // Inside the page, so there is something to see one round trip earlier.
+    sheet = `${out}/${named('client/styles/main.css', '.css')}`,
+    styles = readFileSync(sheet, 'utf8')
+      .replace(/url\(("?)\.\//g, 'url($1assets/')
+      .trim(),
     page = readFileSync('client/index.html', 'utf8')
       .replace(/(<\w+ id="(flags|modes|modeTip)"[^>]*>)/g, (tag, _, id) => tag + PAPERS[id])
-      .replace('styles/main.css', named('client/styles/main.css', '.css'))
+      .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${styles}</style>`)
       .replace('start.js', named('client/start.js', '.js'))
       .replace(
         '</head>',
@@ -111,6 +92,7 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
     .replace(/ *<meta\s+(property="og|name="twitter)[^>]*>\n/g, '')
     .replace(/<script type="application\/ld\+json">.*?<\/script>/s, FIRST[portal] || '');
   writeFileSync(`${out}/index.html`, portal ? copy : page);
+  rmSync(sheet);
   cpSync('client/public', out, { recursive: true });
   if (portal) rmSync(`${out}/cover.jpg`);
   if (portal) rmSync(`${out}/shop-terms.html`); // game sites allow no shops

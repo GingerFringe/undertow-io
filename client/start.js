@@ -1,14 +1,14 @@
 // The first code that runs. The title page is already on screen, so it has to work at once. Name, sails and mode can be
 // chosen right away. Any other button remembers the tap, and does its work as soon as the game has loaded.
 /* global PORTAL */
+import { lookAhead } from './ahead.js';
 import { moveIn, moveOut } from './moving.js';
 import { count, look, waited } from './presence.js';
 import { load, save } from './store.js';
 
 const $ = id => document.getElementById(id),
   page = document.body.classList;
-let waiting = false, // to set sail
-  tapped = null; // another button
+const early = { waiting: 0, tapped: null }; // waiting: when somebody asked to set sail. tapped: another button
 
 /** The game reads the choices from the same place, client/store.js, and then takes over. */
 function choices(id, name, mark) {
@@ -32,21 +32,22 @@ $('name').oninput = () => save('name', $('name').value.trim());
 
 for (const b of document.querySelectorAll('#top button, .more button, #dareX'))
   b.onclick = () => {
-    tapped?.classList.remove('asked');
-    tapped = b;
+    early.tapped?.classList.remove('asked');
+    early.tapped = b;
     b.classList.add('asked');
   };
 
 function hurry() {
-  waiting = true;
+  early.waiting = performance.now();
   page.add('eager');
   $('play').textContent = 'Raising the sails';
+  if (!location.hash) lookAhead(load('mode', 'ffa')); // otherwise they are on the way to a friend's sea
 }
 if (history.state?.waiting) hurry(); // they tapped before the page had to start over
 
 $('papers').onsubmit = e => {
   e.preventDefault();
-  if (waiting) return;
+  if (early.waiting) return;
   hurry();
   count('tapped');
 };
@@ -66,7 +67,7 @@ async function again(err) {
     await pause(2000);
     if ((await Promise.all(files.map(here))).every(Boolean)) break;
   }
-  history.replaceState({ again: true, waiting }, '');
+  history.replaceState({ again: true, waiting: !!early.waiting }, '');
   location.reload();
   return new Promise(() => {}); // nothing more to do on this page
 }
@@ -82,11 +83,7 @@ async function start() {
   });
   const { open } = await import('./main.js').catch(again);
   if (history.state?.again) history.replaceState(null, '');
-  await open(() => {
-    tapped?.classList.remove('asked');
-    if (!waiting) tapped?.click();
-    return waiting;
-  });
+  await open(early);
 }
 
 start().catch(err => {

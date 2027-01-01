@@ -28,21 +28,25 @@ const MESSAGE_MS = 100, // how often the server sends
   RETRY = [200, 700, 1500, 2500, 3500, 4500, 5000, 6000, 8000, 8000]; // waits between tries after losing the connection
 
 export class OnlineSea {
-  /** on: { sea, deal, over, coins, no, lost, back, watch } are called when those things happen. */
-  constructor(url, hello, on) {
+  /**
+   * on: { sea, deal, over, coins, no, lost, back, watch } are called when those things happen. line: a connection that is
+   * open already, see client/ahead.js.
+   */
+  constructor(url, hello, on, line) {
     Object.assign(this, { url, hello, on });
     this.sim = null;
     this.online = true;
     this.ping = 0;
     this.closed = false;
     this.tries = 0;
-    this.connect();
+    this.connect(line);
   }
 
   /* ---------- Connection ---------- */
 
-  connect() {
-    const ws = (this.ws = new WebSocket(this.url));
+  connect(line) {
+    const ws = (this.ws = line?.readyState < 2 ? line : new WebSocket(this.url)),
+      join = () => ws.send(JSON.stringify({ t: 'join', v: VERSION, exact: true, key: this.key, ...this.hello }));
     ws.binaryType = 'arraybuffer';
     this.track = []; // where your ship was, moment by moment
     this.sent = new Float64Array(256); // when each input left
@@ -52,9 +56,10 @@ export class OnlineSea {
     this.offset = null; // your clock minus the server's
     this.turn = -1;
     this.told = Infinity; // when the server last said something
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', v: VERSION, exact: true, key: this.key, ...this.hello }));
     ws.onmessage = e => (typeof e.data === 'string' ? this.text(JSON.parse(e.data)) : this.binary(e.data));
     ws.onclose = () => this.dropped(ws);
+    if (ws.readyState === 1) join();
+    else ws.onopen = join;
   }
 
   dropped(ws) {

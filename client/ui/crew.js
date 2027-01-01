@@ -41,6 +41,7 @@ export class Crew {
   async join(code) {
     if (code.length !== 5) return text($('crewError'), 'A code has five letters.');
     text($('crewError'), 'Looking for that sea…');
+    this.app.asked = performance.now();
     try {
       const sea = await this.app.profile.ask('match', { code });
       if (sea.error) return text($('crewError'), 'There is no sea with that code. It closes when everybody has left.');

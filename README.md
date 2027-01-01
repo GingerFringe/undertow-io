@@ -111,12 +111,17 @@ whose site this is. That alone shows no ads.
 Many visitors leave while a game loads, so the title page is on screen before the game is. `client/start.js` is tiny and
 runs first. It makes the page work at once and then loads everything else. Until the sea is ready there is a picture of it
 (`client/pictures`). Everybody gets the same whole page from the first moment: a page with one big button looked like a
-trick to new visitors. The sails and modes to pick are written into it by the build (`client/papers.js`).
+trick to new visitors. The sails and modes to pick are written into it by the build (`client/papers.js`), and so are the
+styles: that saves a trip to the server before there is anything to see.
+
+Whoever taps "Set sail" before the game is there does not wait for the title page. `client/ahead.js` finds them a sea and
+opens the line to it while the game still loads, and the picture stays until their ship is on the water.
 
 The game itself also comes in two halves. `View.open` builds only what the title page shows. `View.finish` adds the other
 islands, the cargo, the kraken and the storm behind it, and nobody enters a sea before that is done. Every part hands its
 things to `view.add`, which shows them once the graphics chip has its programs ready. To prepare those side by side,
-`tools/build.js` changes a few lines of three.js.
+`tools/three.js` changes a few lines of three.js. It also leaves out what the game never uses: other materials, headsets,
+and animation files. A new kind of material has to be added there, and the build says so when one is missing.
 
 ## Being found
 

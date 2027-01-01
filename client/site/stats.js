@@ -58,9 +58,10 @@ function showSteps() {
     const t = (sum[s.step] ??= { n: 0, ms: 0 });
     t.n += s.n;
     t.ms += s.ms;
+    if (s.ms) t.timed = (t.timed || 0) + s.n; // how long it took to set sail is only known since January 1, 2027
   }
   const n = step => sum[step]?.n || 0,
-    seconds = step => `${(sum[step].ms / n(step) / 1000).toFixed(1)} seconds on average`,
+    seconds = step => `${(sum[step].ms / (sum[step].timed || 1) / 1000).toFixed(1)} seconds on average`,
     most = Math.max(1, n('opened'));
   $('steps').replaceChildren(
     ...Object.entries(STEP_NAMES).map(([step, name]) => {
@@ -77,6 +78,7 @@ function showSteps() {
   );
   $('wait').textContent = [
     n('ready') && `The game was ready after ${seconds('ready')}.`,
+    sum.sailed?.timed && `From the play button to sailing took ${seconds('sailed')}.`,
     n('left') && `${num(n('left'))} looked away or left before that, after ${seconds('left')}.`,
     n('failed') && `On ${num(n('failed'))} devices it did not work.`,
     n('practiced') && `${num(n('practiced'))} practiced with bots.`,

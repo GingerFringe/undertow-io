@@ -20,7 +20,7 @@ function harbor(mode = 'ffa') {
     clock = { now: 1e9 },
     room = new Room({ code: 'BCDFG', mode, secret: false, harbor: quay, now: () => clock.now });
   globalThis.WebSocket = class {
-    readyState = 1;
+    readyState = 0;
     constructor() {
       const heard = { message: [], close: [], error: [] },
         call = (k, e) => heard[k].forEach(f => f(e));
@@ -33,7 +33,10 @@ function harbor(mode = 'ffa') {
       };
       this.call = call;
       connect(this.server, () => room, false);
-      queueMicrotask(() => this.onopen());
+      queueMicrotask(() => {
+        this.readyState = 1;
+        this.onopen?.();
+      });
     }
     send(data) {
       this.call('message', { data: typeof data === 'string' ? data : data.buffer });
@@ -48,7 +51,7 @@ function harbor(mode = 'ffa') {
       this.cut();
     }
   };
-  const sail = async id => {
+  const sail = async (id, line) => {
     const log = [],
       on =
         name =>
@@ -60,6 +63,7 @@ function harbor(mode = 'ffa') {
         {
           ...Object.fromEntries(['sea', 'deal', 'over', 'coins', 'no', 'lost', 'back', 'watch'].map(k => [k, on(k)])),
         },
+        line,
       );
     await later();
     return { sea, log, got: name => log.filter(l => l[0] === name) };
@@ -269,4 +273,22 @@ test("the duck floats in everyone's sea, and older pages see a hulk in its place
     [DUCK],
   );
   assert.equal(duck(sea.sim.loot), undefined);
+});
+
+test('a line from before the game has loaded is used, unless it broke meanwhile', async () => {
+  const { room, sail } = harbor(),
+    open = new WebSocket(),
+    broken = new WebSocket();
+  await later();
+  const ada = await sail('Ada', open);
+  assert.equal(ada.sea.ws, open);
+  broken.close();
+  const bob = await sail('Bob', broken);
+  assert.notEqual(bob.sea.ws, broken);
+  for (const { got, sea } of [ada, bob]) {
+    assert.equal(got('sea').length, 1);
+    assert.equal(got('lost').length, 0);
+    assert.ok(sea.sim.player);
+  }
+  assert.equal(room.seats.length, 2);
 });

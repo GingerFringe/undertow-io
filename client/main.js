@@ -6,6 +6,7 @@ import { STATS } from '../shared/rules.js';
 import { SHIPS } from '../shared/ships.js';
 import { Sim } from '../shared/sim/index.js';
 import { shipModel } from './models/ship.js';
+import { foundAhead, lineTo } from './ahead.js';
 import { Input } from './input.js';
 import { Portal } from './portal.js';
 import { announce, count, waited } from './presence.js';
@@ -31,7 +32,6 @@ import { Title } from './ui/title.js';
 import { Shop } from './ui/shop.js';
 import { Yard } from './ui/yard.js';
 import { View } from './view/index.js';
-import { SERVER } from './where.js';
 
 const THUMBS = matchMedia('(pointer: coarse)').matches,
   DEFAULTS = {
@@ -192,12 +192,13 @@ class App {
     this.sound.start();
     this.leave();
     this.phase = 'join';
+    this.asked = performance.now();
     const ticket = (this.ticket = {}), // changes when you cancel
       stop = () => this.quit();
     this.notice(secret ? 'Opening a private sea' : 'Looking for a sea', MODES[mode].name, [['Cancel', stop]]);
     try {
-      const sea = await this.profile.ask('match', { mode, secret });
-      if (this.ticket !== ticket) return;
+      const sea = (!secret && (await foundAhead(mode))) || (await this.profile.ask('match', { mode, secret }));
+      if (this.ticket !== ticket) return sea.line?.close();
       if (sea.error) throw new Error(sea.error);
       this.hosting = secret && !this.portal.site?.instant;
       this.board(sea, () => this.sail(mode, { secret, tries: tries - 1 }), tries);
@@ -208,16 +209,14 @@ class App {
   }
 
   /** Go aboard a sea with this code. retry: what to do when somebody else took the last place. */
-  board({ code, mode }, retry, tries = 1) {
+  board({ code, mode, line }, retry, tries = 1) {
     this.leave();
     this.phase = 'join';
     this.sound.start();
     this.notice('Going aboard', MODES[mode].name, [['Cancel', () => this.quit()]]);
-    const url = new URL(`play/${code}${PORTAL === 'gamepix' ? '?on=gamepix' : ''}`, SERVER);
-    url.protocol = url.protocol.replace('http', 'ws');
     const { token, captain, color } = this.profile;
     this.sea = new OnlineSea(
-      url.href,
+      lineTo(code),
       { token, name: captain, color, from: load('from', ''), dare: load('dare', '') },
       this.hooks({
         no: why => {
@@ -238,10 +237,12 @@ class App {
         },
         coins: m => this.reporter.coins(m),
       }),
+      line,
     );
   }
 
   practice(mode) {
+    this.asked = performance.now();
     this.sound.start();
     this.leave();
     this.sea = new PracticeSea(mode, { name: this.profile.captain, ...this.look }, this.hooks());
@@ -282,7 +283,7 @@ class App {
     const first = this.phase === 'join' || this.phase === 'title';
     if (first) {
       $('notice').close();
-      count(this.sea.online ? 'sailed' : 'practiced');
+      count(this.sea.online ? 'sailed' : 'practiced', performance.now() - this.asked);
       if (this.sea.online) this.profile.sailed();
     }
     if (sim.player && !sim.player.alive) return this.enterSunk(sim);
@@ -575,20 +576,27 @@ class App {
 
   /* ---------- Every frame ---------- */
 
-  async start(eager) {
+  /** early: what was tapped before this code was here, see client/start.js. */
+  async start(early) {
+    const code = this.followLink(),
+      straight = early.waiting && !code; // no time for the title page
+    addEventListener('hashchange', () => this.phase === 'title' && this.followLink()); // pasted into this very tab
     this.last = this.drawn = 0;
     this.dt = 0.016;
-    this.title.open();
+    this.covered = true; // by the picture of the sea
     this.portal.open();
+    if (straight) {
+      this.title.refresh();
+      this.sail(this.title.mode);
+      this.asked = early.waiting;
+    } else this.title.open();
     this.frame(await new Promise(requestAnimationFrame));
     count('ready', waited());
-    document.body.classList.remove('wait', 'eager'); // the real sea takes over from the picture
     this.view.finish();
-    const code = this.followLink();
-    addEventListener('hashchange', () => this.phase === 'title' && this.followLink()); // pasted into this very tab
-    if (!eager()) return;
-    if (code) this.crew.join(code);
-    else this.sail(this.title.mode);
+    early.tapped?.classList.remove('asked');
+    if (straight) return;
+    if (early.waiting) this.crew.join(code);
+    else early.tapped?.click();
   }
 
   /** Build every ship while nothing else is going on, so a new kind never causes a hitch in a fight. */
@@ -607,7 +615,9 @@ class App {
   frame(now) {
     requestAnimationFrame(t => this.frame(t));
     if (this.last && now - this.last < LEAST_FRAME) return;
-    if (this.phase === 'join' && !this.view.whole) return; // somebody waits to set sail: no time for the title page
+    // Somebody waits to set sail: no time for the title page. And if they cancel that, it may not be ready yet.
+    if (this.phase === 'join' && (this.covered || !this.view.whole)) return;
+    if (this.covered && this.view.coming.length) return;
     const took = this.last ? now - this.last : 16,
       began = performance.now();
     this.last = now;
@@ -656,6 +666,9 @@ class App {
     if (p && !this.view.stage.on) this.hud.frame(sim, p, sec);
     this.hum(sim, dt ? p : null);
     if (this.options.meter) this.meter();
+    if (!this.covered) return;
+    this.covered = false;
+    document.body.classList.remove('wait', 'eager'); // the real sea takes over from the picture
   }
 
   /** Waves, wind, the roar of the hole, and music. */
@@ -680,16 +693,16 @@ class App {
   }
 }
 
-/** Build the game behind the title page. eager(): whether somebody is already waiting to set sail. */
-export async function open(eager) {
+/** Build the game behind the title page. early: see start(). */
+export async function open(early) {
   const demo = new Sim({ mode: 'ffa' }), // the battle behind the title page
     [view] = await Promise.all([
-      View.open($('sea'), demo, tierOf(load('options', {}))),
+      View.open($('sea'), demo, tierOf(load('options', {})), () => early.waiting && !location.hash),
       document.fonts.load('400 20px "Lilita One"').catch(() => {}),
     ]),
     app = new App(view, demo);
   if (new URLSearchParams(location.search).has('debug')) window.undertow = app;
-  await app.start(eager);
+  await app.start(early);
   announce(app.profile);
   if (!PORTAL && load('dev', false)) (await import('./owner/panel.js')).start(app);
   await view.finish(); // started by now. Waiting here puts its errors on the page
