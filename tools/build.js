@@ -1,5 +1,6 @@
 // Builds the page into dist/. "npm run dev" keeps rebuilding while you work.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { relative } from 'node:path';
 import { parseArgs } from 'node:util';
 import { build } from 'esbuild';
 import { PAPERS } from '../client/papers.js';
@@ -58,12 +59,10 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
     metafile: true,
     logLevel: 'warning',
   });
-  const files = Object.entries(done.metafile.outputs),
-    named = (entry, ext) => files.find(([f, o]) => o.entryPoint === entry && f.endsWith(ext))[0].slice(out.length + 1),
+  const files = Object.entries(done.metafile.outputs).map(([f, o]) => [relative(out, f), o]),
+    named = (entry, ext) => files.find(([f, o]) => o.entryPoint === entry && f.endsWith(ext))[0],
     // Fetched along with the page, instead of one after the other when the first code asks for them.
-    early = files
-      .map(([f]) => f.slice(out.length + 1))
-      .filter(f => f.endsWith('.js') && f !== named('client/start.js', '.js')),
+    early = files.map(([f]) => f).filter(f => f.endsWith('.js') && f !== named('client/start.js', '.js')),
     // Inside the page, so there is something to see one round trip earlier.
     sheet = `${out}/${named('client/styles/main.css', '.css')}`,
     styles = readFileSync(sheet, 'utf8')
