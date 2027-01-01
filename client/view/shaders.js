@@ -1,6 +1,6 @@
 // Shader pieces that several parts share, and the light they agree on.
 import * as T from 'three';
-import { clamp, lerp } from '../../shared/math.js';
+import { clamp, lerp, smooth } from '../../shared/math.js';
 import { WORLD } from '../../shared/rules.js';
 import { BOWL, THROAT, WAVES } from '../../shared/sim/sea.js';
 
@@ -76,53 +76,69 @@ T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment.re
     mix(texture2DCompare(shadowMap, sb + vec2(0., se.y), sz), texture2DCompare(shadowMap, sb + se, sz), sf.x), sf.y); }`,
 );
 
+/** For every pixel, how close the two nearest of some random spots are to being equally far: 0 is a wall between two cells. */
+function foamWalls(N) {
+  const CELLS = 14,
+    R = CELLS + 2, // with one more cell all around, so the edges fit together
+    spots = Array.from({ length: CELLS * CELLS }, () => [Math.random(), Math.random()]),
+    X = new Float32Array(R * R),
+    Y = new Float32Array(R * R),
+    out = new Float32Array(N * N);
+  for (let j = 0; j < R; j++)
+    for (let i = 0; i < R; i++) {
+      const [x, y] = spots[((j + CELLS - 1) % CELLS) * CELLS + ((i + CELLS - 1) % CELLS)];
+      X[j * R + i] = i - 1 + x;
+      Y[j * R + i] = j - 1 + y;
+    }
+  for (let py = 0, o = 0; py < N; py++)
+    for (let px = 0; px < N; px++, o++) {
+      const x = (px / N) * CELLS,
+        y = (py / N) * CELLS,
+        corner = Math.floor(y) * R + Math.floor(x);
+      let first = 99,
+        second = 99;
+      for (let j = 0; j < 3 * R; j += R)
+        for (let i = 0; i < 3; i++) {
+          const dx = X[corner + j + i] - x,
+            dy = Y[corner + j + i] - y,
+            d = dx * dx + dy * dy;
+          if (d < first) {
+            second = first;
+            first = d;
+          } else if (d < second) second = d;
+        }
+      out[o] = Math.sqrt(second) - Math.sqrt(first);
+    }
+  return out;
+}
+
 /** Tiling noise. Red: clouds. Green: foam cells. Blue and alpha: slopes of small waves. */
 export function noiseTexture() {
   const N = 512,
-    CELLS = 14,
-    grids = new Map(),
-    spots = Array.from({ length: CELLS * CELLS }, () => [Math.random(), Math.random()]),
     high = new Float32Array(N * N),
     data = new Uint8Array(N * N * 4);
-  const soft = (f, x, y) => {
-    if (!grids.has(f)) grids.set(f, Float32Array.from({ length: f * f }, Math.random));
-    const g = grids.get(f),
-      xi = Math.floor(x),
-      yi = Math.floor(y),
-      a = x - xi,
-      b = y - yi,
-      u = a * a * (3 - 2 * a),
-      v = b * b * (3 - 2 * b),
-      at = (i, j) => g[((yi + j) % f) * f + ((xi + i) % f)];
-    return lerp(lerp(at(0, 0), at(1, 0), u), lerp(at(0, 1), at(1, 1), u), v);
-  };
-  const edge = (x, y) => {
-    // How close the two nearest spots are to being equally far: the walls between foam cells.
-    let first = 9,
-      second = 9;
-    const ix = Math.floor(x),
-      iy = Math.floor(y);
-    for (let j = -1; j < 2; j++)
-      for (let i = -1; i < 2; i++) {
-        const c = spots[((iy + j + CELLS) % CELLS) * CELLS + ((ix + i + CELLS) % CELLS)],
-          d = Math.hypot(ix + i + c[0] - x, iy + j + c[1] - y);
-        if (d < first) {
-          second = first;
-          first = d;
-        } else if (d < second) second = d;
+  // Six layers of soft hills, each twice as fine and half as high as the one before.
+  for (let f = 4, tall = 0.5; f <= 128; f *= 2, tall /= 2) {
+    const g = Float32Array.from({ length: f * f }, Math.random),
+      step = N / f,
+      ease = Float32Array.from({ length: step }, (_, i) => smooth(0, step, i));
+    for (let y = 0, o = 0; y < N; y++) {
+      const row = Math.floor(y / step) * f,
+        below = (row + f) % (f * f),
+        v = ease[y % step];
+      let b = lerp(g[row], g[below], v);
+      for (let i = 1; i <= f; i++) {
+        const a = b;
+        b = lerp(g[row + (i % f)], g[below + (i % f)], v);
+        for (let k = 0; k < step; k++) high[o++] += tall * (a + (b - a) * ease[k]);
       }
-    return second - first;
-  };
-  for (let y = 0; y < N; y++)
-    for (let x = 0; x < N; x++) {
-      const i = y * N + x;
-      let s = 0,
-        size = 0.5;
-      for (let f = 4; f <= 128; f *= 2, size *= 0.5) s += size * soft(f, (x / N) * f, (y / N) * f);
-      high[i] = s;
-      data[i * 4] = clamp((s - 0.2) * 1.7, 0, 1) * 255;
-      data[i * 4 + 1] = clamp(1 - edge((x / N) * CELLS, (y / N) * CELLS) * 2.6, 0, 1) * 255;
     }
+  }
+  const walls = foamWalls(N);
+  for (let i = 0; i < N * N; i++) {
+    data[i * 4] = clamp((high[i] - 0.2) * 1.7, 0, 1) * 255;
+    data[i * 4 + 1] = clamp(1 - walls[i] * 2.6, 0, 1) * 255;
+  }
   const slope = (a, b) => clamp(0.5 + (high[a] - high[b]) * 10, 0, 1) * 255;
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {

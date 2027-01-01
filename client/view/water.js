@@ -162,11 +162,16 @@ function shoreMap(ports) {
         pz = (((y + 0.5) / N) * 2 - 1) * SHORE_HALF,
         i = (y * N + x) * 4;
       let island = 1e3,
-        harbor = 1e3;
+        harbor = 1e9;
       for (const q of ports) {
-        island = Math.min(island, Math.hypot(px - q.ix, pz - q.iz) - q.ir);
-        harbor = Math.min(harbor, Math.hypot(px - q.x, pz - q.z));
+        const ix = px - q.ix,
+          iz = pz - q.iz,
+          hx = px - q.x,
+          hz = pz - q.z;
+        island = Math.min(island, Math.sqrt(ix * ix + iz * iz) - q.ir);
+        harbor = Math.min(harbor, hx * hx + hz * hz);
       }
+      harbor = Math.min(1e3, Math.sqrt(harbor));
       data[i] = half(island);
       data[i + 1] = half(harbor);
       data[i + 3] = half(1);

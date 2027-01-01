@@ -1,7 +1,6 @@
 // Harbor islands and the rocks that stick out of the whirlpool.
-import * as T from 'three';
 import { TAU, lerp, wrap } from '../../shared/math.js';
-import { Build, C } from './build.js';
+import { Build, C, ball } from './build.js';
 import { CREAM, DARK, FLAG, LAMP, PLANK } from './palette.js';
 
 // Rings from the seabed to the hilltop: share of the island's radius, height, and the color up to the next ring.
@@ -148,23 +147,19 @@ function palm(b, port, front, random) {
 }
 
 export function rockModel(rock) {
-  const b = new Build();
+  const b = new Build(),
+    { points, index } = ball(3);
   for (let k = 0; k < 4; k++) {
     const size = k ? 0.5 : 1,
       a = rock.seed * 2.1 + k * 2.2,
-      g = new T.IcosahedronGeometry(1, 3),
-      p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i),
-        y = p.getY(i),
-        z = p.getZ(i),
-        n =
+      rough = points.map(([x, y, z]) => {
+        const n =
           1 +
           0.17 * Math.sin(x * 4.1 + rock.seed * 3) * Math.cos(z * 3.6 + y * 2.4 + k) +
           0.05 * Math.sin(y * 13 + x * 5 + rock.seed);
-      p.setXYZ(i, x * n, y * n, z * n);
-    }
-    b.add(g, C(k % 2 ? '#857b6f' : '#726a64'), {
+        return [x * n, y * n, z * n];
+      });
+    b.mesh({ points: rough, index }, C(k % 2 ? '#857b6f' : '#726a64'), {
       at: k ? [Math.cos(a) * rock.r * 0.65, -1, Math.sin(a) * rock.r * 0.65] : [0, 2, 0],
       scale: [rock.r * 0.8 * size, rock.r * (k ? 0.75 : 1.65), rock.r * 0.8 * size],
       rot: [0.1 * k, a, 0.12],

@@ -118,7 +118,9 @@ function duck() {
     BEAK = C('#ff7a14'),
     FELT = C('#22252e'),
     BONE = C('#fff3d9'),
-    ball = (r, col, at, scale, rot) => b.add(new T.SphereGeometry(r, 32, 22), col, { at, scale, rot });
+    globe = new T.SphereGeometry(1, 32, 22),
+    ball = (r, col, at, scale = [1, 1, 1], rot = [0, 0, 0]) =>
+      b.add(globe, col, { at, scale: scale.map(k => k * r), rot });
   ball(6, YELLOW, [0, 2.6, -0.6], [0.98, 0.78, 1.2]);
   ball(2.7, YELLOW, [0, 5.6, -7], [0.95, 0.75, 1.15], [0.75, 0, 0]);
   ball(4.1, YELLOW, [0, 9.4, 3.2]);

@@ -71,7 +71,7 @@ export const LOOT = [
   { name: 'hulk', gold: 560, hp: 480, r: 7.5, wait: 2.5 },
   { name: 'relic', gold: 0, hp: 0, r: 1.6, wait: 2 },
   { name: 'pearl', gold: 0, hp: 0, r: 2.4 },
-  { name: 'duck', gold: 777, hp: 777, r: 6.4, wait: 6 },
+  { name: 'duck', gold: 777, hp: 80, r: 6.4, wait: 15 }, // five shots from a rowboat, so it is gone for a while
 ];
 
 export const COLORS = ['#e8452f', '#f2a71b', '#2f7de1', '#8a4bd6', '#1fa67a', '#e0568f', '#e9e2d0', '#2b2f3a'];

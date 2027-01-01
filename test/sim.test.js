@@ -298,10 +298,12 @@ test('every sea has one duck: it quacks, pays when it pops, and comes back', () 
   sim.events.length = 0;
   sim.hurtLoot(d, 10, s);
   assert.ok(sim.events.some(e => e.t === 'quack'));
-  sim.hurtLoot(d, d.maxHp, s);
+  d.hp = d.maxHp;
+  let shots = 0;
+  while (!(d.wait > 0)) sim.hurtLoot(d, SHIPS.rowboat.guns[0].dmg, s, ++shots);
+  assert.equal(shots, 5, 'a rowboat can pop it');
   assert.equal(Math.round(s.xp - gold), LOOT[DUCK].gold);
-  assert.ok(d.wait > 0);
-  for (let t = 0; t < 90 && d.wait > 0; t += 0.05) sim.moveLoot(0.05);
+  for (let t = 0; t < 215 && d.wait > 0; t += 0.05) sim.moveLoot(0.05);
   assert.ok(
     sim.loot.some(l => l.k === DUCK && !(l.wait > 0)),
     'a new one floats up',

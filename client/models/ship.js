@@ -339,7 +339,7 @@ function sail(b, at, nu, nv, stripe) {
       const on = stripe((i + 0.5) / nu, (j + 0.5) / nv) ? 1 : 0,
         corner = (u, v) => [at(u / nu, v / nv), slot(PAINT.SAIL, u / nu, v / nv, on)],
         [a, c, d, e] = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)];
-      for (const [p, col] of [a, c, d, a, d, e]) b.corner(p, col);
+      for (const [p, col] of [a, c, d, a, d, e]) b.corner(...p, col);
     }
 }
 
