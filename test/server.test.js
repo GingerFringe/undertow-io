@@ -561,7 +561,13 @@ test('the owner sees how far people get, and how long they waited', async () => 
     owner = await harborAt().idFor(token(99)),
     harbor = harborAt(clock, undefined, owner),
     steps = async () =>
-      (await harbor.api('stats', { key: token(99) })).steps.map(s => [s.day - countDay(clock.now), s.step, s.n, s.ms]);
+      (await harbor.api('stats', { key: token(99) })).steps.map(s => [
+        s.day - countDay(clock.now),
+        s.source,
+        s.step,
+        s.n,
+        s.ms,
+      ]);
   assert.deepEqual(await harbor.api('here', { step: 'opened', from: 'tiktok-ad' }), { step: 'opened' });
   await harbor.api('here', { step: 'opened', from: '<script>' });
   await harbor.api('here', { step: 'ready', from: 'tiktok-ad', ms: 1800.4 });
@@ -569,12 +575,14 @@ test('the owner sees how far people get, and how long they waited', async () => 
   await harbor.api('here', { step: 'ready', from: 'typed', ms: 'soon' });
   assert.deepEqual(await harbor.api('here', { step: 'flew' }), { error: 'bad' });
   assert.deepEqual(await steps(), [
-    [0, 'opened', 2, 0],
-    [0, 'ready', 3, 61800],
+    [0, 'tiktok-ad', 'opened', 1, 0],
+    [0, 'tiktok-ad', 'ready', 1, 1800],
+    [0, 'typed', 'opened', 1, 0],
+    [0, 'typed', 'ready', 2, 60000],
   ]);
   clock.now += 864e5;
   await harbor.api('here', { step: 'sailed', from: 'back' });
-  assert.deepEqual((await steps()).pop(), [0, 'sailed', 1, 0]);
+  assert.deepEqual((await steps()).pop(), [0, 'back', 'sailed', 1, 0]);
   assert.equal((await harbor.api('stats', { key: token(99) })).here, 0, 'a step is not a page that stays open');
 });
 

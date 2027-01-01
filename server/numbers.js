@@ -112,10 +112,7 @@ export class Numbers {
       today: this.day,
       days: this.sql('SELECT day, visitors, players, fresh FROM days WHERE day > 0 ORDER BY day DESC LIMIT 30'),
       sources: this.sql('SELECT day, source, visitors, players FROM sources WHERE day > ?', this.day - 30),
-      steps: this.sql(
-        'SELECT day, step, SUM(n) AS n, SUM(ms) AS ms FROM steps WHERE day > ? GROUP BY day, step',
-        this.day - 30,
-      ),
+      steps: this.sql('SELECT day, source, step, n, ms FROM steps WHERE day > ?', this.day - 30),
     };
   }
 }
