@@ -1,21 +1,12 @@
 // The title page: who you are, how to play, the top 10 and today's goals.
 import { MODES } from '../../shared/modes.js';
 import { STAMPS, dayOf, rankOf } from '../../shared/rewards.js';
-import { COLORS, COLOR_NAMES } from '../../shared/rules.js';
-import { SHIPS } from '../../shared/ships.js';
 import { count } from '../presence.js';
 import { load, save } from '../store.js';
-import { $, button, el, num, show, text } from './dom.js';
+import { $, el, num, show, text } from './dom.js';
 
 const PARADE = ['manowar', 'tempest', 'leviathan', 'ghost', 'galleon', 'juggernaut', 'frigate', 'flagship', 'admiral'],
   EVERY = 22; // seconds each ship is on show
-const SIGN = {
-  ffa: '<path d="M4 27h24l-4 6H8z"/><path d="M15 5h2v20h-2z"/><path d="M18 7c6 3 8 9 8 16h-8zM14 10c-5 3-7 8-7 13h7z"/>',
-  teams:
-    '<path class="r" d="M5 5h3v28H5z"/><path class="r" d="M8 6h10l-4 6 4 6H8z"/><path class="b" d="M24 9h3v24h-3z"/><path class="b" d="M24 10H15l3 5-3 6h9z"/>',
-  royale:
-    '<path fill-rule="evenodd" d="M16 3a15 15 0 1 0 0 30 15 15 0 0 0 0-30m0 4a11 11 0 1 1 0 22 11 11 0 0 1 0-22"/><path d="M18 9l-7 10h4l-1 8 7-11h-4z"/>',
-};
 
 export class Title {
   constructor(app) {
@@ -30,37 +21,21 @@ export class Title {
   build() {
     const { app } = this,
       { profile } = app;
-    $('name').value = profile.name;
+    // From here on the page does its work itself, and no longer client/start.js.
     $('name').oninput = () => profile.setName($('name').value);
-    COLORS.forEach((color, i) => {
-      const b = button('', el('i'), () => {
-        profile.setColor(color);
+    for (const b of $('flags').children)
+      b.onclick = () => {
+        profile.setColor(b.dataset.color);
         this.flags();
         this.cast();
-      });
-      b.ariaLabel = COLOR_NAMES[i] + ' sails';
-      b.firstChild.style.background = color;
-      $('flags').append(b);
-    });
-    for (const m of Object.values(MODES)) {
-      const b = button('', el('span', '', m.name), () => this.pick(m.id));
-      b.role = 'radio';
-      b.dataset.mode = m.id;
-      b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 32 36" aria-hidden="true">${SIGN[m.id]}</svg>`);
-      $('modes').append(b);
-    }
+      };
+    for (const b of $('modes').children) b.onclick = () => this.pick(b.dataset.mode);
     this.flags();
     this.pick(this.mode);
     $('papers').onsubmit = e => {
       e.preventDefault();
       count('tapped');
       app.sail(this.mode);
-    };
-    // The first time there is only one button, see client/start.js.
-    $('toAll').onclick = () => {
-      document.body.classList.remove('new');
-      this.label();
-      this.place();
     };
     for (const b of $('topWhich').children)
       b.onclick = () => {
@@ -82,7 +57,7 @@ export class Title {
   }
 
   flags() {
-    [...$('flags').children].forEach((b, i) => (b.ariaPressed = COLORS[i] === this.app.profile.color));
+    for (const b of $('flags').children) b.ariaPressed = b.dataset.color === this.app.profile.color;
   }
 
   pick(mode) {
@@ -139,21 +114,19 @@ export class Title {
     }
   }
 
-  /** A friend's score to beat. The first time it takes the place of the words about the game. */
+  /** A friend's score to beat. Who follows the friend's link finds it on the page already, see dress() in server/web.js. */
   dare(rival) {
+    if (!rival && this.app.profile.reachable === null) return;
     show('dare', !!rival);
     if (!rival) return;
-    const { name, gold, kind, back } = rival,
-      ship = SHIPS[kind] ? ` with the ${SHIPS[kind].name}` : '',
+    const { name, gold, back } = rival,
       ask = back ? 'Take it back?' : 'Can you beat that?';
     text($('dareHead'), back ? `${name} beat your score!` : 'You have been challenged');
     text($('dareText'), `${name} got ${num(gold)} gold. ${ask}`);
-    text($('pitch'), `${name} got ${num(gold)} gold${ship}. ${ask}`);
   }
 
   label() {
-    const first = document.body.classList.contains('new');
-    text($('play'), this.app.profile.reachable === false ? 'Try to connect' : first ? 'Play now' : 'Set sail');
+    text($('play'), this.app.profile.reachable === false ? 'Try to connect' : 'Set sail');
   }
 
   topList() {
@@ -211,7 +184,7 @@ export class Title {
   place() {
     const { stage, w, h } = this.app.view,
       box = id => $(id).getBoundingClientRect(),
-      above = Math.max(box('logo').bottom, box('top').bottom), // the menu is not there the first time
+      above = Math.max(box('logo').bottom, box('top').bottom), // on upright phones the menu is below the logo
       panel = box(this.app.yard.isOpen ? 'yard' : 'papers'),
       boards = box('boards'), // empty when it is hidden
       wide = panel.left + panel.right < w * 0.8; // the panel is on the left, not in the middle

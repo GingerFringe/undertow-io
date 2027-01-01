@@ -282,7 +282,6 @@ class App {
     const first = this.phase === 'join' || this.phase === 'title';
     if (first) {
       $('notice').close();
-      document.body.classList.remove('new'); // from now on the title page shows everything
       count(this.sea.online ? 'sailed' : 'practiced');
       if (this.sea.online) this.profile.sailed();
     }

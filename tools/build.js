@@ -2,6 +2,7 @@
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { build } from 'esbuild';
+import { PAPERS } from '../client/papers.js';
 import { HEADERS, NOT_GAMEPIX } from '../server/web.js';
 import { MODES } from '../shared/modes.js';
 import { SHIPS, TIERS } from '../shared/ships.js';
@@ -88,6 +89,7 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
       .map(([f]) => f.slice(out.length + 1))
       .filter(f => f.endsWith('.js') && f !== named('client/start.js', '.js')),
     page = readFileSync('client/index.html', 'utf8')
+      .replace(/(<\w+ id="(flags|modes|modeTip)"[^>]*>)/g, (tag, _, id) => tag + PAPERS[id])
       .replace('styles/main.css', named('client/styles/main.css', '.css'))
       .replace('start.js', named('client/start.js', '.js'))
       .replace(

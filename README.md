@@ -109,8 +109,9 @@ whose site this is. That alone shows no ads.
 ## The first seconds
 
 Many visitors leave while a game loads, so the title page is on screen before the game is. `client/start.js` is tiny and
-runs first. It makes the big button work at once and then loads everything else. Until the sea is ready there is a picture
-of it (`client/pictures`). Someone new only sees that button, and everyone else gets the whole title page.
+runs first. It makes the page work at once and then loads everything else. Until the sea is ready there is a picture of it
+(`client/pictures`). Everybody gets the same whole page from the first moment: a page with one big button looked like a
+trick to new visitors. The sails and modes to pick are written into it by the build (`client/papers.js`).
 
 The game itself also comes in two halves. `View.open` builds only what the title page shows. `View.finish` adds the other
 islands, the cargo, the kraken and the storm behind it, and nobody enters a sea before that is done. Every part hands its

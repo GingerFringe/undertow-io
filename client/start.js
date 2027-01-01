@@ -1,13 +1,41 @@
-// The first code that runs. The title page is already on screen, so its big button has to work at once: whoever taps it
-// before the game has loaded sets sail as soon as it has.
+// The first code that runs. The title page is already on screen, so it has to work at once. Name, sails and mode can be
+// chosen right away. Any other button remembers the tap, and does its work as soon as the game has loaded.
 /* global PORTAL */
 import { moveIn, moveOut } from './moving.js';
 import { count, look, waited } from './presence.js';
-import { load } from './store.js';
+import { load, save } from './store.js';
 
 const $ = id => document.getElementById(id),
   page = document.body.classList;
-let waiting = false; // to set sail
+let waiting = false, // to set sail
+  tapped = null; // another button
+
+/** The game reads the choices from the same place, client/store.js, and then takes over. */
+function choices(id, name, mark) {
+  const all = [...$(id).children],
+    choose = one => {
+      for (const b of all) b[mark] = b === one;
+      if (one.dataset.tip) $('modeTip').textContent = one.dataset.tip;
+    },
+    last = all.find(b => b.dataset[name] === load(name, ''));
+  for (const b of all)
+    b.onclick = () => {
+      save(name, b.dataset[name]);
+      choose(b);
+    };
+  if (last) choose(last);
+}
+choices('flags', 'color', 'ariaPressed');
+choices('modes', 'mode', 'ariaChecked');
+$('name').value = load('name', '');
+$('name').oninput = () => save('name', $('name').value.trim());
+
+for (const b of document.querySelectorAll('#top button, .more button, #dareX'))
+  b.onclick = () => {
+    tapped?.classList.remove('asked');
+    tapped = b;
+    b.classList.add('asked');
+  };
 
 function hurry() {
   waiting = true;
@@ -47,10 +75,6 @@ async function start() {
   if (await moveOut()) return;
   await moveIn();
   if (!PORTAL && location.hash.startsWith('#dev/')) await (await import('./owner/enter.js')).enter();
-  // Someone who was here before gets everything. Everyone else gets one big button.
-  const known = load('name', '') || load('seen', []).length;
-  page.toggle('new', !known);
-  if (known && !waiting) $('play').textContent = 'Set sail';
   look().then(() => {
     count('opened');
     const left = () => document.hidden && page.contains('wait') && count('left', waited());
@@ -58,7 +82,11 @@ async function start() {
   });
   const { open } = await import('./main.js').catch(again);
   if (history.state?.again) history.replaceState(null, '');
-  await open(() => waiting);
+  await open(() => {
+    tapped?.classList.remove('asked');
+    if (!waiting) tapped?.click();
+    return waiting;
+  });
 }
 
 start().catch(err => {

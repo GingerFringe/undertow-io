@@ -15,7 +15,7 @@
   pointer-events: auto;
 }
 
-/* The page is there at once. Until the real sea is ready there is a picture of it, and only the big button works. */
+/* The page is there at once. Until the real sea is ready there is a picture of it. */
 #still {
   position: fixed;
   inset: 0;
@@ -32,12 +32,9 @@
   visibility: visible;
   transition: none;
 }
-.wait :is(#top, .who, #dare, #modes, #modeTip, .more, #toAll, #boards, #pages) {
+/* Nothing to read in there before the game has asked the server. */
+.wait #boards {
   visibility: hidden;
-}
-.wait #papers {
-  background: none;
-  box-shadow: none;
 }
 @media (orientation: portrait) {
   #still {
@@ -45,66 +42,14 @@
   }
 }
 
-/* The first time: what the game is, and one button. */
-#pitch,
-#free,
-#toAll,
-.new :is(#top, .who, #dare, #modes, #modeTip, .more, #boards) {
-  display: none;
-}
-.new #papers {
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  color: #fff;
-  text-align: center;
-}
-.new :is(#pitch, #free, #toAll) {
-  display: block;
-}
-.new #pitch {
-  margin: 0 auto 16px;
-  max-width: 24ch;
-  font: 400 clamp(22px, 3.1vh, 27px) / 1.2 var(--display);
-  text-shadow: 0 2px 10px #000a;
-  text-wrap: balance;
-}
-.new #play {
-  min-height: 84px;
-  border-radius: 24px;
-  font-size: 40px;
-  animation: beckon 2.4s ease-in-out infinite;
-}
-@keyframes beckon {
-  50% {
-    transform: scale(1.035);
-  }
-}
-.new #free {
-  margin: 20px 0 2px;
-  font-size: 15px;
-  text-shadow: 0 1px 6px #000c;
-}
-#toAll {
-  min-height: 44px;
-  margin: 0 auto;
-  padding: 0 14px;
-  background: none;
-  color: #fff;
-  font-size: 15px;
-  text-decoration: underline;
-  text-decoration-color: #fff8;
-  text-underline-offset: 4px;
-  text-shadow: 0 1px 6px #000c;
-}
 /* Tapped before the game had loaded. */
-.eager #play {
-  font-size: 29px;
-  animation: hold 1s ease-in-out infinite alternate;
+.eager #play,
+.asked {
+  animation: hold 0.7s ease-in-out infinite alternate;
 }
 @keyframes hold {
   to {
-    filter: brightness(0.82);
+    filter: brightness(0.75);
   }
 }
 
@@ -306,6 +251,9 @@ button.purse:hover,
 }
 #rankLine b {
   font-size: 17px;
+}
+#rankLine b:empty::before {
+  content: '\200b'; /* keeps the place of the rank, which the server knows */
 }
 #rankLine .dim {
   font-size: 14px;
@@ -786,9 +734,6 @@ img.pic:not([src]) {
     padding: var(--edge-t) 14px max(18px, var(--edge-b));
     background: linear-gradient(#03191fd0, #03191f00 34%);
   }
-  .new #title {
-    background: linear-gradient(#03191fd0, #03191f00 30%), linear-gradient(0deg, #03191fd9 8%, #03191f00 52%);
-  }
   #logo {
     grid-area: 1 / 1;
     justify-self: center;
@@ -983,5 +928,8 @@ img.pic:not([src]) {
   #dare:not([hidden]) ~ #modeTip,
   #dare:not([hidden]) ~ .who #rankLine {
     display: none;
+  }
+  #dare:not([hidden]) ~ #modes {
+    margin-bottom: 10px;
   }
 }

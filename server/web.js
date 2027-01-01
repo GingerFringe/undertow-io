@@ -1,5 +1,4 @@
 // Pieces both hosts share: talking to a browser over a WebSocket, answering requests, and saying no to floods.
-import { SHIPS } from '../shared/ships.js';
 import { siteOf } from '../shared/sources.js';
 
 /** What a page said, or null when it is not a flat list of plain values. Nothing here ever needs more than that. */
@@ -178,14 +177,16 @@ export const dareCode = path => /^\/beat\/([A-Z]{6})$/.exec(path)?.[1];
 
 const safe = text => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 /** The title page for somebody who follows a friend's challenge. Chats that show a preview of the link read it, too. */
-export function dress(page, { name, gold, kind }) {
+export function dress(page, { name, gold }) {
   const said = safe(`${name} got ${gold.toLocaleString('en-US')} gold`),
-    ship = SHIPS[kind] ? ` with the ${SHIPS[kind].name}` : '';
+    fill = (id, words) => [new RegExp(`(<\\w+ id="${id}">)`), (_, tag) => tag + words];
   return page
     .replace('<head>', '<head>\n    <base href="/" />\n    <meta name="robots" content="noindex" />')
     .replace(/<link rel="canonical"[^>]*>/, '')
     .replace(/(<meta property="og:title" content=")[^"]*/, (_, tag) => `${tag}${said}. Can you beat that?`)
-    .replace(/(<p id="pitch">)[^<]*/, (_, tag) => `${tag}${said}${ship}. Can you beat that?`);
+    .replace('<div id="dare" hidden>', '<div id="dare">')
+    .replace(...fill('dareHead', 'You have been challenged'))
+    .replace(...fill('dareText', `${said}. Can you beat that?`));
 }
 
 /** Sent with every page. The game needs nothing from other sites, so nothing else is allowed. */

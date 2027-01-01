@@ -36,7 +36,7 @@
     <link rel="manifest" href="app.webmanifest" />
     <link rel="stylesheet" href="styles/main.css" />
   </head>
-  <body class="new wait">
+  <body class="wait">
     <canvas id="sea" tabindex="-1" aria-label="The sea"></canvas>
     <!-- What the sea looks like until the real one is ready -->
     <div id="still"></div>
@@ -82,7 +82,6 @@
           <span id="dareText"></span>
           <button type="button" id="dareX" aria-label="No thanks"></button>
         </div>
-        <p id="pitch">Start in a tiny rowboat. Sink ships, grab their gold, and don't wake the kraken.</p>
         <div class="who">
           <label for="name">Captain</label>
           <input id="name" maxlength="16" placeholder="Your name" spellcheck="false" enterkeyhint="go" />
@@ -91,9 +90,7 @@
         </div>
         <div id="modes" role="radiogroup" aria-label="Game mode"></div>
         <p id="modeTip"></p>
-        <button id="play" class="main">Play now</button>
-        <p id="free">Free, with no download and no sign-up</p>
-        <button type="button" id="toAll">Name, game modes and more</button>
+        <button id="play" class="main">Set sail</button>
         <div class="more">
           <button type="button" id="toCrew" class="alt">Play with friends</button>
           <button type="button" id="practice" class="alt">Practice with bots</button>

@@ -742,10 +742,14 @@ test('a friend can be dared to beat a score, and gets dared back', async () => {
 
 test('a link with a challenge says so in chats, and cannot carry code', () => {
   const page =
-      '<head>\n<link rel="canonical" href="x" /><meta property="og:title" content="Undertow.io" /></head><p id="pitch">Hi</p>',
-    out = dress(page, { name: '"><b>$&', gold: 12000, kind: 'frigate' });
+      '<head>\n<link rel="canonical" href="x" /><meta property="og:title" content="Undertow.io" /></head><div id="dare" hidden><b id="dareHead"></b><span id="dareText"></span></div>',
+    out = dress(page, { name: '"><b>$&', gold: 12000 });
   assert.ok(out.includes('content="&#34;&#62;&#60;b&#62;$&#38; got 12,000 gold. Can you beat that?"'), out);
-  assert.ok(out.includes('got 12,000 gold with the Frigate. Can you beat that?</p>'));
+  assert.ok(out.includes('<div id="dare"><b id="dareHead">You have been challenged</b>'), out);
+  assert.ok(
+    out.includes('<span id="dareText">&#34;&#62;&#60;b&#62;$&#38; got 12,000 gold. Can you beat that?</span>'),
+    out,
+  );
   assert.ok(!out.includes('canonical') && out.includes('<base href="/" />'));
 });
 
