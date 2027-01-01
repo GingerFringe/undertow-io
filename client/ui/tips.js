@@ -84,10 +84,15 @@ export class Tips {
     $('tipX').onclick = () => this.end();
   }
 
+  /** No need to say it any more. */
+  learned(id) {
+    this.seen.add(id);
+    save('seen', [...this.seen]);
+  }
+
   end() {
     if (!this.tip) return;
-    this.seen.add(this.tip.id);
-    save('seen', [...this.seen]);
+    this.learned(this.tip.id);
     this.tip = null;
     this.gap = 9;
     show('tip', false);

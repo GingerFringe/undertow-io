@@ -11,9 +11,12 @@ const later = () => new Promise(done => setTimeout(done, 5));
 
 /** A room, and browsers that reach it through sockets made of memory. */
 function harbor(mode = 'ffa') {
-  const quay = {
+  const counted = [],
+    paid = [],
+    quay = {
       enter: async (id, name) => ({ id, name, skin: '', ...(name === 'fay' && { trail: 'fire', boom: 'jolly' }) }),
-      finish: async () => ({ coins: 1 }),
+      finish: async id => (paid.push(id), { coins: 1 }),
+      takeWheel: async (...who) => void counted.push(who),
       tide: async () => [],
       report() {},
     },
@@ -51,7 +54,7 @@ function harbor(mode = 'ffa') {
       this.cut();
     }
   };
-  const sail = async (id, line) => {
+  const sail = async (id, line, more) => {
     const log = [],
       on =
         name =>
@@ -59,7 +62,7 @@ function harbor(mode = 'ffa') {
           log.push([name, ...a]),
       sea = new OnlineSea(
         '',
-        { token: id, name: id },
+        { token: id, name: id, ...more },
         {
           ...Object.fromEntries(['sea', 'deal', 'over', 'coins', 'no', 'lost', 'back', 'watch'].map(k => [k, on(k)])),
         },
@@ -76,7 +79,7 @@ function harbor(mode = 'ffa') {
       for (const b of awake) b.sea.step(0.05);
     }
   };
-  return { room, sail, pass };
+  return { room, sail, pass, counted, paid };
 }
 
 test('a captain who sinks while the page sleeps still hears about it', async () => {
@@ -291,4 +294,27 @@ test('a line from before the game has loaded is used, unless it broke meanwhile'
     assert.ok(sea.sim.player);
   }
   assert.equal(room.seats.length, 2);
+});
+
+test('whoever a link brings straight to sea counts once they take the wheel', async () => {
+  const { room, sail, pass, counted, paid } = harbor(),
+    a = await sail('ada', undefined, { looking: true, from: 'tiktok' }),
+    b = await sail('bob', undefined, { looking: true });
+  const still = { steer: 0, boost: false, brake: false, fire: true };
+  for (const q of [a, b]) q.sea.steer(still); // on phones the cannons fire by themselves
+  pass(2, a, b);
+  assert.deepEqual(counted, []);
+  a.sea.lastSent = 0;
+  a.sea.steer({ ...still, steer: 0.5 });
+  pass(1, a, b);
+  await later();
+  assert.deepEqual(counted, [['ada', 'ada', 'tiktok']]);
+  pass(62, a, b); // the other one never touches anything, so somebody else may have the place
+  assert.deepEqual(b.got('no'), [['no', 'idle']]);
+  assert.equal(a.got('no').length, 0);
+  assert.equal(paid.length, 0);
+  a.sea.close();
+  await later();
+  assert.deepEqual(paid, ['ada']); // looking on was no voyage
+  assert.equal(room.seats.length, 0);
 });

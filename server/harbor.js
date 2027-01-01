@@ -269,13 +269,13 @@ export class Harbor {
 
   /**
    * Called by a sea when someone comes aboard. from: what sent them here, see shared/sources.js.
-   * dare: the challenge they followed a link to.
+   * dare: the challenge they followed a link to. looking: they have not touched anything yet, see takeWheel.
    */
-  async enter(token, name, from, dare) {
+  async enter(token, name, from, dare, looking) {
     const id = await this.idFor(token);
     if (!id) return null;
     const p = this.load(id);
-    const first = !p.dev && this.numbers.sails(p, from),
+    const first = !looking && !p.dev && this.numbers.sails(p, from),
       dared = this.accept(id, p, dare);
     if (first || dared) {
       p.name ||= cleanName(name);
@@ -284,6 +284,15 @@ export class Harbor {
     const look = {};
     for (const slot of ['skin', 'trail', 'boom']) look[slot] = ownsSkin(p, p[slot]) ? p[slot] : '';
     return { id, name: cleanName(name), ...look, dev: p.dev };
+  }
+
+  /** Somebody whom a link brought straight to sea starts to play. */
+  takeWheel(id, name, from) {
+    id = this.captainOf(id);
+    const p = this.load(id);
+    if (p.dev || !this.numbers.sails(p, from)) return;
+    p.name ||= name;
+    this.save(id, p);
   }
 
   /** A voyage ended: pay coins, move everything along that takes many voyages, and keep the best score. */

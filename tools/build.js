@@ -1,4 +1,5 @@
 // Builds the page into dist/. "npm run dev" keeps rebuilding while you work.
+import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -37,6 +38,20 @@ function howToPlay() {
     .replace('<!-- ships -->', ships.join('\n'));
 }
 
+/** The code that decides what the page shows first. It has to be there before anything else is, so it goes inside the page. */
+async function firstCode() {
+  const { outputFiles } = await build({
+      entryPoints: ['client/first.js'],
+      bundle: true,
+      minify: true,
+      format: 'iife',
+      target: ['es2022', 'safari16.4'],
+      write: false,
+    }),
+    code = outputFiles[0].text.trim();
+  return { code, rule: `'sha256-${createHash('sha256').update(code).digest('base64')}'` };
+}
+
 /** portal: make a copy for a game site with its own ads. It talks to the real server from there. */
 export async function buildSite({ out = 'dist', minify = true, portal = '' } = {}) {
   rmSync(out, { recursive: true, force: true });
@@ -59,7 +74,8 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
     metafile: true,
     logLevel: 'warning',
   });
-  const files = Object.entries(done.metafile.outputs).map(([f, o]) => [relative(out, f), o]),
+  const first = await firstCode(),
+    files = Object.entries(done.metafile.outputs).map(([f, o]) => [relative(out, f), o]),
     named = (entry, ext) => files.find(([f, o]) => o.entryPoint === entry && f.endsWith(ext))[0],
     // Fetched along with the page, instead of one after the other when the first code asks for them.
     early = files.map(([f]) => f).filter(f => f.endsWith('.js') && f !== named('client/start.js', '.js')),
@@ -77,6 +93,7 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
         `  ${early.map(f => `<link rel="modulepreload" href="${f}" />`).join('\n    ')}
   </head>`,
       )
+      .replace('<body class="wait">', tag => (portal ? tag : `${tag}\n    <script>${first.code}</script>`))
       .replace('content="cover.jpg"', `content="${home}cover.jpg"`)
       .replace(
         '</title>',
@@ -110,7 +127,10 @@ export async function buildSite({ out = 'dist', minify = true, portal = '' } = {
     writeFileSync(`${out}/ads.txt`, `google.com, ${ADSENSE}, DIRECT, f08c47fec0942fa0\n`);
   }
   // An older address has to be able to ask whether the real one answers.
-  const lines = Object.entries(HEADERS).map(([k, v]) => `  ${k}: ${v.replace("connect-src 'self'", `$& ${home}`)}`);
+  const rules = HEADERS['content-security-policy']
+      .replace("connect-src 'self'", `$& ${home}`)
+      .replace("default-src 'self'", `$&; script-src 'self' ${first.rule}`),
+    lines = Object.entries({ ...HEADERS, 'content-security-policy': rules }).map(([k, v]) => `  ${k}: ${v}`);
   writeFileSync(
     `${out}/_headers`,
     [

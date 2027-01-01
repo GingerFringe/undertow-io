@@ -16,6 +16,7 @@ import { OnlineSea } from './sea/online.js';
 import { PracticeSea } from './sea/practice.js';
 import { Sharpness } from './sharpness.js';
 import { Sound } from './sound.js';
+import { FROM } from './source.js';
 import { load, save } from './store.js';
 import { Account } from './ui/account.js';
 import { Choose } from './ui/choose.js';
@@ -26,6 +27,7 @@ import { $, button, num, openDialog, show, text } from './ui/dom.js';
 import { Home } from './ui/home.js';
 import { Guide } from './ui/guide.js';
 import { Hud } from './ui/hud.js';
+import { Maiden } from './ui/maiden.js';
 import { Results } from './ui/results.js';
 import { Settings } from './ui/settings.js';
 import { ABILITY, KINDS_SHOWN, Studio } from './ui/ships.js';
@@ -55,6 +57,7 @@ const THUMBS = matchMedia('(pointer: coarse)').matches,
   LEAST_FRAME = 10.5, // milliseconds. Screens faster than 90 Hz draw every second frame: as smooth, half the power
   STILL = 250, // a paused sea only needs a new picture this often
   tierOf = options => TIER[options.quality] ?? (THUMBS ? 1 : 2),
+  A_WHILE = 60, // seconds at the wheel. Who stays that long really plays
   LONG_ENOUGH = 1, // after this many seconds of it, a tap or a key goes straight to the results
   LAST_LOOK = { kraken: 4.6, other: 2.7, win: 4 }; // seconds between the end of a voyage and its results
 
@@ -76,6 +79,8 @@ class App {
     this.phase = 'title'; // title, join, play, dead, won, watch, again
     this.sea = null; // OnlineSea or PracticeSea while you play
     this.watching = null;
+    this.maiden = null; // the first voyage of somebody who followed a link, see client/ui/maiden.js
+    this.steered = 0; // seconds at the wheel, online
     this.demo = demo;
     this.profile = new Profile();
     this.sound = new Sound();
@@ -157,6 +162,9 @@ class App {
       for (const back of ['focus', 'pointerdown']) addEventListener(back, () => this.asleep && this.wakeUp(), true);
     }
     addEventListener('pagehide', () => this.sea?.close());
+    // A browser only lets a page make noise once somebody has touched it, and fingers count when they let go.
+    for (const touched of ['pointerup', 'keydown'])
+      addEventListener(touched, () => this.sea && !this.asleep && this.sound.start(), true);
   }
 
   /* ---------- Settings ---------- */
@@ -198,7 +206,8 @@ class App {
     this.asked = performance.now();
     const ticket = (this.ticket = {}), // changes when you cancel
       stop = () => this.quit();
-    this.notice(secret ? 'Opening a private sea' : 'Looking for a sea', MODES[mode].name, [['Cancel', stop]]);
+    if (!this.maiden)
+      this.notice(secret ? 'Opening a private sea' : 'Looking for a sea', MODES[mode].name, [['Cancel', stop]]);
     try {
       const sea = (!secret && (await foundAhead(mode))) || (await this.profile.ask('match', { mode, secret }));
       if (this.ticket !== ticket) return sea.line?.close();
@@ -216,11 +225,11 @@ class App {
     this.leave();
     this.phase = 'join';
     this.sound.start();
-    this.notice('Going aboard', MODES[mode].name, [['Cancel', () => this.quit()]]);
+    if (!this.maiden) this.notice('Going aboard', MODES[mode].name, [['Cancel', () => this.quit()]]);
     const { token, captain, color } = this.profile;
     this.sea = new OnlineSea(
       lineTo(code),
-      { token, name: captain, color, from: load('from', ''), dare: load('dare', '') },
+      { token, name: captain, color, from: load('from', '') || FROM, dare: load('dare', ''), looking: !!this.maiden },
       this.hooks({
         no: why => {
           if (why === 'full' && retry && tries > 1) return retry();
@@ -286,7 +295,9 @@ class App {
     const first = this.phase === 'join' || this.phase === 'title';
     if (first) {
       $('notice').close();
-      count(this.sea.online ? 'sailed' : 'practiced', performance.now() - this.asked);
+      const took = performance.now() - this.asked;
+      if (this.maiden) this.maiden.arrive(took);
+      else count(this.sea.online ? 'sailed' : 'practiced', took);
       if (this.sea.online) this.profile.sailed();
     }
     if (sim.player && !sim.player.alive) return this.enterSunk(sim);
@@ -326,6 +337,7 @@ class App {
   greet(sim, first) {
     const { rival } = this,
       p = sim.player;
+    if (this.maiden?.waits) return; // first things first: how to steer
     if (sim.storm?.state === 'lobby') this.hud.news('Warm up', 'The match starts soon. Nobody can get hurt yet.', 5);
     else if (sim.storm)
       return; // the start of the match says enough
@@ -374,6 +386,7 @@ class App {
     if (this.deal.isOpen) return this.deal.frame((this.offer.until - performance.now()) / 1000);
     this.looked += sec;
     if (this.results.isOpen || (this.left -= sec) > 0) return;
+    if (this.maiden?.waits) return this.quit(); // they never touched anything
     this.closeMenus(); // one may have been opened while the ship went down
     if (this.over) this.results.open(this.over);
     else if (this.offer) this.deal.open(this.offer);
@@ -449,6 +462,8 @@ class App {
   quit() {
     const early = this.sea?.online && this.phase === 'play'; // the server still has to count this voyage
     this.leave();
+    this.maiden?.end();
+    this.maiden = null;
     this.phase = 'title';
     this.watching = null;
     for (const d of document.querySelectorAll('dialog[open]')) d.close();
@@ -584,6 +599,7 @@ class App {
     this.home = new Home(this, early);
     const code = this.followLink(),
       straight = early.waiting && !code; // no time for the title page
+    if (early.straight) this.maiden = new Maiden(this);
     addEventListener('hashchange', () => this.phase === 'title' && this.followLink()); // pasted into this very tab
     this.last = this.drawn = 0;
     this.dt = 0.016;
@@ -644,11 +660,15 @@ class App {
     const { sea } = this;
     if (sea?.sim) {
       if (this.steering) {
-        if (!this.asleep && !this.portal.held) sea.steer(this.input.want());
+        const want = this.input.want();
+        if (!this.asleep && !this.portal.held) sea.steer(this.maiden ? this.maiden.steer(want) : want);
         this.input.frame(dt);
+        if (sea.online && !this.maiden?.waits && this.steered < A_WHILE && (this.steered += sec) >= A_WHILE)
+          count('stayed');
       }
       sea.step(dt);
       this.wait(sec);
+      this.maiden?.wait(sec);
       if (this.nextWatch > 0 && (this.nextWatch -= sec) <= 0) sea.watchNext();
     } else {
       this.demo.step(Math.min(dt, 0.05));

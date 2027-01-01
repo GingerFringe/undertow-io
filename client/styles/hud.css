@@ -415,6 +415,66 @@
     500 16px/1.35 Rubik,
     sans-serif;
 }
+/* How to steer, until somebody does. The other buttons for the thumbs wait that long. */
+#wheel {
+  position: absolute;
+  left: 50%;
+  top: 25%;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  transform: translateX(-50%);
+  font: 400 clamp(28px, 5vw, 38px)/1.1 var(--display);
+  white-space: nowrap;
+  text-shadow:
+    0 2px 0 #06262d,
+    0 3px 14px #000c;
+  pointer-events: none;
+}
+/* Never on top of the ship: above it, or below where there is room. */
+.touch #wheel {
+  top: 14%;
+}
+@media (orientation: portrait) {
+  .touch #wheel {
+    top: auto;
+    bottom: calc(var(--edge-b) + 9%);
+  }
+}
+.lesson #touch {
+  display: none;
+}
+#wheel i {
+  position: relative;
+  width: 210px;
+  height: 60px;
+  border: 2px solid #ffffff73;
+  border-radius: 60px;
+  background: #06262d8c
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 206 56' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M29 17L18 28L29 39M177 17L188 28L177 39'/%3E%3C/svg%3E")
+    50% / 100% 100%;
+}
+#wheel i::after {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 10px #0008;
+  content: '';
+  animation: wheel 1.6s ease-in-out infinite;
+}
+@keyframes wheel {
+  25% {
+    transform: translateX(-50px);
+  }
+  75% {
+    transform: translateX(50px);
+  }
+}
 #tip {
   position: absolute;
   left: 50%;

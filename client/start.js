@@ -8,8 +8,9 @@ import { load, save } from './store.js';
 
 const $ = id => document.getElementById(id),
   page = document.body.classList;
-// waiting: when somebody asked to set sail. tapped: another button. install: the browser's question about the home screen
-const early = { waiting: 0, tapped: null, install: null };
+// waiting: when somebody asked to set sail. tapped: another button. install: the browser's question about the home screen.
+// straight: their first visit, by a link. They go to sea at once, and see this page after their first voyage
+const early = { waiting: 0, tapped: null, install: null, straight: page.contains('straight') };
 
 /** The game reads the choices from the same place, client/store.js, and then takes over. */
 function choices(id, name, mark) {
@@ -39,6 +40,7 @@ for (const b of document.querySelectorAll('#top button, .more button, #dareX'))
   };
 
 function hurry() {
+  if (early.waiting) return;
   early.waiting = performance.now();
   page.add('eager');
   $('play').textContent = 'Raising the sails';
@@ -83,11 +85,16 @@ async function start() {
   if (await moveOut()) return;
   await moveIn();
   if (!PORTAL && location.hash.startsWith('#dev/')) await (await import('./owner/enter.js')).enter();
-  look().then(() => {
+  const seen = look().then(() => {
     count('opened');
     const left = () => document.hidden && page.contains('wait') && count('left', waited());
     document.addEventListener('visibilitychange', left);
   });
+  if (early.straight) {
+    await seen; // apps load pages that nobody may ever look at
+    save('new', true);
+    hurry();
+  }
   const { open } = await import('./main.js').catch(again);
   if (history.state?.again) history.replaceState(null, '');
   await open(early);

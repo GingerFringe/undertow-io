@@ -212,9 +212,11 @@ export class Sound {
   /** Browsers only allow sound after the first click or key. */
   start() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
       return;
     }
+    // Nobody has touched the page yet, so it would stay silent, and then play everything it missed at once.
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     const A = (this.ctx = new AudioContext()),
       soft = A.createDynamicsCompressor(),
       all = (this.all = A.createGain()),

@@ -10,6 +10,7 @@ import { Broadcast, describe } from './broadcast.js';
 
 const AWAY = 45e3, // a lost connection has this long to come back to its ship
   IDLE = 240e3, // someone who touches nothing for this long makes room for others
+  LOOKING = 60e3, // the same for someone who has never touched anything
   LOBBY = 15, // seconds before a battle royale starts
   ENCORE = 11, // seconds to enjoy the end of one
   REPORT = 20e3,
@@ -55,7 +56,10 @@ export class Room {
 
   /* ---------- Coming and going ---------- */
 
-  /** hello: { v, token, name, color, key, from, dare }. Returns the seat, or null after saying why not. */
+  /**
+   * hello: { v, token, name, color, key, from, dare, looking }. looking: a link brought them straight here, and they have not
+   * touched anything yet. Returns the seat, or null after saying why not.
+   */
   async join(socket, hello, ads = false) {
     const no = why => {
       socket.send(JSON.stringify({ t: 'no', why }));
@@ -65,7 +69,7 @@ export class Room {
     if (hello.v !== VERSION) return no('old');
     const back = hello.key && this.seats.find(q => q.key === hello.key);
     if (back) return this.comeBack(back, socket);
-    const who = await this.harbor.enter(hello.token, hello.name, hello.from, hello.dare);
+    const who = await this.harbor.enter(hello.token, hello.name, hello.from, hello.dare, hello.looking === true);
     if (!who) return no('badcode');
     if (this.banned.has(who.id)) return no('banned');
     if (!this.open) return no('full');
@@ -84,6 +88,8 @@ export class Room {
       budget: PER_SECOND,
       startGold: 0,
       ads,
+      looking: hello.looking === true,
+      from: hello.from,
       exact: hello.exact === true, // this page can line up its shots with ours
     };
     this.seats.push(seat);
@@ -257,6 +263,17 @@ export class Room {
     if (!I) return;
     if (I.steer !== steer || I.boost !== boost || I.brake !== brake || I.fire !== fire) seat.active = this.now();
     Object.assign(I, { steer, boost, brake, fire });
+    if (seat.looking && (steer || boost || brake)) this.takeWheel(seat);
+  }
+
+  /** Somebody who only looked starts to play. From now on they count. */
+  async takeWheel(seat) {
+    seat.looking = false;
+    try {
+      await this.harbor.takeWheel(seat.id, seat.name, seat.from);
+    } catch (e) {
+      console.error('takeWheel', e);
+    }
   }
 
   text(seat, data) {
@@ -352,7 +369,7 @@ export class Room {
       if (this.rules.oneLife && !seat.ship?.alive) seat.active = now; // watching the rest of the battle is not sleeping
       if (seat.deal && now > seat.deal.until) this.finish(seat);
       if (!seat.socket && now - seat.lost > AWAY) this.remove(seat);
-      else if (seat.socket && now - seat.active > IDLE) this.remove(seat, 'idle');
+      else if (seat.socket && now - seat.active > (seat.looking ? LOOKING : IDLE)) this.remove(seat, 'idle');
     }
     if (now - this.reported > REPORT) this.report();
   }
@@ -409,6 +426,7 @@ export class Room {
     if (seat.over || !seat.ship) return;
     seat.over = true;
     seat.deal = null;
+    if (seat.looking) return; // that was no voyage
     const s = seat.ship,
       { sim } = this;
     if (sim.storm && sim.storm.state === 'lobby') return;

@@ -26,7 +26,7 @@ export class Results {
   constructor(app) {
     this.app = app;
     $('results').addEventListener('cancel', e => e.preventDefault()); // Escape would leave you with nothing to press
-    $('resAgain').onclick = () => app.again();
+    $('resAgain').onclick = () => (app.maiden ? app.quit() : app.again());
     $('resQuit').onclick = () => app.quit();
     $('resWatch').onclick = () => app.watch();
     $('resDare').onclick = async () => text($('resDare'), (await app.crew.dare(this.voyage)) || DARE);
@@ -55,6 +55,8 @@ export class Results {
     );
     this.pay(over);
     text($('resAgain'), royale ? (app.sea.secret ? 'Wait for the next match' : 'Next match') : 'Sail again');
+    if (app.maiden) text($('resAgain'), 'Continue'); // to the home page, which they have not seen yet
+    show('resQuit', !app.maiden);
     this.voyage = over.pay?.me.voyage;
     text($('resDare'), DARE);
     show('resDare', !PORTAL && !royale && this.voyage?.gold > 0);

@@ -1,5 +1,6 @@
 // The server: joining, cheating, coins, skins, scores, and people coming and going.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
@@ -12,7 +13,7 @@ import { Harbor } from '../server/harbor.js';
 import { cleanName } from '../server/names.js';
 import { Room } from '../server/room.js';
 import { HEADERS, aboard, allow, answer, dress, onPortal, sameSite, showsAds } from '../server/web.js';
-import { countDay, isSource, plain, sourceOf } from '../shared/sources.js';
+import { byLink, countDay, isSource, plain, sourceOf } from '../shared/sources.js';
 
 const token = n => String(n).padStart(20, 'A').toUpperCase();
 const later = () => new Promise(done => setTimeout(done, 5));
@@ -287,6 +288,14 @@ test('watching an ad brings a ship back once, and only where there are ads', asy
   assert.equal(a.seat.ship.level, 5);
   sink(a);
   assert.equal(a.got('deal').length, 1, 'once per voyage');
+});
+
+test('the only code inside the page is the one the security rules know', async () => {
+  const page = await readFile('dist/index.html', 'utf8'),
+    rules = await readFile('dist/_headers', 'utf8'),
+    inside = [...page.matchAll(/<script>(.*?)<\/script>/gs)].map(m => m[1]);
+  assert.equal(inside.length, 1);
+  assert.ok(rules.includes(`script-src 'self' 'sha256-${createHash('sha256').update(inside[0]).digest('base64')}'`));
 });
 
 test('game sites may show the game, strangers may not', async () => {
@@ -684,6 +693,10 @@ test('the page knows where someone came from', () => {
     assert.equal(at(path, referrer, agent), word, `${path} ${referrer} ${agent}`);
     assert.ok(isSource(word));
   }
+  // Who followed a link about the game goes straight to sea. Everyone else, and every robot, gets the home page.
+  for (const word of ['tiktok-ad', 'instagram', 'youtube', 'itch']) assert.ok(byLink(word), word);
+  for (const word of ['typed', 'search', 'other', 'friend', 'challenge', 'back', 'home'])
+    assert.ok(!byLink(word), word);
   assert.equal(
     plain('https://undertowio.com/?from=y8&debug&ttclid=1&utm_medium=x#BCDFG'),
     'https://undertowio.com/?debug=#BCDFG',

@@ -134,8 +134,9 @@ export class Input {
     if (e.pointerType === 'touch') {
       this.setTouch(true);
       const { left, stick } = this.app.options,
-        half = left ? e.clientX > innerWidth * 0.45 : e.clientX < innerWidth * 0.55;
-      if (!this.stick && this.app.steering && half) {
+        half = left ? e.clientX > innerWidth * 0.45 : e.clientX < innerWidth * 0.55,
+        anywhere = this.app.maiden?.waits; // they do not know yet which side steers
+      if (!this.stick && this.app.steering && (half || anywhere)) {
         const b = $('stick').getBoundingClientRect();
         this.stick =
           stick === 'fixed'

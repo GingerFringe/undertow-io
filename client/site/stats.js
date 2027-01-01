@@ -47,8 +47,9 @@ function showDays() {
 const STEP_NAMES = {
   opened: 'Opened the page',
   ready: 'Waited until the game was ready',
-  tapped: 'Pressed the play button',
+  tapped: 'Pressed play, or took the wheel',
   sailed: 'Sailed online',
+  stayed: 'Sailed for a minute or more',
 };
 
 function showSteps() {
@@ -78,7 +79,7 @@ function showSteps() {
   );
   $('wait').textContent = [
     n('ready') && `The game was ready after ${seconds('ready')}.`,
-    sum.sailed?.timed && `From the play button to sailing took ${seconds('sailed')}.`,
+    sum.sailed?.timed && `Getting out to sea took ${seconds('sailed')}.`,
     n('left') && `${num(n('left'))} looked away or left before that, after ${seconds('left')}.`,
     n('failed') && `On ${num(n('failed'))} devices it did not work.`,
     n('practiced') && `${num(n('practiced'))} practiced with bots.`,

@@ -111,12 +111,18 @@ whose site this is. That alone shows no ads.
 
 Many visitors leave while a game loads, so the title page is on screen before the game is. `client/start.js` is tiny and
 runs first. It makes the page work at once and then loads everything else. Until the sea is ready there is a picture of it
-(`client/pictures`). Everybody gets the same whole page from the first moment: a page with one big button looked like a
-trick to new visitors. The sails and modes to pick are written into it by the build (`client/papers.js`), and so are the
+(`client/pictures`). The page is always the whole one: a page with one big button looked like a trick to new visitors. The sails and modes to pick are written into it by the build (`client/papers.js`), and so are the
 styles: that saves a trip to the server before there is anything to see.
 
 Whoever taps "Set sail" before the game is there does not wait for the title page. `client/ahead.js` finds them a sea and
 opens the line to it while the game still loads, and the picture stays until their ship is on the water.
+
+Somebody who follows a link from an ad, a video or a list of games for the first time sees no page at all. They land right
+on their ship, and a hand shows how to steer (`client/ui/maiden.js`). The home page comes after their first voyage, or after
+45 seconds in which nobody takes the wheel. Only who steers counts as a player. Everyone else gets the home page: people who
+typed the address, searched, or came for a friend, and so do search engines. `client/first.js` decides it from inside the
+page, so nothing flashes by; the build tells the browser that this one piece of code may run there. To go back to the home
+page for everyone, let `byLink` in `shared/sources.js` return false.
 
 The game itself also comes in two halves. `View.open` builds only what the title page shows. `View.finish` adds the other
 islands, the cargo, the kraken and the storm behind it, and nobody enters a sea before that is done. Every part hands its
@@ -138,7 +144,7 @@ each day, and how many have played in all. It only opens with a private key at t
 and put the first 32 characters of the SHA-256 of `undertow:THEKEY` at `OWNER`. Only totals are kept, never who it was.
 
 The page counts how far people get too, once a day for each step in `STEPS` (`shared/sources.js`): page opened, game
-ready, play button pressed, sailing. A big drop between two steps shows where people leave.
+ready, play button pressed (or the wheel taken), sailing, still sailing after a minute. A big drop between two steps shows where people leave.
 Some apps load a page before anybody taps the link. That only counts once somebody really looks at it.
 
 It also shows what sent people: `shared/sources.js` has every site, app and ad it knows. A link can say it itself, like

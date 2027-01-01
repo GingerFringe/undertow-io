@@ -25,6 +25,9 @@ export class HarborObject extends DurableObject {
   enter(...who) {
     return this.harbor.enter(...who);
   }
+  takeWheel(...who) {
+    return this.harbor.takeWheel(...who);
+  }
   dare(id) {
     return this.harbor.dare(id);
   }
@@ -52,6 +55,7 @@ export class SeaObject extends DurableObject {
         ...sea,
         harbor: {
           enter: (...a) => harborOf(this.env).enter(...a),
+          takeWheel: (...a) => harborOf(this.env).takeWheel(...a),
           finish: (...a) => harborOf(this.env).finish(...a),
           tide: (...a) => harborOf(this.env).tide(...a),
           report: (...a) =>

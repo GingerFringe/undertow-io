@@ -24,6 +24,12 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
 };
 
+/** What goes with every page. The build adds the code inside the page to the security rules, see tools/build.js. */
+function headersOf(dir) {
+  const rules = /content-security-policy: (.+)/.exec(readFileSync(join(dir, '_headers'), 'utf8'))[1];
+  return { ...HEADERS, 'content-security-policy': rules };
+}
+
 /** Read the built game into memory once, squeezed. */
 function readSite(dir) {
   const files = {};
@@ -51,7 +57,9 @@ export function startServer({ port = 8080, host = '0.0.0.0', data = 'data/harbor
     },
     harbor = new Harbor(sql, undefined, undefined, openTill(process.env), openDoor(process.env)),
     rooms = new Map(),
-    files = readSite(site || join(dirname(fileURLToPath(import.meta.url)), '../dist'));
+    dir = site || join(dirname(fileURLToPath(import.meta.url)), '../dist'),
+    files = readSite(dir),
+    sent = headersOf(dir);
 
   const openRoom = code => {
     const sea = rooms.has(code) ? null : harbor.sea(code);
@@ -88,17 +96,17 @@ export function startServer({ port = 8080, host = '0.0.0.0', data = 'data/harbor
     const code = dareCode(url.pathname),
       dare = code && harbor.dare(code);
     if (code) {
-      if (dare) res.writeHead(200, { ...HEADERS, 'content-type': TYPES['.html'], 'cache-control': 'no-cache' });
+      if (dare) res.writeHead(200, { ...sent, 'content-type': TYPES['.html'], 'cache-control': 'no-cache' });
       else res.writeHead(302, { location: '/' });
       res.end(dare ? dress(String(files['/'].body), dare) : '');
       return;
     }
     const f = files[url.pathname];
     if (!f) {
-      res.writeHead(404, HEADERS).end('Not found');
+      res.writeHead(404, sent).end('Not found');
       return;
     }
-    const headers = { ...HEADERS };
+    const headers = { ...sent };
     if (url.pathname.startsWith('/gamepix/')) for (const h of NOT_GAMEPIX) delete headers[h];
     const zip = f.zip && /\bgzip\b/.test(req.headers['accept-encoding'] || ''),
       keep = url.pathname.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';

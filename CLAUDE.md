@@ -26,6 +26,7 @@ Builds of other branches always show "failure" at Cloudflare. That is normal.
 - New things in the 3D view go through `view.add`, never straight into the scene while the game starts. Otherwise the first
   picture freezes.
 - The title page has to appear before the game has loaded (`client/start.js`). Keep that file tiny.
+- First-time visitors from ads and videos skip the home page (`client/first.js`, `client/ui/maiden.js`). Test both ways in.
 - On phones, nothing may cover the two thumbs. In short windows the upgrade list must not reach the gold counter: its rows
   get slimmer below 610 and 560 pixels of height (`client/styles/hud.css`).
 - Players can turn motion off. Every new animation has to respect `prefers-reduced-motion`.

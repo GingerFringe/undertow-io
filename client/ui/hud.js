@@ -108,6 +108,7 @@ export class Hud {
         sec,
         this.newsLeft > 0 ||
           alarm ||
+          this.app.maiden?.waits ||
           this.app.choose.isOpen ||
           (this.app.input.touch && $('upHead').ariaExpanded === 'true' && p.points > 0),
       );
