@@ -111,6 +111,11 @@ Many visitors leave while a game loads, so the title page is on screen before th
 runs first. It makes the big button work at once and then loads everything else. Until the sea is ready there is a picture
 of it (`client/pictures`). Someone new only sees that button, and everyone else gets the whole title page.
 
+The game itself also comes in two halves. `View.open` builds only what the title page shows. `View.finish` adds the other
+islands, the cargo, the kraken and the storm behind it, and nobody enters a sea before that is done. Every part hands its
+things to `view.add`, which shows them once the graphics chip has its programs ready. To prepare those side by side,
+`tools/build.js` changes a few lines of three.js.
+
 ## Being found
 
 `client/site` only goes to the game's own address. `whats-new.html` is written by hand: add a line for players with every release. `how-to-play.html` is a public guide, and the build fills in the modes
@@ -126,6 +131,7 @@ and put the first 32 characters of the SHA-256 of `undertow:THEKEY` at `OWNER`. 
 
 The page counts how far people get too, once a day for each step in `STEPS` (`shared/sources.js`): page opened, game
 ready, play button pressed, sailing. A big drop between two steps shows where people leave.
+Some apps load a page before anybody taps the link. That only counts once somebody really looks at it.
 
 It also shows what sent people: `shared/sources.js` has every site, app and ad it knows. A link can say it itself, like
 `https://undertowio.com/?from=tiktok-ad`. Otherwise the page before it tells. Give a new ad its own word there.

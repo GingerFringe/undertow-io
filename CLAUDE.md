@@ -23,6 +23,8 @@ Builds of other branches always show "failure" at Cloudflare. That is normal.
 - Shots exist twice online: the real one on the server and its picture on the screen. `shared/sim/echo.js` keeps them
   together.
 - Three.js stays at 0.147. Newer versions change the colors and the light.
+- New things in the 3D view go through `view.add`, never straight into the scene while the game starts. Otherwise the first
+  picture freezes.
 - The title page has to appear before the game has loaded (`client/start.js`). Keep that file tiny.
 - On phones, nothing may cover the two thumbs. In short windows the upgrade list must not reach the gold counter: its rows
   get slimmer below 610 and 560 pixels of height (`client/styles/hud.css`).

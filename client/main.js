@@ -249,8 +249,9 @@ class App {
   /** Somebody quick can find a sea before everything in it can be drawn. */
   arrive(sim, fresh) {
     const { sea, view } = this;
-    if (view.whole) this.enter(sim, fresh);
-    else view.finish().then(() => sea === this.sea && this.enter(sim, fresh));
+    if (view.whole) return this.enter(sim, fresh);
+    this.phase = 'join';
+    view.finish().then(() => sea === this.sea && this.enter(sim, fresh));
   }
 
   hooks(more) {
@@ -580,7 +581,7 @@ class App {
     this.frame(await new Promise(requestAnimationFrame));
     count('ready', waited());
     document.body.classList.remove('wait', 'eager'); // the real sea takes over from the picture
-    this.view.finish().then(() => this.prepare());
+    this.view.finish();
     const code = this.followLink();
     addEventListener('hashchange', () => this.phase === 'title' && this.followLink()); // pasted into this very tab
     if (!eager()) return;
@@ -604,6 +605,7 @@ class App {
   frame(now) {
     requestAnimationFrame(t => this.frame(t));
     if (this.last && now - this.last < LEAST_FRAME) return;
+    if (this.phase === 'join' && !this.view.whole) return; // somebody waits to set sail: no time for the title page
     const took = this.last ? now - this.last : 16,
       began = performance.now();
     this.last = now;
@@ -684,8 +686,10 @@ export async function open(eager) {
       document.fonts.load('400 20px "Lilita One"').catch(() => {}),
     ]),
     app = new App(view, demo);
+  if (new URLSearchParams(location.search).has('debug')) window.undertow = app;
   await app.start(eager);
   announce(app.profile);
   if (!PORTAL && load('dev', false)) (await import('./owner/panel.js')).start(app);
-  if (new URLSearchParams(location.search).has('debug')) window.undertow = app;
+  await view.finish(); // started by now. Waiting here puts its errors on the page
+  app.prepare();
 }
