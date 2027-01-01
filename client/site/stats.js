@@ -124,7 +124,8 @@ async function look() {
       return say('This page is private. Open it with the full link, the one with the long key.');
     if (answer.error) throw new Error(answer.error);
     all = answer;
-    for (const k of ['here', 'sailing', 'ever']) $(k).textContent = num(all[k]);
+    for (const k of ['here', 'sailing', 'ever', 'signed']) $(k).textContent = num(all[k]);
+    $('signed').parentElement.hidden = !all.signed;
     showDays();
     showSpan();
     document.querySelector('main').hidden = false;

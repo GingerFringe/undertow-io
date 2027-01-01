@@ -144,6 +144,22 @@ top 10. The server checks the key for every order (`command()` in `server/room.j
 powers at sea are in `shared/sim/owner.js` and the panel is in `client/owner/`. Dev voyages pay no coins and never reach the
 top 10 or the visitor numbers. "Switch dev mode off" brings the device's own captain back.
 
+## Signing in with Google
+
+Optional, so that players find the same captain on every device. The first time pays 200 coins and the True North skin. It
+stays hidden until the server knows the game's client ID, and never shows in copies on game sites or inside apps like TikTok,
+where Google does not allow it. To switch it on:
+
+1. Open the [Google Auth Platform](https://console.cloud.google.com/auth/overview), make a project and press "Get started".
+   App name: Undertow.io. Audience: External.
+2. Under "Audience", press "Publish app". The game only asks who somebody is, so Google does not have to review it.
+3. Under "Clients", create one of the type "Web application", with `https://undertowio.com/` as an authorized redirect URI.
+4. Put its client ID in `wrangler.jsonc`: `"vars": { "GOOGLE_ID": "….apps.googleusercontent.com" }`. It is not a secret. The
+   client secret next to it is not used: keep it out of the code.
+
+Google sends people back with a signed note. `server/door.js` checks it, `signIn()` in `server/harbor.js` finds or joins the
+captains, and the page's part is `client/ui/account.js`. Only a fingerprint of the account's number is kept.
+
 ## The shop
 
 `shared/shop.js` has the packs of rubies and their prices, and skins with a `cost` in `shared/skins.js` are bought with them.
@@ -167,5 +183,5 @@ The server runs every match for real, 20 steps a second, and tells each browser 
 Browsers only send what the captain wants to do, so changing the page cannot give anyone gold, speed or coins. Each
 browser runs the same rules ahead of the server to make steering feel instant.
 
-There is no sign-up. A browser makes up a private code, and the server stores a captain's coins under a fingerprint of
-that code. Showing the code on another device (Settings) moves the captain there.
+Nobody needs an account. A browser makes up a private code, and the server stores a captain's coins under a fingerprint of
+that code. Showing the code on another device (Settings) moves the captain there, and so does signing in with Google.

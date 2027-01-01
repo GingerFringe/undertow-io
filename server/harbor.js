@@ -527,7 +527,9 @@ export class Harbor {
 
   /** How many people visit and play. Only for the owner. */
   async stats(key) {
-    return (await this.deviceOf(key)) === this.owner ? this.numbers.all(this.crowd().online) : { error: 'locked' };
+    if ((await this.deviceOf(key)) !== this.owner) return { error: 'locked' };
+    const [signed] = this.sql('SELECT COUNT(*) AS n FROM accounts');
+    return { ...this.numbers.all(this.crowd().online), signed: signed.n };
   }
 
   /* ---------- Challenges ---------- */

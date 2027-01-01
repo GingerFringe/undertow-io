@@ -35,11 +35,11 @@
       }
       .tiles {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
         gap: 10px;
         margin: 0;
       }
-      .tiles div {
+      .tiles div:not([hidden]) {
         display: flex;
         flex-direction: column-reverse;
         justify-content: flex-end;
@@ -193,6 +193,10 @@
         <div>
           <dt>people have played so far</dt>
           <dd id="ever"></dd>
+        </div>
+        <div hidden>
+          <dt>signed in with Google</dt>
+          <dd id="signed"></dd>
         </div>
       </dl>
       <div class="top">
