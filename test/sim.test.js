@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { COLORS, DUCK, LOOT, PEARL_WORTH, gives, grown, need, ransom, relicGold, statCap } from '../shared/rules.js';
 import { SHIPS, TIERS, next } from '../shared/ships.js';
 import { KRAKEN } from '../shared/sim/kraken.js';
+import { pointGap } from '../shared/sim/hulls.js';
 import { Sim } from '../shared/sim/index.js';
 import { BOLT, EDDY } from '../shared/sim/weather.js';
 
@@ -305,4 +306,15 @@ test('every sea has one duck: it quacks, pays when it pops, and comes back', () 
     sim.loot.some(l => l.k === DUCK && !(l.wait > 0)),
     'a new one floats up',
   );
+});
+
+test('ships bounce off the duck, and it hardly moves', () => {
+  const sim = new Sim({ mode: 'ffa' }),
+    s = sim.addCaptain('Ann', look);
+  sim.addLoot(DUCK, 300, 0);
+  const d = sim.loot.at(-1);
+  Object.assign(s, { x: 290, z: 0, shield: 9 });
+  for (let i = 0; i < 20; i++) sim.touchLoot(d, 0.05);
+  assert.ok(pointGap(s, d.x, d.z) - s.wid > d.wid - 0.3, 'the ship is outside');
+  assert.ok(Math.hypot(d.x - 300, d.z) < 2, 'the duck stayed');
 });

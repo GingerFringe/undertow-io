@@ -8,6 +8,8 @@ const RAM_PAY = 1.5; // ships with an iron beak get more out of what they smash
 const SLOTS = 100; // pieces floating around at any time
 const flow = {};
 
+const SHOVE = { [WRECK]: 0.35, [HULK]: 0.65, [DUCK]: 0.9 }; // how much of a bump the ship takes, out of 1
+
 export const loot = {
   fillLoot() {
     for (let i = 0; i < SLOTS; i++) this.spawnLoot(i);
@@ -208,7 +210,7 @@ export const loot = {
   /** Hitting a crate hurts it, and hurts you a little unless you are built to ram. */
   bumpLoot(l, s, over, dx, dz, dt) {
     const q = Math.hypot(dx, dz) || 1,
-      k = l.k === HULK ? 0.65 : l.k === WRECK ? 0.35 : 0.1, // how much of the push the ship takes
+      k = SHOVE[l.k] || 0.1,
       drag = 1 - 0.5 * k * Math.min(1, dt * 12);
     s.x += (dx / q) * over * k;
     s.z += (dz / q) * over * k;

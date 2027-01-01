@@ -117,6 +117,7 @@ function duck() {
     WING = C('#ffad00'),
     BEAK = C('#ff7a14'),
     FELT = C('#22252e'),
+    BONE = C('#fff3d9'),
     ball = (r, col, at, scale, rot) => b.add(new T.SphereGeometry(r, 32, 22), col, { at, scale, rot });
   ball(6, YELLOW, [0, 2.6, -0.6], [0.98, 0.78, 1.2]);
   ball(2.7, YELLOW, [0, 5.6, -7], [0.95, 0.75, 1.15], [0.75, 0, 0]);
@@ -128,23 +129,23 @@ function duck() {
   }
   ball(1.7, BEAK, [0, 8.7, 7.5], [1.25, 0.36, 1.15], [-0.16, 0, 0]);
   ball(1.5, BEAK, [0, 8, 7.2], [1.05, 0.3, 1], [0.16, 0, 0]);
-  // The hat: a crown, and a brim turned up into three corners.
-  ball(3.1, FELT, [0, 12.7, 2.7], [1, 0.72, 1]);
-  const rim = u => {
-      const a = u * TAU,
-        corner = 0.5 + 0.5 * Math.cos(3 * a);
-      return [Math.sin(a), Math.cos(a), 4.3 + 1.5 * corner * corner, 13.4 + 1.5 * (1 - corner)];
-    },
-    edge = (u, v) => {
-      const [sn, cs, r, y] = rim(u),
-        R = lerp(2.9, r, v);
-      return [sn * R, lerp(12.4, y, v * v), 2.7 + cs * R];
-    };
-  cloth(b, edge, 48, 5, FELT);
-  for (let i = 0; i < 48; i++) b.rod(edge(i / 48, 1), edge((i + 1) / 48, 1), 0.24, GOLD);
-  ball(0.95, C('#f6f1e2'), [0, 13.5, 5.5], [1, 0.95, 0.4]);
-  for (const x of [-0.34, 0.34]) ball(0.24, FELT, [x, 13.55, 5.86], [1, 1.1, 0.5]);
-  b.box(0.8, 0.5, 0.3, C('#f6f1e2'), { at: [0, 12.65, 5.62] });
+  // The hat: a crown, a brim turned up in front and pulled into three corners, and a skull and crossbones.
+  ball(3.1, FELT, [0, 12.7, 2.7], [1, 0.86, 1]);
+  const edge = (u, v) => {
+    const a = u * TAU,
+      corner = 0.5 - 0.5 * Math.cos(3 * a),
+      r = lerp(2.9, 4.3 + 1.5 * corner * corner, v);
+    return [Math.sin(a) * r, lerp(12.3, 13.5 + 1.6 * (1 - corner), v * v), 2.7 + Math.cos(a) * r];
+  };
+  cloth(b, edge, 72, 6, FELT);
+  for (let i = 0; i < 72; i++) b.rod(edge(i / 72, 1), edge((i + 1.15) / 72, 1), 0.22, BONE, 0.22, 10);
+  for (const x of [-1, 1])
+    b.rod([x * 1.35, 12.95, 6.45], [x * -1.35, 14.15, 7.15], 0.17, BONE, 0.17, 8)
+      .ball(0.28, BONE, { at: [x * 1.35, 12.95, 6.45] })
+      .ball(0.28, BONE, { at: [x * -1.35, 14.15, 7.15] });
+  ball(0.82, BONE, [0, 13.75, 7], [1, 0.95, 0.55], [0.5, 0, 0]);
+  b.box(0.8, 0.5, 0.45, BONE, { at: [0, 13.05, 6.68], rot: [0.5, 0, 0] });
+  for (const x of [-0.31, 0.31]) ball(0.22, FELT, [x, 13.68, 7.4], [1, 1.15, 0.6], [0.5, 0, 0]);
   return b.done();
 }
 
