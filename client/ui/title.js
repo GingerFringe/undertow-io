@@ -104,6 +104,10 @@ export class Title {
     this.news();
     await this.app.account.arrive();
     await this.app.profile.refresh();
+    // What this captain wears is only known now
+    const { ship } = this.app.view.stage,
+      { skin, trail } = this.app.look;
+    if (ship && !this.app.yard.isOpen && (ship.skin !== skin || ship.trail !== trail)) this.cast();
     const { top } = this.app.profile;
     if (top && !top.week.length) this.list = 'top';
     this.news();
@@ -189,9 +193,9 @@ export class Title {
   }
 
   cast() {
-    const { profile, view } = this.app;
+    const { view } = this.app;
     this.since = 0;
-    view.stage.cast(PARADE[this.shown], { color: profile.color, skin: profile.me.skin });
+    view.stage.cast(PARADE[this.shown], this.app.look);
   }
 
   /** Every frame while the title page is up. */

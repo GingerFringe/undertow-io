@@ -20,7 +20,7 @@ import {
 } from '../shared/rewards.js';
 import { BOT_NAMES } from '../shared/rules.js';
 import { NO_ADS, PACK } from '../shared/shop.js';
-import { SKIN, ownsSkin } from '../shared/skins.js';
+import { ITEM, ownsSkin } from '../shared/skins.js';
 import { cleanName } from './names.js';
 import { Numbers, OWNER } from './numbers.js';
 
@@ -40,6 +40,8 @@ const newProfile = () => ({
   best: 0,
   fame: null,
   skin: '',
+  trail: '', // see shared/extras.js
+  boom: '',
   skins: [],
   stats: {},
   goals: null,
@@ -69,7 +71,7 @@ function takeIn(p, guest) {
   if (p.goals.day === guest.goals.day) p.goals.got = p.goals.got.map((n, i) => Math.max(n, guest.goals.got[i]));
   if (guest.stamps.day > p.stamps.day) p.stamps = guest.stamps;
   p.name ||= guest.name;
-  p.skin ||= guest.skin;
+  for (const slot of ['skin', 'trail', 'boom']) p[slot] ||= guest[slot];
   p.voyage = guest.voyage || p.voyage;
   p.rival ||= guest.rival;
 }
@@ -231,9 +233,9 @@ export class Harbor {
 
   async wear(token, skin, buy) {
     const id = await this.idFor(token);
-    if (!id || !Object.hasOwn(SKIN, skin)) return { error: 'badskin' };
+    if (!id || !Object.hasOwn(ITEM, skin)) return { error: 'badskin' };
     const p = this.load(id),
-      s = SKIN[skin];
+      s = ITEM[skin];
     if (!ownsSkin(p, skin)) {
       if (!buy || s.earn) return { error: 'locked' };
       if (s.cost ? !this.till || p.credits < s.cost : p.coins < s.price) return { error: 'coins' };
@@ -241,7 +243,7 @@ export class Harbor {
       else p.coins -= s.price;
       p.skins.push(skin);
     }
-    p.skin = skin;
+    p[s.slot || 'skin'] = skin;
     this.save(id, p);
     this.top = null; // the list shows skins
     return this.view(p);
@@ -261,7 +263,9 @@ export class Harbor {
       p.name ||= cleanName(name);
       this.save(id, p);
     }
-    return { id, name: cleanName(name), skin: ownsSkin(p, p.skin) ? p.skin : '', dev: p.dev };
+    const look = {};
+    for (const slot of ['skin', 'trail', 'boom']) look[slot] = ownsSkin(p, p[slot]) ? p[slot] : '';
+    return { id, name: cleanName(name), ...look, dev: p.dev };
   }
 
   /** A voyage ended: pay coins, move everything along that takes many voyages, and keep the best score. */

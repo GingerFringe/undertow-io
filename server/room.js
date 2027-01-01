@@ -117,7 +117,12 @@ export class Room {
     const { sim } = this,
       last = seat.ship,
       team = sim.team ? sim.teamForPerson() : 0;
-    seat.ship = sim.addCaptain(seat.name, { color: seat.color, skin: seat.skin }, xp, { team });
+    seat.ship = sim.addCaptain(
+      seat.name,
+      { color: seat.color, skin: seat.skin, trail: seat.trail, boom: seat.boom },
+      xp,
+      { team },
+    );
     if (last?.killer) seat.ship.grudge = last.killer;
     if (last) sim.drop(last);
     if (!seat.socket) this.mind(seat.ship);

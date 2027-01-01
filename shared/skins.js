@@ -1,3 +1,5 @@
+import { EXTRA } from './extras.js';
+
 // Ship skins. They only change looks. "price" is in coins, "cost" in rubies (see shop.js), and "earn" means it cannot
 // be bought. The glow of a "living" one moves.
 // look: hull, deck, trim, sail and sail2 colors, a sail pattern, and optionally a glow and a colored wake.
@@ -17,6 +19,13 @@ export const SKINS = [
     price: 200,
     tip: 'Sticky decks. Sweet revenge.',
     look: { hull: '#6fd6c0', deck: '#ffe3ef', trim: '#ff7eb0', sail: '#fff6fa', sail2: '#ff5c9a', pattern: 'swirl' },
+  },
+  {
+    id: 'melon',
+    name: 'Melon Party',
+    price: 250,
+    tip: 'Spits its seeds at you.',
+    look: { hull: '#1f7d3c', deck: '#ffd9c9', trim: '#b6ee6c', sail: '#ff3b4c', sail2: '#33131a', pattern: 'seeds' },
   },
   {
     id: 'bee',
@@ -55,6 +64,21 @@ export const SKINS = [
     },
   },
   {
+    id: 'shark',
+    name: 'Great White',
+    price: 700,
+    tip: 'Just when you thought it was safe.',
+    look: {
+      hull: '#566b7c',
+      deck: '#dfe7ea',
+      trim: '#ffffff',
+      sail: '#101a24',
+      sail2: '#f5f9fb',
+      pattern: 'jaws',
+      wake: '#e8f4fa',
+    },
+  },
+  {
     id: 'frost',
     name: 'Frostbite',
     price: 850,
@@ -69,6 +93,21 @@ export const SKINS = [
       wake: '#d8f6ff',
       glow: '#58c8ff',
       glowK: 0.16,
+    },
+  },
+  {
+    id: 'wave',
+    name: 'The Great Wave',
+    price: 950,
+    tip: 'A picture of what is coming.',
+    look: {
+      hull: '#1c3f78',
+      deck: '#e6d2a6',
+      trim: '#f6ecd0',
+      sail: '#f3e6c6',
+      sail2: '#1c4c96',
+      pattern: 'wave',
+      wake: '#cfe6ff',
     },
   },
   {
@@ -89,6 +128,23 @@ export const SKINS = [
     },
   },
   {
+    id: 'pixel',
+    name: 'Pixel Pirate',
+    price: 1250,
+    tip: 'Insert coin to continue.',
+    look: {
+      hull: '#14141f',
+      deck: '#34345a',
+      trim: '#45ff7c',
+      sail: '#0c0c16',
+      sail2: '#45ff7c',
+      pattern: 'pixels',
+      wake: '#8dffb0',
+      glow: '#2bff6a',
+      glowK: 0.34,
+    },
+  },
+  {
     id: 'ember',
     name: 'Emberheart',
     price: 1400,
@@ -106,6 +162,23 @@ export const SKINS = [
     },
   },
   {
+    id: 'gears',
+    name: 'Clockwork',
+    price: 1600,
+    tip: 'Wind it up, and get out of the way.',
+    look: {
+      hull: '#5b3a20',
+      deck: '#c2934f',
+      trim: '#f0b04a',
+      sail: '#3a2415',
+      sail2: '#f2b552',
+      pattern: 'gears',
+      wake: '#ffdca6',
+      glow: '#ffae4d',
+      glowK: 0.1,
+    },
+  },
+  {
     id: 'neon',
     name: 'Neon Nights',
     price: 1800,
@@ -120,6 +193,23 @@ export const SKINS = [
       wake: '#ff7ae6',
       glow: '#ff35c8',
       glowK: 0.4,
+    },
+  },
+  {
+    id: 'widow',
+    name: 'Black Widow',
+    price: 2000,
+    tip: 'Come a little closer.',
+    look: {
+      hull: '#0e0b12',
+      deck: '#45181d',
+      trim: '#ff2a3f',
+      sail: '#131018',
+      sail2: '#ff4256',
+      pattern: 'web',
+      wake: '#ff8a96',
+      glow: '#ff1e36',
+      glowK: 0.34,
     },
   },
   {
@@ -313,6 +403,60 @@ export const SKINS = [
     },
   },
   {
+    id: 'lava',
+    name: 'Molten Core',
+    cost: 400,
+    tip: 'The crew walks very quickly.',
+    look: {
+      hull: '#1c1210',
+      deck: '#4a2116',
+      trim: '#ff6a1e',
+      sail: '#1d0d0b',
+      sail2: '#ff7a1a',
+      pattern: 'lava',
+      wake: '#ff8a3a',
+      glow: '#ff3c06',
+      glowK: 0.62,
+      living: 0.9,
+    },
+  },
+  {
+    id: 'aurora',
+    name: 'Northern Lights',
+    cost: 450,
+    tip: 'The sky follows it home.',
+    look: {
+      hull: '#0d2238',
+      deck: '#8fb6c4',
+      trim: '#86ffd6',
+      sail: '#0a1730',
+      sail2: '#86ffd0',
+      pattern: 'aurora',
+      wake: '#9dffe0',
+      glow: '#2effa8',
+      glowK: 0.5,
+      living: 0.45,
+    },
+  },
+  {
+    id: 'space',
+    name: 'Deep Space',
+    cost: 500,
+    tip: 'Ran out of sea. Kept going.',
+    look: {
+      hull: '#1f1147',
+      deck: '#8f74d6',
+      trim: '#ff93dd',
+      sail: '#140a33',
+      sail2: '#ffc0ec',
+      pattern: 'planets',
+      wake: '#ff9fe2',
+      glow: '#ff4fc4',
+      glowK: 0.42,
+      living: 0.6,
+    },
+  },
+  {
     id: 'dragon',
     name: 'Jade Dragon',
     cost: 600,
@@ -330,14 +474,34 @@ export const SKINS = [
       living: 1,
     },
   },
+  {
+    id: 'crystal',
+    name: 'Amethyst Queen',
+    cost: 650,
+    tip: 'Grown, not built. It took nine thousand years.',
+    look: {
+      hull: '#3d1670',
+      deck: '#dcc8ff',
+      trim: '#f0cbff',
+      sail: '#250c4a',
+      sail2: '#e2b4ff',
+      pattern: 'gems',
+      wake: '#dcb0ff',
+      glow: '#a54dff',
+      glowK: 0.5,
+      living: 0.8,
+    },
+  },
 ];
 export const SKIN = Object.fromEntries(SKINS.map(s => [s.id, s]));
+/** Everything a captain can own, by id: skins, trails and sinking effects. */
+export const ITEM = { ...SKIN, ...EXTRA };
 /** The cheapest skin this profile can still buy, or nothing once they have them all. */
 export const nextSkin = p =>
   SKINS.filter(s => s.price > 0 && !p.skins.includes(s.id)).sort((a, b) => a.price - b.price)[0];
-/** Whether a profile may wear a skin. dev: the owner of the game. */
+/** Whether a profile may wear a skin, a trail or a sinking effect. dev: the owner of the game. */
 export const ownsSkin = (p, id) => {
-  const s = SKIN[id];
+  const s = Object.hasOwn(ITEM, id) && ITEM[id];
   if (!s) return false;
   if (p.dev) return true;
   return s.earn ? (p.stats[s.earn] || 0) >= s.need : (!s.price && !s.cost) || p.skins.includes(id);

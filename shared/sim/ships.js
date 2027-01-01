@@ -26,6 +26,8 @@ export const ships = {
       name: 'Ship',
       color: COLORS[0],
       skin: '',
+      trail: '', // see extras.js
+      boom: '',
       kind: 'rowboat',
       team: 0,
       alive: true,

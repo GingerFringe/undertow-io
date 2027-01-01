@@ -4,7 +4,7 @@ import { TAU, lerp, rnd } from '../../shared/math.js';
 import { C } from '../models/build.js';
 import { OUTPUT, shared } from './shaders.js';
 
-const MOST = 1200,
+const MOST = 1500,
   PLANKS = 110;
 
 export const WHITE = C('#ffffff'),
@@ -22,22 +22,53 @@ export const WHITE = C('#ffffff'),
   ROSE = C('#ff8fe6').multiplyScalar(1.8),
   SPARK = C('#a9d4ff').multiplyScalar(2.2);
 
+// What a particle can be instead of smoke or a spark. All but the last one tumble through the air.
+export const FLAKE = 2,
+  STAR = 3,
+  BUBBLE = 4,
+  PETAL = 5,
+  COIN = 6,
+  SKULL = 7;
+
 const VERTEX = `attribute vec4 col; attribute vec2 sz; uniform float uH; varying vec4 vC; varying float vS;
 void main() {
   vC = col;
   vS = sz.y;
   vec4 p = modelViewMatrix * vec4(position, 1.);
   gl_Position = projectionMatrix * p;
-  gl_PointSize = min(sz.x * (sz.y > 1. ? 1.7 : 1.) * uH / max(1., -p.z), uH * .3);
+  gl_PointSize = min(sz.x * (sz.y > 1. && sz.y < 2. ? 1.7 : 1.) * uH / max(1., -p.z), uH * .3);
 }`;
 // sz.y is a random seed. Over 1 means a glowing spark, which adds light instead of covering what is behind it.
+// From 2 on, the whole part says which shape it is and the rest how far it has turned.
 const FRAGMENT = `uniform sampler2D uNoise; varying vec4 vC; varying float vS;
 void main() {
   vec2 q = gl_PointCoord - .5;
   float d = length(q) * 2.;
   if (d > 1.) discard;
   float a, k = 0.;
-  if (vS > 1.) {
+  if (vS >= 2.) {
+    float turn = fract(vS) * 6.283, soft = fwidth(d) * 1.5, light = 1.;
+    vec2 p = q * 2.;
+    if (vS < 7. && (vS < 4. || vS >= 5.)) p = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * p;
+    float tip = .35 + .65 * abs(cos(turn * 3.)); // seen from the side, flat things are thin
+    if (vS < 3.) { a = max(abs(p.x) * 1.5, abs(p.y) * .95 / tip); light = .7 + .45 * tip; }
+    else if (vS < 4.) { a = pow(abs(p.x), .55) + pow(abs(p.y), .55); light = 1.6 - a * .6; }
+    else if (vS < 5.) { a = d / .9; light = mix(.5, 1.35, smoothstep(.55, .9, d)) + smoothstep(.3, .1, length(p - vec2(-.35, -.35))) * 2.; }
+    else if (vS < 6.) { p.x /= tip; a = length(p * vec2(1.35, .85) + vec2(p.y * p.y * .5, 0.)) + .28 * smoothstep(.3, .0, abs(p.x)) * smoothstep(.35, .9, p.y); light = .82 + .3 * p.y + .2 * tip; }
+    else if (vS < 7.) { p.x /= tip; float r = length(p); a = r / .9; light = .75 + .5 * tip - .35 * smoothstep(.5, .6, r) * smoothstep(.75, .65, r); }
+    else {
+      float hole = min(length((p - vec2(-.29, -.06)) * vec2(1., .9)) - .2, length((p - vec2(.29, -.06)) * vec2(1., .9)) - .2);
+      hole = min(hole, max(abs(p.x) * 1.7 - .12 + (p.y - .3) * -.5, abs(p.y - .27) - .09));
+      float teeth = abs(fract(p.x * 4.2 + .5) - .5) / 4.2;
+      if (p.y > .5) hole = min(hole, teeth - .022);
+      float head = min(length(p * vec2(.95, 1.1) + vec2(0., .2)) - .72, max(abs(p.x) - .36, abs(p.y - .45) - .33));
+      a = 1. + max(head, -hole);
+      light = .75 + .5 * (1. - d);
+    }
+    float cut = vS < 7. ? soft + .04 : .07;
+    a = k = smoothstep(1. + cut, 1. - cut, a) * vC.a * (vS >= 4. && vS < 5. ? mix(.35, 1., smoothstep(.55, .9, d)) : 1.);
+    gl_FragColor = vec4(vC.rgb * light, 1.);
+  } else if (vS > 1.) {
     float h = 1. - d;
     a = (smoothstep(.6, .2, d) * .85 + h * h * .4) * vC.a;
     gl_FragColor = vec4(vC.rgb, 1.);
@@ -55,6 +86,9 @@ const euler = new T.Euler(),
   at = new T.Vector3(),
   size = new T.Vector3(),
   matrix = new T.Matrix4();
+
+/** The part of a whole turn, safely under 1. */
+const turned = n => Math.min(0.999, n - Math.floor(n));
 
 export class Particles {
   constructor(view) {
@@ -95,16 +129,30 @@ export class Particles {
     view.add(this.points, this.wood);
   }
 
-  /** from, to: size at birth and death. g: gravity. drag. glow: a spark of light. */
+  /** from, to: size at birth and death. g: gravity. drag. glow: a spark of light. shape: see FLAKE. spin: turns a second. */
   puff(
     x,
     y,
     z,
-    { vx = 0, vy = 0, vz = 0, life = 1, from = 1, to = 3, color = WHITE, a = 0.7, g = 0, drag = 0, glow = 0 },
+    {
+      vx = 0,
+      vy = 0,
+      vz = 0,
+      life = 1,
+      from = 1,
+      to = 3,
+      color = WHITE,
+      a = 0.7,
+      g = 0,
+      drag = 0,
+      glow = 0,
+      shape = 0,
+      spin = 0,
+    },
   ) {
     const p = this.live < MOST ? this.list[this.live++] : this.list[(Math.random() * MOST) | 0];
-    Object.assign(p, { x, y, z, vx, vy, vz, life, from, to, color, a, g, drag, t: 0 });
-    p.seed = Math.random() * 0.9 + (glow ? 1.01 : 0);
+    Object.assign(p, { x, y, z, vx, vy, vz, life, from, to, color, a, g, drag, shape, spin, t: 0 });
+    p.seed = Math.random() * 0.9 + (glow && !shape ? 1.01 : 0);
   }
 
   /** Planks that fly off, then float for a moment. */
@@ -147,8 +195,15 @@ export class Particles {
       p.y += p.vy * dt;
       p.z += p.vz * dt;
       position.setXYZ(w, p.x, p.y, p.z);
-      col.setXYZW(w, p.color.r, p.color.g, p.color.b, p.a * (1 - f) * Math.min(1, f * 14 + 0.3));
-      sz.setXY(w, lerp(p.from, p.to, Math.sqrt(f)), p.seed);
+      // Solid things stay solid until the end. Smoke and sparks fade all along.
+      col.setXYZW(
+        w,
+        p.color.r,
+        p.color.g,
+        p.color.b,
+        p.a * (p.shape ? Math.min(1, (1 - f) * 3) : 1 - f) * Math.min(1, f * 14 + 0.3),
+      );
+      sz.setXY(w, lerp(p.from, p.to, Math.sqrt(f)), p.shape ? p.shape + turned(p.seed + p.spin * p.t) : p.seed);
       w++;
     }
     this.live = w;

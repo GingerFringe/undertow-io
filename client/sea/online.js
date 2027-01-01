@@ -245,6 +245,8 @@ export class OnlineSea {
       name: d.n,
       color: d.c,
       skin: d.s,
+      trail: d.w || '',
+      boom: d.b || '',
       kind: d.k,
       level: d.l,
       team: d.t,

@@ -338,7 +338,7 @@ export class Effects {
   mend({ s }) {
     if (this.view.near(s.x, s.z)) this.halo(s, 12, MEND);
   }
-  sink({ s, how }) {
+  sink({ s, how, by }) {
     const { view } = this;
     if (s === view.focus) view.rig.jolt(1.6);
     if (how === 'kraken') return view.kraken.grab(s);
@@ -347,6 +347,7 @@ export class Effects {
       if (view.near(s.x, s.z)) view.particles.chips(s.x, this.y(s.x, s.z) + 3, s.z, 22);
     }
     this.spray(s.x, s.z, 2);
+    if (by) view.flourish.boom(s, by.boom);
   }
   smoke({ x, z }) {
     const y = this.y(x, z);

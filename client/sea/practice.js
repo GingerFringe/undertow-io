@@ -13,9 +13,9 @@ export class PracticeSea {
 
   start(xp = 0) {
     const sim = (this.sim = new Sim({ mode: this.mode })),
-      { name, color, skin } = this.me;
+      { name, ...look } = this.me;
     if (sim.rules.oneLife || sim.team) sim.drop(sim.ships.find(s => s.bot && !s.npc)); // make room
-    sim.addPlayer(name, { color, skin }, xp, { team: sim.team ? sim.teamForPerson() : 0 });
+    sim.addPlayer(name, look, xp, { team: sim.team ? sim.teamForPerson() : 0 });
     if (sim.storm) sim.startRoyale();
     this.over = false;
     this.on.sea(sim, true);
@@ -49,11 +49,11 @@ export class PracticeSea {
 
   again() {
     const { sim } = this,
-      { name, color, skin } = this.me;
+      { name, ...look } = this.me;
     if (sim.storm) return this.start();
     const { team, killer } = sim.player;
     this.over = false;
-    sim.addPlayer(name, { color, skin }, headStart(sim.player.level), { team, grudge: killer });
+    sim.addPlayer(name, look, headStart(sim.player.level), { team, grudge: killer });
     this.on.sea(sim, false);
   }
 

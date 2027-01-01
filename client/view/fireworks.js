@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 import { TAU, pick, rnd } from '../../shared/math.js';
 import { C } from '../models/build.js';
-import { FIRE, SMOKE } from './particles.js';
+import { FIRE, SMOKE, STAR } from './particles.js';
 
 const COLORS = ['#ff2b45', '#ffb020', '#22b8ff', '#2bff7a', '#ff3fd0', '#8a4dff'].map(c => C(c).multiplyScalar(1.5)),
   RISE = 1.5, // seconds from the water to the bang
@@ -48,27 +48,41 @@ export class Fireworks {
       .setLength(far)
       .add(camera.position);
     const y = sim.height(at.x, at.z);
-    this.rockets.push({ x: at.x, z: at.z, y, up: Math.max(38, at.y - y), t: 0, color: pick(COLORS) });
+    this.fire({ x: at.x, z: at.z, y, up: Math.max(38, at.y - y), t: 0, color: pick(COLORS) });
+  }
+
+  /** One rocket. close: near the camera, so it stays small and sharp. up: how high. t: seconds since it took off, under 0 when it still has to wait. */
+  fire(rocket) {
+    this.rockets.push(rocket);
   }
 
   climb(r, dt) {
     const { particles } = this.view,
       before = r.t;
     r.t += dt;
+    if (r.t < 0) return true;
     const k = Math.min(1, r.t / RISE),
       y = r.y + r.up * k * (2 - k); // slower and slower
     if (((before * 30) | 0) !== ((r.t * 30) | 0))
-      particles.puff(r.x, y, r.z, { life: 0.5, from: 2.2, to: 0.6, color: FIRE, a: 0.9, g: 9, glow: 1 });
+      particles.puff(r.x, y, r.z, {
+        life: 0.5,
+        from: r.close ? 1.2 : 2.2,
+        to: 0.6,
+        color: FIRE,
+        a: 0.9,
+        g: 9,
+        glow: 1,
+      });
     if (k < 1) return true;
-    this.bang(r.x, y, r.z, r.color);
+    this.bang(r.x, y, r.z, r.color, r.close);
     return false;
   }
 
-  bang(x, y, z, color) {
+  bang(x, y, z, color, close) {
     const { view } = this,
       { particles } = view,
       second = Math.random() < 0.4 ? pick(COLORS) : color,
-      v = rnd(26, 40);
+      v = close ? rnd(15, 22) : rnd(26, 40);
     view.flash(x, y, z, 14);
     view.sound('firework', x, z);
     for (let i = 0; i < SPARKS; i++) {
@@ -82,8 +96,9 @@ export class Fireworks {
         vy: up * s,
         vz: Math.sin(a) * flat * s,
         life: rnd(1.2, 2),
-        from: 6,
-        to: 1.6,
+        from: close ? 2.6 : 6,
+        to: close ? 0.9 : 1.6,
+        shape: close ? STAR : 0,
         // Light added to a bright sky turns white, so most sparks cover what is behind them and keep their color.
         color: i % 4 ? (i % 2 ? color : second) : FIRE,
         a: 1,

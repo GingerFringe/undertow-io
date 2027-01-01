@@ -19,6 +19,8 @@ export const describe = s => ({
   n: s.name,
   c: s.color,
   s: s.skin,
+  w: s.trail || undefined,
+  b: s.boom || undefined,
   k: s.kind,
   l: s.level,
   t: s.team,

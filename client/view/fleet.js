@@ -57,7 +57,7 @@ export class Fleet {
       mesh.add(turret);
     }
     const wake = SKIN[s.skin]?.look?.wake,
-      fresh = { roll: 0, pitch: 0, y: null, flash: 0, wake: 0, smoke: 0, sinking: 0, face: 0, opacity: 1 },
+      fresh = { roll: 0, pitch: 0, y: null, flash: 0, wake: 0, smoke: 0, sinking: 0, spin: false, face: 0, opacity: 1 },
       m = { ...fresh, ...old, look, mesh, turret, sparkle: wake ? C(wake).multiplyScalar(1.4) : null };
     if (old) this.remove(s.id);
     this.view.scene.add(mesh);
@@ -108,6 +108,7 @@ export class Fleet {
     const { view } = this,
       { mesh } = m;
     m.sinking = 0;
+    m.spin = false;
     mesh.visible = !!view.inView(s.x, s.z, 40, 1100);
     mesh.position.set(s.x, m.y, s.z);
     mesh.rotation.set(m.pitch, s.h, m.roll, 'YXZ');
@@ -166,7 +167,7 @@ export class Fleet {
           a: 0.6,
         });
     }
-    if (m.sparkle && Math.random() < 0.75)
+    if (!this.view.flourish.trail(s, m.y) && m.sparkle && Math.random() < 0.75)
       particles.puff(s.x - sn * L * rnd(0.4, 1.1) + cs * rnd(-W, W), m.y + rnd(1, 5), s.z - cs * L - sn * rnd(-W, W), {
         vx: rnd(-2, 2),
         vz: rnd(-2, 2),
@@ -208,6 +209,12 @@ export class Fleet {
       });
   }
 
+  /** This one goes round and round on its way down, see flourish.js. */
+  spin(s) {
+    const m = this.models.get(s.id);
+    if (m) m.spin = true;
+  }
+
   sink(s, m, dt) {
     const { mesh } = m,
       { view } = this;
@@ -221,7 +228,7 @@ export class Fleet {
       return;
     }
     mesh.position.set(s.x, m.y - t * t * 1.3 - t * 0.6, s.z);
-    mesh.rotation.set(m.pitch - t * 0.22, s.h, m.roll + t * 0.3, 'YXZ');
+    mesh.rotation.set(m.pitch - t * 0.22, s.h + (m.spin ? t * t * 1.6 : 0), m.roll + t * 0.3, 'YXZ');
     mesh.visible = t < SINK_TIME;
     if (t < 2.5 && Math.random() < dt * 20) view.water.dab(s.x + rnd(-6, 6), s.z + rnd(-6, 6), 5, 0.6, 2, 3);
   }

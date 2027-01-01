@@ -13,6 +13,8 @@ const blank = {
   best: 0,
   fame: 0,
   skin: '',
+  trail: '',
+  boom: '',
   skins: [],
   stats: {},
   goals: null,

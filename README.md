@@ -63,16 +63,17 @@ match hours a month, and every match hour after that costs less than one cent. C
 
 ## Change it
 
-| To change                    | Look in                 |
-| ---------------------------- | ----------------------- |
-| A ship, or add one           | `shared/ships.js`       |
-| A skin, or add one           | `shared/skins.js`       |
-| Coins, goals, ranks, medals  | `shared/rewards.js`     |
-| Match length, people per sea | `shared/modes.js`       |
-| The kraken                   | `shared/sim/kraken.js`  |
-| The pearl                    | `shared/sim/pearl.js`   |
-| The weather                  | `shared/sim/weather.js` |
-| Levels and upgrades          | `shared/rules.js`       |
+| To change                    | Look in                                       |
+| ---------------------------- | --------------------------------------------- |
+| A ship, or add one           | `shared/ships.js`                             |
+| A skin, or add one           | `shared/skins.js`                             |
+| A trail or a sinking effect  | `shared/extras.js`, `client/view/flourish.js` |
+| Coins, goals, ranks, medals  | `shared/rewards.js`                           |
+| Match length, people per sea | `shared/modes.js`                             |
+| The kraken                   | `shared/sim/kraken.js`                        |
+| The pearl                    | `shared/sim/pearl.js`                         |
+| The weather                  | `shared/sim/weather.js`                       |
+| Levels and upgrades          | `shared/rules.js`                             |
 
 When a change alters what the browser and the server say to each other, raise `VERSION` in `shared/protocol.js`. Open
 pages then ask people to reload.

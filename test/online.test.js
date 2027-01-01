@@ -12,7 +12,7 @@ const later = () => new Promise(done => setTimeout(done, 5));
 /** A room, and browsers that reach it through sockets made of memory. */
 function harbor(mode = 'ffa') {
   const quay = {
-      enter: async (id, name) => ({ id, name, skin: '' }),
+      enter: async (id, name) => ({ id, name, skin: '', ...(name === 'fay' && { trail: 'fire', boom: 'jolly' }) }),
       finish: async () => ({ coins: 1 }),
       tide: async () => [],
       report() {},
@@ -121,6 +121,23 @@ test('everyone sees the same ships after sinking, leaving and coming back', asyn
   assert.ok(b.sea.sim.player.alive);
   a.sea.close();
   b.sea.close();
+});
+
+test('others see your trail, and your sinking effect when you sink them', async () => {
+  const { room, sail, pass } = harbor(),
+    a = await sail('ada'),
+    f = await sail('fay');
+  pass(1, a, f);
+  const fay = a.sea.sim.ships.find(s => s.name === 'fay'),
+    ada = f.sea.sim.ships.find(s => s.name === 'ada');
+  assert.deepEqual([fay.trail, fay.boom, f.sea.sim.player.trail], ['fire', 'jolly', 'fire']);
+  assert.ok(!ada.trail && !ada.boom);
+  for (const q of [a, f]) q.sea.sim.events.length = 0;
+  Object.assign(room.seats[0].ship, { lastBy: room.seats[1].ship, lastT: room.sim.t });
+  room.sim.sink(room.seats[0].ship, 'guns');
+  pass(0.2, a, f);
+  for (const q of [a, f]) assert.equal(q.sea.sim.events.find(e => e.t === 'sink').by.boom, 'jolly');
+  for (const q of [a, f]) q.sea.close();
 });
 
 test('a line that went dead is noticed', async () => {

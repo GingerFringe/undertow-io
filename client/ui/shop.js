@@ -1,7 +1,7 @@
 // The shop: rubies for real money, paid on Stripe's own page. Nobody sees it until the server says it is open.
 /* global PORTAL */
 import { NO_ADS, PACKS, dollars, inDollars } from '../../shared/shop.js';
-import { SKINS, ownsSkin } from '../../shared/skins.js';
+import { ITEM, ownsSkin } from '../../shared/skins.js';
 import { load, save } from '../store.js';
 import { $, button, el, num, openDialog, show, text } from './dom.js';
 
@@ -42,7 +42,7 @@ export class Shop {
   draw() {
     const { app } = this,
       { me } = app.profile,
-      dear = SKINS.filter(s => s.cost);
+      dear = Object.values(ITEM).filter(s => s.cost);
     this.signs();
     text($('shopRubies'), num(me.credits || 0));
     $('packs').replaceChildren(
@@ -60,7 +60,7 @@ export class Shop {
     );
     $('dear').replaceChildren(
       ...dear.map(s => {
-        const b = button('skin', app.studio.picture('frigate', { color: app.profile.color, skin: s.id }), () => {
+        const b = button('skin', app.yard.picture(s), () => {
           $('shop').close();
           app.yard.open(s.id);
         });

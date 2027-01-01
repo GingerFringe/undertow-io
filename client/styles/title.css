@@ -550,7 +550,7 @@ li.done .pay {
   position: fixed;
   inset: 0 auto 0 0;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto auto 1fr auto;
   width: min(560px, 48vw);
   background: #06262df2;
   box-shadow: 10px 0 40px #0008;
@@ -565,6 +565,27 @@ li.done .pay {
   flex: 1;
   font-size: 36px;
   line-height: 1;
+}
+#shelves {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.5fr;
+  gap: 6px;
+  padding: 0 20px 10px max(20px, var(--edge-l));
+}
+#shelves button {
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: var(--slate);
+  font-size: 17px;
+  white-space: nowrap;
+}
+#shelves button:hover {
+  background: var(--slate-up);
+}
+#shelves button[aria-selected='true'] {
+  background: var(--sea);
+  color: var(--deep);
 }
 #skins {
   display: grid;
@@ -611,7 +632,7 @@ li.done .pay {
   aspect-ratio: 5/4;
   object-fit: contain;
 }
-.pic:not([src]) {
+img.pic:not([src]) {
   visibility: hidden;
 }
 #yard footer {
@@ -824,6 +845,12 @@ li.done .pay {
   #yard h2 {
     font-size: 28px;
   }
+  #shelves {
+    padding: 0 14px 8px;
+  }
+  #shelves button {
+    font-size: 15px;
+  }
   #skins {
     grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
     gap: 7px;
@@ -846,6 +873,10 @@ li.done .pay {
   }
 }
 @media (max-width: 720px) and (orientation: portrait) and (max-height: 700px) {
+  /* Two rows to choose from, also on a short phone */
+  #yard {
+    height: 66%;
+  }
   #flags button {
     height: 38px;
   }

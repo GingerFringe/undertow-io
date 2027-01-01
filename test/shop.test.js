@@ -7,7 +7,7 @@ import { Harbor } from '../server/harbor.js';
 import { Till, openTill } from '../server/till.js';
 import { answer } from '../server/web.js';
 import { NO_ADS, PACKS, inDollars } from '../shared/shop.js';
-import { SKINS, SKIN, nextSkin, ownsSkin } from '../shared/skins.js';
+import { ITEM, SKIN, nextSkin, ownsSkin } from '../shared/skins.js';
 
 const HOOK = 'whsec_test',
   token = n => String(n).padStart(20, 'A'),
@@ -161,8 +161,8 @@ test('money that goes back takes its rubies along', async () => {
 test('rubies buy skins, coins cannot, and the prices make sense', async () => {
   const { harbor } = shop(),
     id = await harbor.idFor(token(1)),
-    dear = SKINS.filter(s => s.cost);
-  assert.equal(dear.length, 4);
+    dear = Object.values(ITEM).filter(s => s.cost);
+  assert.equal(dear.length, 12); // eight skins, two trails, two sinking effects
   for (const s of dear)
     assert.ok(!s.price && !s.earn && s.cost <= PACKS.at(-1).credits && !ownsSkin({ skins: [], stats: {} }, s.id));
   const p = harbor.load(id);

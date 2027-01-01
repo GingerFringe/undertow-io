@@ -1,11 +1,13 @@
 // The server: joining, cheating, coins, skins, scores, and people coming and going.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { C, VERSION } from '../shared/protocol.js';
 import { need } from '../shared/rules.js';
 import { STAMPS, TIDE_COINS, goalsFor } from '../shared/rewards.js';
-import { SKINS } from '../shared/skins.js';
+import { EXTRA, EXTRAS } from '../shared/extras.js';
+import { ITEM, SKIN, SKINS } from '../shared/skins.js';
 import { Harbor } from '../server/harbor.js';
 import { cleanName } from '../server/names.js';
 import { Room } from '../server/room.js';
@@ -371,6 +373,48 @@ test('skins: too dear, bought, worn, earned', async () => {
   assert.equal((await harbor.wear(token(1), skin.id, true)).coins, 5, 'paid only once');
   assert.equal((await harbor.wear(token(1), earned.id)).skin, earned.id);
   assert.equal((await harbor.enter(token(1), 'Ada')).skin, earned.id);
+});
+
+test('trails and sinking effects are bought like skins, and worn next to them', async () => {
+  const harbor = harborAt(),
+    { id } = await harbor.enter(token(1), 'Ada'),
+    skin = SKINS.find(s => s.price > 0);
+  assert.equal(Object.keys(ITEM).length, SKINS.length + EXTRAS.length, 'no id is used twice');
+  for (const x of EXTRAS)
+    assert.ok(['trail', 'boom'].includes(x.slot) && x.name && x.tip && x.price >= 0 !== x.cost > 0);
+  harbor.save(id, { ...harbor.load(id), coins: 2000 });
+  assert.equal((await harbor.wear(token(1), 'bubbles', false)).error, 'locked');
+  assert.equal((await harbor.wear(token(1), 'rainbow', true)).error, 'coins', 'rubies only');
+  await harbor.wear(token(1), skin.id, true);
+  await harbor.wear(token(1), 'bubbles', true);
+  const me = await harbor.wear(token(1), 'confetti', true);
+  assert.deepEqual([me.skin, me.trail, me.boom], [skin.id, 'bubbles', 'confetti']);
+  assert.equal(me.coins, 2000 - skin.price - EXTRA.bubbles.price - EXTRA.confetti.price);
+  const aboard = await harbor.enter(token(1), 'Ada');
+  assert.deepEqual([aboard.skin, aboard.trail, aboard.boom], [skin.id, 'bubbles', 'confetti']);
+  // The plain ones are free, for everyone and always
+  assert.equal((await harbor.wear(token(1), 'foam', false)).trail, 'foam');
+  assert.equal((await harbor.wear(token(1), 'planks', false)).coins, me.coins);
+  // What is not theirs never reaches the sea, whatever the book says
+  harbor.save(id, { ...harbor.load(id), trail: 'stars', boom: 'nonsense', skin: 'dragon' });
+  const cheat = await harbor.enter(token(1), 'Ada');
+  assert.deepEqual([cheat.skin, cheat.trail, cheat.boom], ['', '', '']);
+  // A captain from before they existed
+  const old = harbor.load(id);
+  delete old.trail;
+  delete old.boom;
+  harbor.save(id, old);
+  assert.deepEqual([harbor.load(id).trail, harbor.load(id).boom], ['', '']);
+});
+
+test('every skin has all of its colors, and the sails know its pattern', async () => {
+  const sails = await readFile(new URL('../client/models/sails.js', import.meta.url), 'utf8');
+  for (const s of SKINS.filter(s => s.look)) {
+    for (const part of ['hull', 'deck', 'trim', 'sail', 'sail2'])
+      assert.match(s.look[part] ?? '', /^#[0-9a-f]{6}$/, s.id);
+    if (s.look.pattern) assert.ok(sails.includes(`\n  ${s.look.pattern}(g) {`), `${s.id}: ${s.look.pattern}`);
+  }
+  assert.ok(SKIN.shark && SKIN.lava);
 });
 
 test('the top 10 keeps the best voyage of each captain', () => {

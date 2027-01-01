@@ -9,6 +9,7 @@ import { Cargo } from './cargo.js';
 import { Effects } from './effects.js';
 import { Fireworks } from './fireworks.js';
 import { Fleet } from './fleet.js';
+import { Flourish } from './flourish.js';
 import { KrakenView } from './kraken.js';
 import { Land } from './land.js';
 import { Particles, SPRAY } from './particles.js';
@@ -52,6 +53,7 @@ export class View {
     view.marks = new Marks(view);
     view.kraken = new KrakenView(view);
     view.storm = new StormView(view);
+    view.flourish = new Flourish(view);
     view.shield = view.buildShield();
     return view;
   }
@@ -263,6 +265,7 @@ export class View {
     this.sim = sim;
     this.focus = null;
     this.fleet.reset();
+    this.flourish.reset();
     this.kraken.reset();
     this.rig.reset();
     this.land.reset();
@@ -330,7 +333,7 @@ export class View {
     if (stage.on) stage.sail(dt);
     const star = stage.on ? stage.ship : this.focus;
     if (star) Object.assign(this.mid, { x: star.x, z: star.z });
-    this.fleet.update(stage.on ? [...sim.ships, stage.ship] : sim.ships, star, dt);
+    this.fleet.update(stage.on ? [...sim.ships, ...stage.crew] : sim.ships, star, dt);
     this.aimCamera(star, dt);
     this.marksFor(stage.on ? null : this.focus);
     this.marks.weather(sim);
@@ -341,6 +344,7 @@ export class View {
     this.mist(dt);
     this.stirFoam(dt);
     this.fireworks.update(dt);
+    this.flourish.update(dt);
     this.particles.update(dt, sim, this.fresh);
     this.water.stepFoam(sim, dt, this.fresh);
     this.weather(dt);

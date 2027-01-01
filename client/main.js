@@ -108,7 +108,8 @@ class App {
     return tierOf(this.options);
   }
   get look() {
-    return { color: this.profile.color, skin: this.profile.me.skin };
+    const { skin, trail, boom } = this.profile.me;
+    return { color: this.profile.color, skin, trail, boom };
   }
   /** You are at the wheel. */
   get steering() {
