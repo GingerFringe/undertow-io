@@ -12,6 +12,7 @@ import { Tips } from './tips.js';
 
 const SHORT = { charge: 'Ram', broadside: 'All', smoke: 'Smoke', harpoon: 'Hook' },
   SLOW = 0.15, // seconds between updates of the parts nobody watches closely
+  POP = 400, // ms an upgrade you bought lights up
   TRAY = 5, // on phones the upgrades fold away this long after the last tap
   SKY = { rain: 'Rain: faster wind', thunder: 'Thunderstorm', rough: 'Dangerous waters' };
 
@@ -35,6 +36,8 @@ export class Hud {
     this.newsLeft = this.wait = this.hurt = this.ink = 0;
     this.keys = {}; // what is on the page now, so it is only rebuilt when it changes
     this.rank = 0;
+    this.had = null; // your upgrades when last drawn
+    this.gotAt = -POP;
     this.passed = false; // the score of the friend you are after
     this.tray(!this.app.input.touch);
     $('map').classList.remove('big');
@@ -218,13 +221,21 @@ export class Hud {
   upgrades(p) {
     const { touch } = this.app.input,
       most = statCap(p.level),
-      on = p.points > 0 && !this.app.options.spend;
+      got = STATS.find(s => p.stats[s.id] > this.had?.[s.id])?.id;
+    this.had = { ...p.stats };
+    if (got) this.gotAt = performance.now();
+    // The last point still gets its moment before the list goes away.
+    const on = (p.points > 0 || performance.now() - this.gotAt < POP) && !this.app.options.spend;
     if (!this.changed('up', [on && p.points, touch, most, ...STATS.map(s => p.stats[s.id])].join())) return;
     show('up', on);
     if (!on) return;
     text(
       $('upHead'),
-      touch ? `Upgrade ${p.points}` : p.points > 1 ? `${p.points} points to spend` : '1 point to spend',
+      !p.points
+        ? 'Upgraded!'
+        : touch
+          ? `Upgrade ${p.points}`
+          : `${p.points} ${p.points > 1 ? 'points' : 'point'} to spend`,
     );
     $('upList').replaceChildren(
       ...STATS.map((s, i) => {
@@ -235,8 +246,15 @@ export class Hud {
           });
         b.append(
           el('span', '', s.name),
-          el('em', '', ...Array.from({ length: most }, (_, j) => el('i', j < has ? 'on' : ''))),
+          el(
+            'em',
+            '',
+            ...Array.from({ length: most }, (_, j) =>
+              el('i', j >= has ? '' : s.id === got && j === has - 1 ? 'on new' : 'on'),
+            ),
+          ),
         );
+        if (s.id === got) b.className = 'got';
         b.title = s.tip;
         b.disabled = has >= most;
         b.ariaLabel = `${s.name}, ${has} of ${most}. ${s.tip}`;

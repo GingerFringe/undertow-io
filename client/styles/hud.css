@@ -283,16 +283,42 @@
   gap: 8px;
   align-items: center;
   width: 100%;
-  height: 31px;
+  height: 38px;
   margin-bottom: 3px;
   padding: 0 10px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--panel);
   text-align: left;
-  font-size: 14px;
+  font-size: 15px;
 }
 #upList button:hover {
   background: var(--slate-up);
+}
+#upList button:active {
+  scale: 0.96;
+}
+/* The upgrade you just bought. */
+#upList .got {
+  animation: got 0.38s ease-out;
+}
+#upList .got .new {
+  animation: lit 0.38s ease-out;
+}
+@keyframes got {
+  0%,
+  45% {
+    background: var(--gold);
+    color: #2b1c00;
+  }
+  30% {
+    scale: 1.06;
+  }
+}
+@keyframes lit {
+  0% {
+    background: #fff;
+    scale: 2.4;
+  }
 }
 #upList button:disabled {
   opacity: 0.5;
@@ -804,6 +830,11 @@
   }
   body:not(.touch) #mood {
     bottom: 262px;
+  }
+}
+@media (max-height: 610px) {
+  body:not(.touch) #upList button {
+    height: 31px;
   }
 }
 @media (max-height: 560px) {
