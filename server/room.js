@@ -11,6 +11,7 @@ import { Broadcast, describe } from './broadcast.js';
 const AWAY = 45e3, // a lost connection has this long to come back to its ship
   IDLE = 240e3, // someone who touches nothing for this long makes room for others
   LOOKING = 60e3, // the same for someone who has never touched anything
+  WATCHING = 600e3, // a sunk captain may watch a battle this long, which is longer than one lasts
   LOBBY = 15, // seconds before a battle royale starts
   ENCORE = 11, // seconds to enjoy the end of one
   REPORT = 20e3,
@@ -84,6 +85,7 @@ export class Room {
       ack: 0,
       ackAt: 0,
       active: this.now(),
+      heard: this.now(), // the last message: a page in the background sends none
       lost: 0,
       budget: PER_SECOND,
       startGold: 0,
@@ -109,7 +111,7 @@ export class Room {
     if (seat.socket && seat.socket !== socket) seat.socket.close();
     seat.socket = socket;
     seat.lost = 0;
-    seat.active = this.now();
+    seat.active = seat.heard = this.now();
     if (seat.ship) seat.ship.bot = null;
     this.welcome(seat);
     const news = seat.deal ? seat.deal.words : seat.result;
@@ -233,6 +235,7 @@ export class Room {
   /* ---------- What people send ---------- */
 
   receive(seat, data) {
+    seat.heard = this.now();
     if (--seat.budget < 0) {
       if (seat.budget < -400) this.remove(seat, 'flood');
       return;
@@ -366,7 +369,8 @@ export class Room {
     const now = this.now();
     for (const seat of [...this.seats]) {
       seat.budget = Math.min(PER_SECOND, seat.budget + PER_SECOND);
-      if (this.rules.oneLife && !seat.ship?.alive) seat.active = now; // watching the rest of the battle is not sleeping
+      // Watching the rest of the battle is not sleeping. But someone has to be there to watch it.
+      if (this.rules.oneLife && !seat.ship?.alive && now - seat.heard < WATCHING) seat.active = now;
       if (seat.deal && now > seat.deal.until) this.finish(seat);
       if (!seat.socket && now - seat.lost > AWAY) this.remove(seat);
       else if (seat.socket && now - seat.active > (seat.looking ? LOOKING : IDLE)) this.remove(seat, 'idle');

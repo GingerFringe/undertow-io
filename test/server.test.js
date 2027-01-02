@@ -354,6 +354,28 @@ test('battle royale: warm up, fight, winner, next round', async () => {
   assert.ok(a.seat.ship.alive && b.seat.ship.alive);
 });
 
+test('battle royale: watching the end keeps your place, a page nobody looks at does not', async () => {
+  const { clock, room, join } = seaport('royale'),
+    watcher = await join(1),
+    silent = await join(2);
+  // Battles of eight minutes. Both sink after one. A page in front of somebody talks every second while its ship sails.
+  const minutes = n => {
+    for (let t = 0; t < n * 60; t++) {
+      clock.now += 1000;
+      const sails = t % 480 < 60;
+      for (const q of [watcher, silent]) q.seat.ship.alive = sails;
+      if (sails) room.receive(watcher.seat, new Uint8Array([C.INPUT, 1, t % 2, 0]));
+      room.lookAround();
+    }
+  };
+  minutes(8);
+  assert.ok(room.seats.includes(watcher.seat) && room.seats.includes(silent.seat));
+  minutes(24);
+  assert.ok(room.seats.includes(watcher.seat));
+  assert.ok(!room.seats.includes(silent.seat));
+  assert.ok(silent.socket.closed);
+});
+
 test('the winning team is paid at the turn of the tide', async () => {
   const { room, join, pass } = seaport('teams'),
     a = await join(1),

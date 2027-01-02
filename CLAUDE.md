@@ -12,7 +12,9 @@ where things are: read it first. This file only has what it leaves out.
 3. Look at the change in a real browser, on a computer and a phone size. Keep test visits out of the live numbers: block
    `/api/here`, and play on a private sea or in practice.
 4. Add a line for players to `client/site/whats-new.html`.
-5. Push to `main`. Cloudflare puts it online in about a minute. Then check the live site, not just the push.
+5. Push to `main`. Cloudflare puts it online in about a minute. Then check the live site, not just the push. About five
+   minutes later Cloudflare restarts every sea, so matches that are going on end. Release when few people are sailing
+   (`sailing` in the stats), and several changes together.
 
 Builds of other branches always show "failure" at Cloudflare. That is normal.
 
