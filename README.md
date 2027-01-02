@@ -118,7 +118,10 @@ Whoever taps "Set sail" before the game is there does not wait for the title pag
 opens the line to it while the game still loads, and the picture stays until their ship is on the water.
 
 Somebody who follows a link from an ad, a video or a list of games for the first time sees no page at all. They land right
-on their ship, and a hand shows how to steer (`client/ui/maiden.js`). The home page comes after their first voyage, or after
+on their ship, and a hand shows how to steer (`client/ui/maiden.js`). Until it is there they see a picture of their
+own boat through the game's camera, in two layers that keep moving while the phone is busy (`first-*` and `boat-*` in
+`client/pictures/`; take new ones when the rowboat or the camera in `client/view/rig.js` changes). A finger that steers too
+early gets the wheel as soon as there is a ship. The home page comes after their first voyage, or after
 45 seconds in which nobody takes the wheel. Only who steers counts as a player. Everyone else gets the home page: people who
 typed the address, searched, or came for a friend, and so do search engines. `client/first.js` decides it from inside the
 page, so nothing flashes by; the build tells the browser that this one piece of code may run there. To go back to the home

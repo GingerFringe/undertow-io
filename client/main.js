@@ -317,6 +317,7 @@ class App {
     this.choose.reset();
     this.speech.toggle(false);
     this.input.reset();
+    this.maiden?.hold();
     this.hud.reset();
     this.reporter.reset();
     this.portal.room();
@@ -599,7 +600,7 @@ class App {
     this.home = new Home(this, early);
     const code = this.followLink(),
       straight = early.waiting && !code; // no time for the title page
-    if (early.straight) this.maiden = new Maiden(this);
+    if (early.straight) this.maiden = new Maiden(this, early);
     addEventListener('hashchange', () => this.phase === 'title' && this.followLink()); // pasted into this very tab
     this.last = this.drawn = 0;
     this.dt = 0.016;
@@ -696,6 +697,7 @@ class App {
     if (this.options.meter) this.meter();
     if (!this.covered) return;
     this.covered = false;
+    $('still').ontransitionend = e => e.currentTarget.remove(); // it has faded, and nothing in it has to move any more
     document.body.classList.remove('wait', 'eager'); // the real sea takes over from the picture
     this.uncovered();
   }

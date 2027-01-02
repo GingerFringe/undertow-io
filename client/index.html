@@ -40,7 +40,9 @@
   <body class="wait">
     <canvas id="sea" tabindex="-1" aria-label="The sea"></canvas>
     <!-- What the sea looks like until the real one is ready -->
-    <div id="still"></div>
+    <div id="still">
+      <div><i></i><b></b></div>
+    </div>
 
     <div id="fail" role="alert" hidden>
       <b>The game could not start</b>
@@ -63,9 +65,7 @@
 
       <!-- Instead of everything below, for somebody who goes straight to sea -->
       <p id="boarding" role="status">
-        <b>Your ship is on its way</b>
-        <span>Grab gold, sink ships, and stay out of the whirlpool.</span>
-        <i></i>
+        <b>Setting sail</b><span><i></i><i></i><i></i></span>
       </p>
 
       <nav id="top" aria-label="Menu">

@@ -53,56 +53,146 @@
   }
 }
 
-/* The first visit by a link: no home page, only a moment until the ship is there. */
+/*
+ * The first visit by a link: no home page. They see their boat at once, just as the game will show it. The sea and the boat
+ * are two pictures, and the graphics chip moves them by itself: the boat keeps rocking however busy the phone is.
+ */
+.maiden #still {
+  overflow: hidden;
+  background: linear-gradient(
+    #b3a5b4,
+    #ecc59c 29%,
+    #6f8791 31%,
+    #167c84 50%,
+    #075f68
+  ); /* until the pictures are there */
+}
+#still div {
+  --shape: 2.2;
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: max(100%, 100vw / var(--shape)); /* like the camera, which sees as far up and down in any window */
+  aspect-ratio: var(--shape);
+  transform: translate(-50%, -50%);
+}
+.maiden #still div {
+  display: block;
+}
+#still i,
+#still b {
+  position: absolute;
+  background-size: 100% 100%;
+}
+#still i {
+  inset: 0;
+  background-image: url('../pictures/first-wide.webp');
+  transform-origin: 50% 74%; /* where the boat is, so that its shadow stays with it */
+  animation: ahead 24s linear forwards;
+}
+#still b {
+  left: 45.455%;
+  top: 51.778%;
+  width: 9.04%;
+  height: 25%;
+  background-image: url('../pictures/boat-wide.webp');
+  transform-origin: 50% 88%;
+  animation: rock 1.5s ease-in-out infinite alternate;
+}
+@media (orientation: portrait) {
+  #still div {
+    --shape: 0.75;
+  }
+  #still i {
+    background-image: url('../pictures/first-tall.webp');
+    transform-origin: 50% 66%;
+  }
+  #still b {
+    left: 41.574%;
+    top: 52.917%;
+    width: 16.759%;
+    height: 15.556%;
+    background-image: url('../pictures/boat-tall.webp');
+  }
+}
+@keyframes ahead {
+  to {
+    transform: scale(1.3);
+  }
+}
+@keyframes rock {
+  from {
+    transform: translateY(1.5%) rotate(-2.5deg);
+  }
+  to {
+    transform: translateY(-1.5%) rotate(2.5deg);
+  }
+}
+.straight #title {
+  background: none;
+}
+.straight #title > * {
+  pointer-events: none; /* a finger that steers already is for the sea */
+}
+.straight #title > :not(#logo, #boarding) {
+  display: none;
+}
+/* In the same place as the hint that comes next, see #wheel. */
 #boarding {
   display: none;
-  grid-area: 2 / 1 / -1 / -1;
-  place-self: end start; /* left of the ship in the picture */
-  max-width: 340px;
-  text-wrap: balance;
+  position: absolute;
+  left: 50%;
+  top: 25%;
+  gap: 12px;
+  justify-items: center;
+  transform: translateX(-50%);
   text-shadow:
     0 2px 0 #06262d,
     0 3px 14px #000c;
 }
 .straight #boarding {
   display: grid;
-  gap: 8px;
 }
-@media (orientation: portrait) {
+@media (pointer: coarse) {
   #boarding {
-    place-self: end center;
-    margin-bottom: 6vh;
-    text-align: center;
-    justify-items: center;
+    top: 14%;
   }
 }
-.straight #title > :not(#logo, #boarding) {
-  display: none;
+@media (pointer: coarse) and (orientation: portrait) {
+  #boarding {
+    top: auto;
+    bottom: calc(var(--edge-b) + 9%);
+  }
 }
 #boarding b {
   white-space: nowrap;
-  font: 400 clamp(26px, 5vw, 40px)/1.1 var(--display);
+  font: 400 clamp(28px, 5vw, 38px)/1.1 var(--display);
+}
+#boarding span {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  height: 60px;
 }
 #boarding i {
-  position: relative;
-  width: 190px;
-  height: 8px;
-  margin-top: 8px;
-  overflow: hidden;
-  border-radius: 9px;
-  background: #06262db0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px #0008;
+  animation: boarding 0.6s ease-in-out infinite alternate;
 }
-#boarding i::after {
-  position: absolute;
-  inset: 0 60% 0 0;
-  border-radius: 9px;
-  background: var(--gold);
-  content: '';
-  animation: boarding 1.1s ease-in-out infinite alternate;
+#boarding i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+#boarding i:nth-child(3) {
+  animation-delay: 0.4s;
 }
 @keyframes boarding {
   to {
-    transform: translateX(150%);
+    opacity: 0.25;
+    transform: scale(0.7);
   }
 }
 

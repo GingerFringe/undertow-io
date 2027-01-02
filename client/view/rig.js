@@ -13,7 +13,7 @@ export class Rig {
     this.h = null; // heading it follows
     this.lookX = 0; // looking around with a drag
     this.lookY = 0;
-    this.fov = 60;
+    this.fov = null;
     this.zoom = 1;
     this.y = null;
     this.dead = 0;
@@ -31,6 +31,7 @@ export class Rig {
       L = s.len,
       reach = 1 + clamp((s.reach * s.rangeK - 105) / 200, 0, 1) * 0.6; // long guns need a wider view
     if (this.h === null) this.h = s.h;
+    this.fov ??= tall ? 70 : 60;
     if (s.alive) this.dead = 0;
     else return this.mourn(s, dt, tall);
     this.zoom += (reach - this.zoom) * Math.min(1, dt * 1.5);
