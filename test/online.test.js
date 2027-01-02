@@ -98,6 +98,25 @@ test('a captain who sinks while the page sleeps still hears about it', async () 
   a.sea.close();
 });
 
+test('your ship has its place from the very first picture', async () => {
+  const { room, sail, pass } = harbor(),
+    a = await sail('ada'),
+    near = () => {
+      const [me, real] = [a.sea.sim.player, room.seats[0].ship];
+      return Math.hypot(me.x - real.x, me.z - real.z) < 1 && Math.abs(me.h - real.h) < 0.01;
+    };
+  assert.equal(a.got('sea').length, 1);
+  assert.ok(near(), 'on arrival');
+  pass(2, a);
+  room.sim.sink(room.seats[0].ship, 'guns');
+  pass(6, a);
+  await later();
+  a.sea.again();
+  assert.equal(a.got('sea').length, 2);
+  assert.ok(near(), 'with the next ship');
+  a.sea.close();
+});
+
 test('everyone sees the same ships after sinking, leaving and coming back', async () => {
   const { room, sail, pass } = harbor(),
     a = await sail('ada'),

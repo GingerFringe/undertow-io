@@ -8,8 +8,9 @@ const PATIENCE = 45, // seconds
   NUDGE = 0.12; // a mouse that only passes by is not steering. The whole window is 2
 
 export class Maiden {
-  constructor(app) {
+  constructor(app, early) {
     this.app = app;
+    this.early = early; // see client/start.js
     this.waits = true;
     this.alone = 0;
     this.mouse = null; // where it was first seen
@@ -19,6 +20,15 @@ export class Maiden {
   arrive(ms) {
     this.took = ms;
     document.body.classList.remove('straight');
+  }
+
+  /** Somebody who was dragging before the ship was there has the wheel right away. */
+  hold() {
+    const { finger } = this.early,
+      { input } = this.app;
+    if (!finger || !this.waits) return;
+    input.down(finger.down);
+    input.move(finger.last);
   }
 
   /** want: what the captain does right now, see client/input.js. Before they take the wheel, nothing of it counts. */

@@ -77,6 +77,7 @@ export class Fleet {
   update(ships, star, dt) {
     const seen = new Set();
     this.room = 1;
+    this.star = star;
     for (const s of ships) {
       if (s.away) continue;
       seen.add(s.id);
@@ -112,7 +113,7 @@ export class Fleet {
       { mesh } = m;
     m.sinking = 0;
     m.spin = false;
-    mesh.visible = !!view.inView(s.x, s.z, 40, 1100);
+    mesh.visible = s === this.star || !!view.inView(s.x, s.z, 40, 1100); // on a new sea the camera has yet to get there
     mesh.position.set(s.x, m.y, s.z);
     mesh.rotation.set(m.pitch, s.h, m.roll, 'YXZ');
     m.flash = Math.max(0, m.flash - dt * 5);

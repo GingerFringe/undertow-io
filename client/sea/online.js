@@ -204,7 +204,7 @@ export class OnlineSea {
         this.newSea(m);
         break;
       case 'you':
-        this.beCaptain(m.id);
+        this.beCaptain(m.id, m.at);
         this.on.sea(this.sim, false);
         break;
       case 'ships':
@@ -239,7 +239,7 @@ export class OnlineSea {
     for (const d of m.ships) this.meet(d);
     for (const [id, k, x, z, hp, still, duck] of m.cargo) this.addCargo(id, cargoKind(k | duck), x, z, hp, still);
     this.setWeather(m.now);
-    this.beCaptain(m.you);
+    this.beCaptain(m.you, m.at);
     this.on.sea(sim, true);
   }
 
@@ -283,12 +283,14 @@ export class OnlineSea {
     this.sim.drop(s);
   }
 
-  beCaptain(id) {
+  /** at: where your ship is, as [x, z, h], so that the first picture can show it. */
+  beCaptain(id, at) {
     const s = this.ships.get(id) || null;
     this.sim.player = s;
     this.track = [];
     this.fresh = true; // the next message places the ship, without any smoothing
     if (s) s.away = false;
+    if (s && at) [s.x, s.z, s.h] = at;
   }
 
   setWeather(w) {

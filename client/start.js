@@ -9,8 +9,9 @@ import { load, save } from './store.js';
 const $ = id => document.getElementById(id),
   page = document.body.classList;
 // waiting: when somebody asked to set sail. tapped: another button. install: the browser's question about the home screen.
-// straight: their first visit, by a link. They go to sea at once, and see this page after their first voyage
-const early = { waiting: 0, tapped: null, install: null, straight: page.contains('straight') };
+// straight: their first visit, by a link. They go to sea at once, and see this page after their first voyage.
+// finger: steering already, before there is a ship. Where it went down, and where it is
+const early = { waiting: 0, tapped: null, install: null, straight: page.contains('straight'), finger: null };
 
 /** The game reads the choices from the same place, client/store.js, and then takes over. */
 function choices(id, name, mark) {
@@ -26,6 +27,14 @@ function choices(id, name, mark) {
       choose(b);
     };
   if (last) choose(last);
+}
+if (early.straight) {
+  if (!load('color', '')) save('color', '#e8452f'); // like the boat in the picture
+  const sea = $('sea');
+  sea.addEventListener('pointerdown', e => e.pointerType === 'touch' && (early.finger ??= { down: e, last: e }));
+  sea.addEventListener('pointermove', e => early.finger?.down.pointerId === e.pointerId && (early.finger.last = e));
+  for (const t of ['pointerup', 'pointercancel'])
+    sea.addEventListener(t, e => early.finger?.down.pointerId === e.pointerId && (early.finger = null));
 }
 choices('flags', 'color', 'ariaPressed');
 choices('modes', 'mode', 'ariaChecked');

@@ -19,6 +19,9 @@ const AWAY = 45e3, // a lost connection has this long to come back to its ship
   DEAL = 16e3, // how long the sea waits for an answer about a sunk ship
   PER_SECOND = 45; // messages one person may send
 
+/** Where somebody's own ship is, so that their very first picture can show it. */
+const placeOf = s => (s?.alive ? [s.x, s.z, s.h].map(n => Math.round(n * 1000) / 1000) : undefined);
+
 export class Room {
   /** harbor: { enter, finish, tide, report }, all async. */
   constructor({ code, mode, secret, harbor, now = Date.now }) {
@@ -159,6 +162,7 @@ export class Room {
     const { sim } = this;
     return {
       you: seat.ship ? seat.ship.id : 0,
+      at: placeOf(seat.ship),
       time: sim.t,
       ships: sim.ships.map(describe),
       cargo: sim.loot
@@ -296,7 +300,7 @@ export class Room {
     if (m?.t === 'again' && !this.rules.oneLife && (!seat.ship || !seat.ship.alive)) {
       this.launch(seat, seat.ship ? headStart(seat.ship.level) : 0);
       this.radio.roster();
-      this.say(seat, { t: 'you', id: seat.ship.id });
+      this.say(seat, { t: 'you', id: seat.ship.id, at: placeOf(seat.ship) });
     }
   }
 
