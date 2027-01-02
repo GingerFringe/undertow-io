@@ -32,12 +32,13 @@ export class Studio {
     return img;
   }
 
-  /** Call once a frame. */
+  /** Call once a frame. Pictures that nobody can see yet have to wait. */
   work() {
-    let job;
-    do job = this.jobs.shift();
-    while (job && !job.img.isConnected);
-    if (!job) return;
+    if (!this.jobs.length) return;
+    this.jobs = this.jobs.filter(job => job.img.isConnected);
+    const next = this.jobs.findIndex(job => !job.img.closest('[hidden], dialog:not([open])'));
+    if (next < 0) return;
+    const [job] = this.jobs.splice(next, 1);
     if (!this.done.has(job.key)) this.done.set(job.key, this.draw(job.kind, job.look));
     job.img.src = this.done.get(job.key);
   }

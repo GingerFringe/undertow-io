@@ -39,15 +39,18 @@ export class Fleet {
   /** The model for a ship, rebuilt when its kind or looks changed. None yet while it is out of sight, or has to wait. */
   model(s, star) {
     const old = this.models.get(s.id),
-      look = `${s.kind} ${s.color} ${s.skin} ${s.team}`,
-      { view } = this;
+      { view } = this,
+      // Drawing a skin or a ghost before the graphics chip knows how would freeze the page.
+      plain = !view.whole && s !== star && !!(s.skin || SHIPS[s.kind].cloak),
+      look = plain ? 'plain' : `${s.kind} ${s.color} ${s.skin} ${s.team}`;
     if (old && old.look === look) return old;
     if (s !== star) {
       if (!old && !view.near(s.x, s.z) && !view.inView(s.x, s.z, 40, 1100)) return;
       if (!isBuilt(s.kind) && --this.room < 0) return old;
     }
     const g = shipModel(s.kind),
-      mesh = new T.Mesh(g.geo, shipMat(s));
+      mesh = new T.Mesh(g.geo, shipMat(plain ? { ...s, skin: '' } : s));
+    if (plain) mesh.material.transparent = false;
     mesh.castShadow = mesh.receiveShadow = true;
     let turret = null;
     if (g.turret) {

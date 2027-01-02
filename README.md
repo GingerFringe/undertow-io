@@ -125,7 +125,9 @@ page, so nothing flashes by; the build tells the browser that this one piece of 
 page for everyone, let `byLink` in `shared/sources.js` return false.
 
 The game itself also comes in two halves. `View.open` builds only what the title page shows. `View.finish` adds the other
-islands, the cargo, the kraken and the storm behind it, and nobody enters a sea before that is done. Every part hands its
+islands, the cargo, the kraken and the storm behind it, and nobody enters a sea before that is done. Only a first voyage
+starts sooner, because those visitors have nothing else to look at: their ship shows up as soon as the sea and the islands
+are there, and the barrels, the weather and the skins of others follow while the hand shows how to steer. Every part hands its
 things to `view.add`, which shows them once the graphics chip has its programs ready. To prepare those side by side,
 `tools/three.js` changes a few lines of three.js. It also leaves out what the game never uses: other materials, headsets,
 and animation files. A new kind of material has to be added there, and the build says so when one is missing.

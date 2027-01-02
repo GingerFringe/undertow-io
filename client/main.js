@@ -262,10 +262,10 @@ class App {
     this.arrive(this.sea.sim, true);
   }
 
-  /** Somebody quick can find a sea before everything in it can be drawn. */
+  /** Somebody quick can find a sea before everything in it can be drawn. On a first voyage that comes bit by bit. */
   arrive(sim, fresh) {
     const { sea, view } = this;
-    if (view.whole) return this.enter(sim, fresh);
+    if (view.whole || this.maiden) return this.enter(sim, fresh);
     this.phase = 'join';
     view.finish().then(() => sea === this.sea && this.enter(sim, fresh));
   }
@@ -604,6 +604,7 @@ class App {
     this.last = this.drawn = 0;
     this.dt = 0.016;
     this.covered = true; // by the picture of the sea
+    const shown = new Promise(done => (this.uncovered = done));
     this.portal.open();
     if (straight) {
       this.title.refresh();
@@ -611,8 +612,11 @@ class App {
       this.asked = early.waiting;
     } else this.title.open();
     this.frame(await new Promise(requestAnimationFrame));
-    count('ready', waited());
-    this.view.finish();
+    // On a first voyage, nothing may hold up the first picture of the ship.
+    this.complete = (this.maiden ? shown : Promise.resolve()).then(() => {
+      count('ready', waited());
+      return this.view.finish();
+    });
     early.tapped?.classList.remove('asked');
     if (straight) return;
     if (early.waiting) this.crew.join(code);
@@ -645,7 +649,7 @@ class App {
     // Smooth out small differences between frames, so motion looks even.
     const real = Math.min(0.12, took / 1000);
     this.dt += (real - this.dt) * (Math.abs(real - this.dt) > 0.02 ? 1 : 0.2);
-    this.studio.work();
+    if (!this.covered) this.studio.work();
     if (this.paused) {
       if (now - this.drawn > STILL) this.draw(now, 0, 0);
     } else {
@@ -693,6 +697,7 @@ class App {
     if (!this.covered) return;
     this.covered = false;
     document.body.classList.remove('wait', 'eager'); // the real sea takes over from the picture
+    this.uncovered();
   }
 
   /** Waves, wind, the roar of the hole, and music. */
@@ -721,7 +726,10 @@ class App {
 export async function open(early) {
   const demo = new Sim({ mode: 'ffa' }), // the battle behind the title page
     [view] = await Promise.all([
-      View.open($('sea'), demo, tierOf(load('options', {})), () => early.waiting && !location.hash),
+      View.open($('sea'), demo, tierOf(load('options', {})), {
+        hurry: () => early.waiting && !location.hash,
+        straight: early.straight,
+      }),
       document.fonts.load('400 20px "Lilita One"').catch(() => {}),
     ]),
     app = new App(view, demo);
@@ -729,6 +737,6 @@ export async function open(early) {
   await app.start(early);
   announce(app.profile);
   if (!PORTAL && load('dev', false)) (await import('./owner/panel.js')).start(app);
-  await view.finish(); // started by now. Waiting here puts its errors on the page
+  await app.complete; // waiting here puts its errors on the page
   app.prepare();
 }

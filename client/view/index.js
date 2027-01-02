@@ -43,12 +43,16 @@ export class View {
   /**
    * Takes a moment on a phone, so it happens in steps. In between, the page can answer a tap. First comes only what the
    * title page shows, see finish() for the rest. hurry(): whether nobody is going to look at the title page. Then the
-   * graphics chip can get everything ready in one go.
+   * graphics chip can get everything ready in one go. straight: the first picture is their ship at sea.
    */
-  static async open(canvas, sim, tier, hurry) {
+  static async open(canvas, sim, tier, { hurry, straight }) {
     const view = new View(canvas, sim);
     await inSteps(view.picture(tier));
-    await view.settle(hurry());
+    await view.settle(!straight && hurry());
+    if (straight) {
+      await inSteps(view.coast()); // a rock that nobody can see still sinks ships
+      await view.settle();
+    }
     // These show nothing yet, so the graphics chip gets to them in finish().
     view.marks = new Marks(view);
     view.kraken = new KrakenView(view);
@@ -61,7 +65,11 @@ export class View {
   /** Everything else a voyage needs. To be called when the first picture is on screen. */
   finish() {
     return (this.finishing ??= (async () => {
+      const last = this.waiting.splice(0);
       await inSteps(this.rest());
+      await this.settle(this.coming.length > 0); // barrels first: somebody may be sailing already
+      this.fleet.expectLooks();
+      this.waiting.push(...last);
       while (this.waiting.length) await this.settle();
       this.whole = true;
     })());
@@ -72,6 +80,7 @@ export class View {
     this.whole = false;
     this.waiting = []; // things the graphics chip does not know yet
     this.coming = []; // it is getting these ready
+    this.models = []; // of cargo
     this.sound = () => {}; // (name, x, z) is called for noises only the picture knows about, like thunder
     const r = (this.renderer = new T.WebGLRenderer({ canvas, antialias: true, stencil: false }));
     if (!r.capabilities.isWebGL2) throw new Error('This game needs WebGL 2.');
@@ -118,15 +127,23 @@ export class View {
     this.aimCamera(null, 0);
   }
 
-  *rest() {
+  /** The islands and rocks that are out of sight on the title page. */
+  *coast() {
     while (this.land.more()) yield;
-    const models = [];
-    for (const build of CARGO) {
-      models.push(build());
+  }
+
+  /** Everything that only has to be built. The graphics chip has nothing to do with it yet. */
+  *shapes() {
+    yield* this.coast();
+    while (this.models.length < CARGO.length) {
+      this.models.push(CARGO[this.models.length]());
       yield;
     }
-    this.cargo = new Cargo(this, models);
-    this.fleet.expectLooks();
+  }
+
+  *rest() {
+    yield* this.shapes();
+    this.cargo = new Cargo(this, this.models);
   }
 
   /** For the parts: show these as soon as the graphics chip can draw them. */
@@ -155,34 +172,36 @@ export class View {
     for (const { thing, scene = this.scene } of all) {
       const tell = (o, texture) => {
         renderer.setRenderTarget(texture ? water.foamTarget : null);
-        renderer.compile(
-          {
-            isScene: true,
-            fog: scene.fog,
-            traverseVisible: f => scene.traverseVisible(f),
-            traverse: f => f(o),
-          },
-          camera,
-        );
+        scene.traverse = f => f(o); // only this one, but under the lights of the scene it will be in
+        renderer.compile(scene, camera);
+        delete scene.traverse;
       };
       thing.traverse(o => {
         tell(o, scene !== this.scene);
         if (!o.castShadow) return;
+        const { fog } = scene;
+        scene.fog = null; // shadows are drawn without it. With it, this would get the wrong program ready
         SHADOW.side = SHADOW_SIDE[o.material.side];
         tell(Object.assign(Object.create(o), { material: SHADOW }), true);
+        scene.fog = fog;
       });
       renderer.setRenderTarget(null);
       yield;
     }
   }
 
-  /** The graphics chip gets its programs ready by itself. Drawing before that would freeze the page. */
+  /**
+   * The graphics chip gets its programs ready by itself. Drawing before that would freeze the page. Meanwhile, build what
+   * comes after.
+   */
   async programs() {
     const gl = this.renderer.getContext(),
       ext = gl.getExtension('KHR_parallel_shader_compile'),
       busy = p => !gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR),
-      late = performance.now() + 9000;
-    while (ext && performance.now() < late && this.renderer.info.programs.some(busy)) await pause(20);
+      late = performance.now() + 9000,
+      shapes = this.shapes();
+    while (ext && performance.now() < late && this.renderer.info.programs.some(busy))
+      await pause(shapes.next().done ? 20 : 0);
   }
 
   buildLights() {
